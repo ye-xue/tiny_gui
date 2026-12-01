@@ -13,6 +13,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
 from .._empty_state import EMPTY_DESCRIPTION, EMPTY_IMAGE, draw_empty_state
+from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import transfer_metrics
 from ..core import BoxConstraints, Component
@@ -39,7 +40,7 @@ class _PanelGeometry(NamedTuple):
     scrollbar_w: float
 
 
-class Transfer(Component):
+class Transfer(FocusableMixin, Component):
     """
     穿梭框组件
 
@@ -49,6 +50,9 @@ class Transfer(Component):
     - 支持自定义面板标题
     - 内容溢出时自动显示滚动条
     - 任一侧列表为空时绘制空态提示（``empty_tip`` / ``show_empty``）
+    - 键盘可达（roving focus）：方向键在两侧列表间移动焦点，Space 切换勾选，
+      聚焦行绘制统一焦点环；左右穿梭按钮命中 ≥24×24；组件级 ``disabled``
+      只禁交互（列表项 / 按钮不响应、光标复位），不覆盖选中语义色
 
     用法：
         Transfer(
@@ -64,6 +68,7 @@ class Transfer(Component):
 
     _empty_tip: Optional[Union[str, Dict]]
     _show_empty: bool
+    _hovered_item: Optional[Tuple[str, int]]
 
     @property
     def _header_height(self) -> float:
@@ -143,6 +148,24 @@ class Transfer(Component):
     def on_change(self, value: Optional[Callable[[List[str], str, List[str]], None]]):
         self._on_change = value
 
+    @property
+    def disabled(self) -> bool:
+        """是否禁用（唯一公开禁用状态源；重写以复位悬停态 / 光标）。"""
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        value = bool(value)
+        if self._disabled == value:
+            return
+        self._disabled = value
+        if value:
+            # disabled 只禁交互：清掉悬停反馈并把光标复位；列表项 / 穿梭按钮的
+            # 选中语义色不因禁用被覆盖（F-TR-03 / AGENTS §6）。
+            self._hovered_item = None
+            self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
     def __init__(
         self,
         data_source: Optional[List[TransferItem]] = None,
@@ -170,7 +193,7 @@ class Transfer(Component):
         # 内部状态（无 property，super 后初始化）
         self._left_checked: Set[str] = set()
         self._right_checked: Set[str] = set()
-        self._hovered_item: Optional[Tuple[str, int]] = None
+        self._hovered_item = None
         self._titles = titles
         # empty_tip / show_empty 的 setter 相等守卫读私有字段，必须先初始化
         self._empty_tip = None
@@ -180,6 +203,9 @@ class Transfer(Component):
         self._scroll_offset_right: float = 0
         self._scrollbar_dragging: Optional[str] = None
         self._scrollbar_drag_start: float = 0
+        # roving focus：当前焦点所在侧与条目索引（鼠标点击 / 方向键共同维护）
+        self._focus_side: str = "left"
+        self._focus_index: int = 0
 
         # property 参数走 setter
         self.disabled = disabled
@@ -194,6 +220,13 @@ class Transfer(Component):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel)
+
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin）；方向键移动 roving
+        # 焦点、Space 切换勾选（F-TR-02：Transfer 此前键盘不可达）。
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.FOCUS_IN, self._handle_focus_changed)
+        self.on(EventType.FOCUS_OUT, self._handle_focus_changed)
 
     def _get_left_items(self) -> List[TransferItem]:
         return [item for item in self._data if item.key not in self._value]
@@ -274,6 +307,10 @@ class Transfer(Component):
 
     def _handle_mouse_move(self, event):
         if not self.enabled:
+            # 禁用：不记录悬停反馈；残留悬停态一并清掉（光标由 ENTER / LEAVE 维护）
+            if self._hovered_item is not None:
+                self._hovered_item = None
+                self.request_repaint()
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
@@ -329,8 +366,138 @@ class Transfer(Component):
     def _handle_mouse_leave(self, event):
         if self._hovered_item is not None:
             self._hovered_item = None
-            self.set_cursor(CursorType.ARROW)
             self.request_repaint()
+        # 光标复位：启用 / 禁用、悬停 / 非悬停离开都回到箭头（F-TR-03）
+        self.set_cursor(CursorType.ARROW)
+
+    # ==================== 焦点 / 键盘（roving focus） ====================
+
+    def _focus_items(self) -> List[TransferItem]:
+        """当前 roving 焦点所在侧的条目列表。"""
+        return self._get_left_items() if self._focus_side == "left" else self._get_right_items()
+
+    def _sync_focus_index(self) -> None:
+        """对齐 roving 焦点：当前侧为空时切到另一侧，索引钳制在有效范围。"""
+        items = self._focus_items()
+        if not items:
+            other = "right" if self._focus_side == "left" else "left"
+            other_items = self._get_right_items() if other == "right" else self._get_left_items()
+            if other_items:
+                self._focus_side = other
+                items = other_items
+        self._focus_index = max(0, min(self._focus_index, len(items) - 1)) if items else 0
+
+    def _focus_row_rect(self) -> Optional[Rect]:
+        """roving 焦点行矩形（局部坐标）；未聚焦 / 禁用 / 行不完整可见时返回 None。"""
+        if self.disabled or not self.is_focused():
+            return None
+        self._sync_focus_index()
+        items = self._focus_items()
+        if not items:
+            return None
+        geo = self._panel_geometry()
+        offset = self._scroll_offset_left if self._focus_side == "left" else self._scroll_offset_right
+        row_y = geo.header_h + self._focus_index * geo.item_h - offset
+        # 只给完整可见行画环：滚动 / 拖拽产生的部分可见行不画，避免压到表头 / 面板边框
+        if row_y < geo.header_h or row_y + geo.item_h > geo.header_h + geo.list_h:
+            return None
+        x = 0.0 if self._focus_side == "left" else geo.panel_w + geo.gap_w
+        return Rect(x, row_y, geo.panel_w, geo.item_h)
+
+    def _scroll_focus_into_view(self) -> None:
+        """键盘移动焦点后把焦点行滚入视口（与 Tree 的 roving focus 语义一致）。"""
+        items = self._focus_items()
+        if not items:
+            return
+        geo = self._panel_geometry()
+        if geo.list_h <= 0:
+            return
+        index = max(0, min(self._focus_index, len(items) - 1))
+        side = self._focus_side
+        offset = self._scroll_offset_left if side == "left" else self._scroll_offset_right
+        row_top = index * geo.item_h
+        new_offset = offset
+        if row_top < offset:
+            new_offset = row_top
+        elif row_top + geo.item_h > offset + geo.list_h:
+            new_offset = row_top + geo.item_h - geo.list_h
+        max_scroll = self._get_left_max_scroll() if side == "left" else self._get_right_max_scroll()
+        new_offset = max(0.0, min(new_offset, max_scroll))
+        if new_offset == offset:
+            return
+        if side == "left":
+            self._scroll_offset_left = new_offset
+        else:
+            self._scroll_offset_right = new_offset
+        self.request_repaint()
+
+    def _toggle_checked(self, side: str, index: int) -> bool:
+        """切换指定侧第 ``index`` 项的勾选（鼠标点击 / Space 共用）；返回是否变化。"""
+        items = self._get_left_items() if side == "left" else self._get_right_items()
+        if not (0 <= index < len(items)) or items[index].disabled:
+            return False
+        key = items[index].key
+        checked = self._left_checked if side == "left" else self._right_checked
+        if key in checked:
+            checked.discard(key)
+        else:
+            checked.add(key)
+        return True
+
+    def _handle_focus_changed(self, event) -> None:
+        """焦点变化：对齐 roving 焦点并重绘（焦点环是绘制期属性，不触发布局）。"""
+        self._sync_focus_index()
+        self.request_repaint()
+
+    def _handle_key_down(self, event) -> None:
+        """键盘：↑↓ 移动焦点、←→ 切换左右列表、Space 切换勾选（F-TR-02）。"""
+        if event.target is not self or self.disabled or not self.is_focused():
+            return
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        self._sync_focus_index()
+        name = key.key_name
+        if name == "Space":
+            if self._toggle_checked(self._focus_side, self._focus_index):
+                self.request_repaint()
+        elif name in ("ArrowDown", "ArrowUp"):
+            items = self._focus_items()
+            if not items:
+                return
+            step = 1 if name == "ArrowDown" else -1
+            self._focus_index = (self._focus_index + step) % len(items)
+            self._scroll_focus_into_view()
+            self.request_repaint()
+        elif name in ("ArrowLeft", "ArrowRight"):
+            target_side = "left" if name == "ArrowLeft" else "right"
+            target_items = self._get_left_items() if target_side == "left" else self._get_right_items()
+            if target_side == self._focus_side or not target_items:
+                return
+            self._focus_side = target_side
+            self._focus_index = min(self._focus_index, len(target_items) - 1)
+            self._scroll_focus_into_view()
+            self.request_repaint()
+        else:
+            return
+        event.stop_propagation()
+
+    def _paint_focus_ring(self, context: IGraphicsContext) -> None:
+        """焦点行绘制统一焦点环（绘制期属性，仅聚焦时；行不可见零绘制）。"""
+        rect = self._focus_row_rect()
+        if rect is None:
+            return
+        spread = float(FOCUS_RING_SPREAD)
+        self.paint_focus_ring(
+            context,
+            Rect(
+                rect.x + spread,
+                rect.y + spread / 2.0,
+                max(0.0, rect.width - spread * 2.0),
+                max(0.0, rect.height - spread),
+            ),
+            radius=theme_manager.current_theme.border_radius_sm,
+        )
 
     def _handle_mouse_down(self, event):
         if not self.enabled:
@@ -371,22 +538,21 @@ class Transfer(Component):
                 items = self._get_left_items()
                 idx = int((local_y - header_h + self._scroll_offset_left) / item_h)
                 if 0 <= idx < len(items) and not items[idx].disabled:
-                    key = items[idx].key
-                    if key in self._left_checked:
-                        self._left_checked.discard(key)
-                    else:
-                        self._left_checked.add(key)
-                    self.request_repaint()
+                    # 鼠标点击同步 roving 焦点（鼠标 / 键盘共用焦点环）
+                    self._focus_side = "left"
+                    self._focus_index = idx
+                    self.request_focus()
+                    if self._toggle_checked("left", idx):
+                        self.request_repaint()
             elif local_x > panel_w + geo.gap_w and local_x < panel_w + geo.gap_w + panel_w - scrollbar_w:
                 items = self._get_right_items()
                 idx = int((local_y - header_h + self._scroll_offset_right) / item_h)
                 if 0 <= idx < len(items) and not items[idx].disabled:
-                    key = items[idx].key
-                    if key in self._right_checked:
-                        self._right_checked.discard(key)
-                    else:
-                        self._right_checked.add(key)
-                    self.request_repaint()
+                    self._focus_side = "right"
+                    self._focus_index = idx
+                    self.request_focus()
+                    if self._toggle_checked("right", idx):
+                        self.request_repaint()
 
     def _start_scrollbar_drag(self, side, local_y):
         self._scrollbar_dragging = side
@@ -488,6 +654,8 @@ class Transfer(Component):
             side,
         )
         self._render_buttons(context, panel_w)
+        # focus-visible：焦点行统一焦点环（绘制期属性，只重绘不重排；F-TR-02）
+        self._paint_focus_ring(context)
 
     def _render_empty_state(
         self,

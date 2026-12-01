@@ -13,6 +13,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import input_number_metrics
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputVariant, ValidateStatus
@@ -511,13 +512,42 @@ class InputNumber(Component):
         half = (self.height - 2) / 2
         return ((x, top, stepper_width, half), (x, top + half, stepper_width, half))
 
+    def _stepper_hit_rects(self) -> Tuple[Tuple[float, float, float, float], ...]:
+        """步进按钮命中矩形：视觉矩形以中心外扩到 ≥24×24（视觉 / 布局不变）。
+
+        审计 F-INN-01：视觉 22×15 不足最小命中 24×24；绘制仍用
+        :meth:`_stepper_rects`，命中经 :func:`expand_hit_rect` 外扩。两按钮
+        上下相邻（各 15 高），外扩后必然重叠，命中归属见 :meth:`_hit_stepper`。
+        """
+        return tuple(expand_hit_rect(x, y, w, h) for x, y, w, h in self._stepper_rects())
+
     def _hit_stepper(self, lx: float, ly: float) -> int:
+        """步进按钮命中（视觉 22×15 → 外扩 ≥24×24；disabled / read_only 不响应）。
+
+        视觉矩形优先（视觉内点击语义与旧实现一致），外扩区重叠时按视觉中心
+        最近归属，避免上下按钮交界处把步进方向判反。命中矩形以视觉中心对称
+        外扩（22×15 → 24×24），可能越过布局矩形；点击经 ``find_component_at``
+        的布局矩形守卫不可达组件外，不影响实际派发。浮点比较不做 ``int()``
+        截断。
+        """
         if not self._controls or self.disabled or self.read_only:
             return -1
-        for index, (x, y, w, h) in enumerate(self._stepper_rects()):
+        visual = self._stepper_rects()
+        # 1) 视觉矩形优先：保持既有步进点击语义（含边界，与旧实现一致）
+        for index, (x, y, w, h) in enumerate(visual):
             if x <= lx <= x + w and y <= ly <= y + h:
                 return index
-        return -1
+        # 2) 外扩命中区：重叠时按视觉中心最近归属
+        best_index = -1
+        best_distance: Optional[float] = None
+        for index, hit in enumerate(self._stepper_hit_rects()):
+            if not contains_hit(hit, lx, ly):
+                continue
+            x, y, w, h = visual[index]
+            distance = (lx - (x + w / 2.0)) ** 2 + (ly - (y + h / 2.0)) ** 2
+            if best_distance is None or distance < best_distance:
+                best_index, best_distance = index, distance
+        return best_index
 
     def _handle_mouse_down_capture(self, event):
         if not hasattr(event, "mouse") or not event.mouse:

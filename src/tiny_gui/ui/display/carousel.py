@@ -11,6 +11,14 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import (
+    FocusableMixin,
+    focus_ring_bounds,
+    paint_focus_ring,
+    register_focusable,
+    unregister_focusable,
+)
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import carousel_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -22,7 +30,7 @@ from .icons import Left, Right
 _SWITCH_DURATION = 0.5
 
 
-class Carousel(Component):
+class Carousel(FocusableMixin, Component):
     """
     轮播图组件
 
@@ -32,6 +40,7 @@ class Carousel(Component):
     - 支持前后切换箭头
     - 支持悬停暂停
     - 支持切换回调
+    - 指示点可聚焦（FocusableMixin）+ 键盘 ←/→ 移动 + Enter/Space 切换
 
     用法：
         Carousel(
@@ -47,7 +56,6 @@ class Carousel(Component):
 
     # ── 声明式属性（reactive_attr）──
     arrows = reactive_attr(default=False, invalidates="layout")
-    dots = reactive_attr(default=True, invalidates="repaint")
 
     # 切换动画在绘制期对轮播项子树施加平移：动画期间禁止按布局坐标剔除子树
     # （AGENTS §18 / 审计 §6：绘制期变换三件套）；静态帧恢复默认剔除。
@@ -108,6 +116,23 @@ class Carousel(Component):
             if not getattr(self, "_hovered", False):
                 self._start_autoplay()
 
+    # dots 保留手写 property：setter 需同步指示点焦点注册（运行期开关可聚焦性）
+    _dots: bool
+
+    @property
+    def dots(self) -> bool:
+        """是否显示指示点（指示点同时是键盘可聚焦的切换控件）。"""
+        return self._dots
+
+    @dots.setter
+    def dots(self, value: bool):
+        value = bool(value)
+        if self._dots == value:
+            return
+        self._dots = value
+        self._sync_focusable_registration()
+        self.request_repaint()
+
     _items: List[Component]
 
     @property
@@ -131,6 +156,8 @@ class Carousel(Component):
             self._current_index = min(self._current_index, len(self._items) - 1)
         else:
             self._current_index = 0
+        self._sync_focus_dot_index()
+        self._sync_focusable_registration()
         self.request_layout()
         self.request_repaint()
 
@@ -163,6 +190,10 @@ class Carousel(Component):
         self._hovered = False
         self._autoplay = False
         self._autoplay_timer_id: Optional[int] = None
+        # dots setter 相等守卫读取该字段（super 之后、setter 之前初始化）
+        self._dots: bool = True
+        # 键盘焦点指示点索引（-1 = 尚未对齐，FOCUS_IN 时对齐到当前项）
+        self._focus_dot_index = -1
         # 箭头颜色由 _render_arrows 每帧从当前主题解析，构造期不缓存主题值
         self._arrow_left = Left(size=24)
         self._arrow_right = Right(size=24)
@@ -192,6 +223,11 @@ class Carousel(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+        # 焦点：指示点注册 FocusManager（FocusableMixin）+ Enter / Space 切换
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.FOCUS_IN, self._handle_focus_in)
 
     def mount(self):
         super().mount()
@@ -247,28 +283,10 @@ class Carousel(Component):
         local_x, local_y = event.local_x, event.local_y
 
         old_arrow = self._hovered_arrow
-        self._hovered_arrow = None
-
-        if self.arrows and self._items:
-            left_rect, right_rect = self._arrow_rects()
-            if self._rect_hit(left_rect, local_x, local_y):
-                self._hovered_arrow = "left"
-            elif self._rect_hit(right_rect, local_x, local_y):
-                self._hovered_arrow = "right"
+        self._hovered_arrow = self._arrow_index_at(local_x, local_y)
 
         old_ind = self._hovered_indicator
-        self._hovered_indicator = -1
-
-        if self.dots and self._items:
-            start_x, indicator_y, dot_size_active, gap = self._indicator_geometry()
-            n = len(self._items)
-            for i in range(n):
-                cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
-                if cx < 0 or cx > self.width:
-                    continue
-                if abs(local_x - cx) < dot_size_active / 2 and abs(local_y - indicator_y) < dot_size_active / 2:
-                    self._hovered_indicator = i
-                    break
+        self._hovered_indicator = self._dot_index_at(local_x, local_y)
 
         if old_arrow != self._hovered_arrow or old_ind != self._hovered_indicator:
             self.set_cursor(
@@ -286,15 +304,98 @@ class Carousel(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
+        """按下切换：指示点 / 箭头用坐标直判（不依赖先前的 MOUSE_MOVE 悬停态）。"""
         if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
-
-        if self._hovered_arrow == "left":
+        local_x, local_y = event.local_x, event.local_y
+        arrow = self._arrow_index_at(local_x, local_y)
+        if arrow == "left":
             self.prev()
-        elif self._hovered_arrow == "right":
+            self._focus_dot_index = self._current_index
+        elif arrow == "right":
             self.next()
-        elif self._hovered_indicator >= 0:
-            self.go_to(self._hovered_indicator)
+            self._focus_dot_index = self._current_index
+        else:
+            index = self._dot_index_at(local_x, local_y)
+            if index < 0:
+                return
+            self._focus_dot_index = index
+            self.go_to(index)
+        # 鼠标切换与键盘共用焦点环：请求焦点并同步指示点焦点
+        self._sync_focus_dot_index()
+        self.request_focus()
+        self.request_repaint()
+        event.stop_propagation()
+
+    # ==================== 焦点 / 键盘（指示点） ====================
+
+    def _is_focusable_carousel(self) -> bool:
+        """显示指示点且有轮播项时才参与焦点遍历（空轮播 / 关闭指示点不可聚焦）。"""
+        return self._dots and bool(self._items)
+
+    def _register_focus(self) -> None:
+        """挂载时注册 FocusManager：无指示点 / 无轮播项不注册。"""
+        if not self._is_focusable_carousel():
+            return
+        super()._register_focus()
+
+    def _sync_focusable_registration(self) -> None:
+        """轮播项 / 指示点可见性变化后同步 FocusManager 注册（未挂载时 no-op）。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        if self._is_focusable_carousel():
+            register_focusable(self)
+        else:
+            unregister_focusable(self)
+
+    def _sync_focus_dot_index(self) -> None:
+        """把键盘焦点索引对齐到有效指示点（无效时回落到当前项）。"""
+        count = len(self._items) if self._dots else 0
+        if count <= 0:
+            self._focus_dot_index = -1
+            return
+        if 0 <= self._focus_dot_index < count:
+            return
+        self._focus_dot_index = max(0, min(self._current_index, count - 1))
+
+    def _handle_focus_in(self, event):
+        """获得焦点：焦点索引对齐当前指示点并重绘焦点环。"""
+        self._sync_focus_dot_index()
+        self.request_repaint()
+
+    def _move_focus_dot(self, step: int) -> None:
+        """在指示点间循环移动键盘焦点（不切换轮播项，Enter / Space 才切换）。"""
+        count = len(self._items) if self._dots else 0
+        if count <= 0:
+            return
+        self._sync_focus_dot_index()
+        self._focus_dot_index = (self._focus_dot_index + step) % count
+        self.request_repaint()
+
+    def _activate_focused_dot(self) -> None:
+        """Enter / Space：切换到当前键盘焦点指示点（复用 go_to）。"""
+        if self.disabled or not self._dots:
+            return
+        self._sync_focus_dot_index()
+        if 0 <= self._focus_dot_index < len(self._items):
+            self.go_to(self._focus_dot_index)
+
+    def _handle_key_down(self, event):
+        """键盘导航：←/↑ 与 →/↓ 移动指示点焦点，Enter / Space 切换（禁用不响应）。"""
+        if self.disabled or not self.is_focused() or not hasattr(event, "key"):
+            return
+        if getattr(event, "target", None) is not self:
+            return
+        key_name = event.key.key_name
+        if key_name in ("ArrowLeft", "ArrowUp"):
+            self._move_focus_dot(-1)
+        elif key_name in ("ArrowRight", "ArrowDown"):
+            self._move_focus_dot(1)
+        elif key_name in ("Enter", "Space"):
+            self._activate_focused_dot()
+        else:
+            return
+        event.stop_propagation()
 
     def go_to(self, index: int):
         n = len(self._items)
@@ -403,6 +504,62 @@ class Carousel(Component):
     def _rect_hit(rect: Rect, x: float, y: float) -> bool:
         return rect.x <= x <= rect.x + rect.width and rect.y <= y <= rect.y + rect.height
 
+    def _arrow_index_at(self, x: float, y: float) -> Optional[str]:
+        """箭头命中的方向（"left"/"right"/None）：视觉矩形即命中（24 已 ≥24）。"""
+        if not self.arrows or not self._items:
+            return None
+        left_rect, right_rect = self._arrow_rects()
+        if contains_hit(expand_hit_rect(left_rect.x, left_rect.y, left_rect.width, left_rect.height), x, y):
+            return "left"
+        if contains_hit(expand_hit_rect(right_rect.x, right_rect.y, right_rect.width, right_rect.height), x, y):
+            return "right"
+        return None
+
+    def _dot_visual_rects(self) -> List[Tuple[int, Rect]]:
+        """各指示点的视觉矩形（绘制与命中共用同一几何；越界点跳过）。"""
+        n = len(self._items)
+        metrics = carousel_metrics()
+        start_x, indicator_y, dot_size_active, gap = self._indicator_geometry()
+        dot_size_inactive = float(metrics["dot_size_inactive"])
+        rects: List[Tuple[int, Rect]] = []
+        for i in range(n):
+            dot_size = dot_size_active if i == self._current_index else dot_size_inactive
+            cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
+            if cx - dot_size / 2 < 0 or cx + dot_size / 2 > self.width:
+                continue
+            rects.append((i, Rect(cx - dot_size / 2, indicator_y - dot_size / 2, dot_size, dot_size)))
+        return rects
+
+    def _dot_index_at(self, x: float, y: float) -> int:
+        """指示点命中的索引（-1 = 未命中）：视觉矩形优先，外扩区按中心最近归属。
+
+        视觉 10/6 < 24，故以视觉矩形中心为基准用 ``expand_hit_rect`` 外扩到 ≥24；
+        相邻点外扩区重叠时选视觉中心最近者，保证方向语义稳定（AGENTS §18）。
+        """
+        if not self.dots or not self._items:
+            return -1
+        visual_hit = -1
+        best_index = -1
+        best_distance = float("inf")
+        for index, rect in self._dot_visual_rects():
+            if self._rect_hit(rect, x, y):
+                visual_hit = index
+                break
+            hit_rect = expand_hit_rect(rect.x, rect.y, rect.width, rect.height)
+            if not contains_hit(hit_rect, x, y):
+                continue
+            cx = rect.x + rect.width / 2
+            cy = rect.y + rect.height / 2
+            distance = (x - cx) ** 2 + (y - cy) ** 2
+            if distance < best_distance:
+                best_distance = distance
+                best_index = index
+        return visual_hit if visual_hit >= 0 else best_index
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
@@ -443,6 +600,27 @@ class Carousel(Component):
         if self.dots and self._items:
             self._render_indicators(context)
 
+        # focus-visible：焦点环绘制在键盘焦点指示点外（未聚焦零绘制）
+        if self._dots and self._items:
+            self._render_focus_ring(context)
+
+    def _render_focus_ring(self, context: IGraphicsContext) -> None:
+        """绘制键盘焦点指示点的统一焦点环（F-C4-01 / F-DB-04 邻近项）。"""
+        if not self.is_focused():
+            return
+        self._sync_focus_dot_index()
+        for index, rect in self._dot_visual_rects():
+            if index != self._focus_dot_index:
+                continue
+            radius = max(rect.width, rect.height) / 2.0
+            paint_focus_ring(
+                context,
+                Rect(rect.x, rect.y, rect.width, rect.height),
+                radius,
+                border_width=1.0,
+            )
+            break
+
     def _render_switch(self, context: IGraphicsContext):
         """切换动画：绘制期平移 + clip（react-slick scrollx 等价）。
 
@@ -476,10 +654,14 @@ class Carousel(Component):
         """命中跟随当前项的**终值**布局位置（绘制期平移不改变命中，AGENTS §18）。
 
         轮播项在 layout 中全部排到同一矩形；非当前项不参与命中，避免切换动画
-        期间把事件派发给不可见项。箭头 / 指示点由本组件的鼠标处理器统一处理。
+        期间把事件派发给不可见项。箭头 / 指示点由本组件的鼠标处理器统一处理：
+        这两类交互区优先命中自身（AGENTS §9.2 拦截子组件用 hit-testing ——
+        轮播项 Text 的鼠标 handler 会 stop_propagation，不下探则收不到事件）。
         """
         if not self.visible or not self.contains_point(x, y):
             return None
+        if self._arrow_index_at(x, y) is not None or self._dot_index_at(x, y) >= 0:
+            return self
         if self._items:
             current = self._items[self._current_index]
             if current.visible:

@@ -13,6 +13,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import control_metrics
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
@@ -1339,19 +1340,51 @@ class Input(Component):
                 return (x, (self.height - w) / 2, w)
         return None
 
+    def _right_button_hit(self, rel_x: float, rel_y: float) -> Optional[str]:
+        """右侧小按钮（clear / toggle）命中判定：视觉矩形优先 + ≥24×24 外扩。
+
+        视觉矩形（``_clear_btn_rect`` / ``_toggle_btn_rect``）仍是唯一绘制几何；
+        命中经 :func:`expand_hit_rect` 以中心外扩到 ≥24×24（AGENTS §18 / 审计
+        F-IN-01），视觉与布局不变。两个按钮相邻时外扩区会重叠：先判视觉矩形
+        （保持既有点击语义），外扩区按视觉中心最近归属，避免把密码切换点击
+        误判成清空。disabled / read_only 时 clear / eye 均不响应（F-IN-02）。
+        负局部坐标先做区域守卫，浮点比较不做 ``int()`` 截断。
+        """
+        if not self.enabled or self.read_only:
+            return None
+        if not (0.0 <= rel_x < self.width and 0.0 <= rel_y < self.height):
+            return None
+        candidates: List[Tuple[str, Tuple[float, float, float]]] = []
+        clear_rect = self._clear_btn_rect()
+        if clear_rect is not None:
+            candidates.append(("clear", clear_rect))
+        toggle_rect = self._toggle_btn_rect()
+        if toggle_rect is not None:
+            candidates.append(("toggle", toggle_rect))
+        # 1) 视觉矩形优先：视觉内点击语义与旧实现完全一致（含边界）
+        for kind, (btn_x, btn_y, btn_size) in candidates:
+            if btn_x <= rel_x <= btn_x + btn_size and btn_y <= rel_y <= btn_y + btn_size:
+                return kind
+        # 2) 外扩命中区：重叠时按视觉中心最近归属
+        best_kind: Optional[str] = None
+        best_distance: Optional[float] = None
+        for kind, (btn_x, btn_y, btn_size) in candidates:
+            if not contains_hit(expand_hit_rect(btn_x, btn_y, btn_size, btn_size), rel_x, rel_y):
+                continue
+            center_x = btn_x + btn_size / 2.0
+            center_y = btn_y + btn_size / 2.0
+            distance = (rel_x - center_x) ** 2 + (rel_y - center_y) ** 2
+            if best_distance is None or distance < best_distance:
+                best_kind, best_distance = kind, distance
+        return best_kind
+
     def _hit_clear_button(self, rel_x: float, rel_y: float) -> bool:
-        rect = self._clear_btn_rect()
-        if rect is None:
-            return False
-        btn_x, btn_y, btn_size = rect
-        return btn_x <= rel_x <= btn_x + btn_size and btn_y <= rel_y <= btn_y + btn_size
+        """清空按钮命中（视觉 14 → 外扩 ≥24×24；disabled / read_only 不响应）。"""
+        return self._right_button_hit(rel_x, rel_y) == "clear"
 
     def _hit_toggle_button(self, rel_x: float, rel_y: float) -> bool:
-        rect = self._toggle_btn_rect()
-        if rect is None:
-            return False
-        btn_x, btn_y, btn_size = rect
-        return btn_x <= rel_x <= btn_x + btn_size and btn_y <= rel_y <= btn_y + btn_size
+        """密码明文切换按钮命中（视觉 14 → 外扩 ≥24×24；disabled / read_only 不响应）。"""
+        return self._right_button_hit(rel_x, rel_y) == "toggle"
 
     def _suffix_x(self) -> float:
         """后缀组件左上角 x（由标准槽位决定，位于 clear 与 toggle 之间）。"""

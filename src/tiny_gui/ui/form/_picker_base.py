@@ -1020,27 +1020,12 @@ class _BasePicker(ThemeListenerMixin):
             self._trigger_input.set_bounds_internal(0, 0, self.width, trigger_h)
         return (self.width, self.height)
 
-    def _render_focus_ring(self, context: IGraphicsContext):
-        """antd activeShadow：触发器聚焦时在边框外绘制 2px 半透明光晕。"""
-        inp = self._trigger_input
-        if inp is None or not inp.focused or self._disabled:
-            return
-        t = theme_manager.current_theme
-        if self._status == ValidateStatus.ERROR:
-            ring = t.error.with_alpha(15)
-        elif self._status == ValidateStatus.WARNING:
-            ring = t.warning.with_alpha(25)
-        else:
-            ring = t.primary.with_alpha(25)
-        radius = t.border_radius + 2
-        context.draw_rectangle(
-            Rect(-2, -2, self.width + 4, self.effective_height + 4),
-            fill_color=ring,
-            radius=radius,
-        )
-
     def render(self, context: IGraphicsContext):
-        self._render_focus_ring(context)
+        # F-PK-01 去重（决策②焦点 P1）：焦点环不再由 Picker 自绘。触发器本身就是
+        # Input，它的 activeShadow（antd 等价：2px 10% 扩散环 + error/warning 语义色）
+        # 是唯一绘制点；此前 Picker 再叠一层 25 alpha（error 15）环导致聚焦时实际
+        # ≈19% 且状态色不对称。Input 的 paint_bounds 已按环外扩，Picker 自身不再有
+        # 环外扩，故无需重写 paint_bounds。
         if self._trigger_input is not None:
             self._trigger_input.paint(context)
         self._render_clear_button(context)

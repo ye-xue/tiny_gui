@@ -14,6 +14,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
 from .._empty_state import create_empty_view
+from .._focus_ring import focus_ring_bounds, paint_focus_ring, register_focusable, unregister_focusable
 from .._metrics import select_metrics
 from .._semantic_colors import resolve_color
 from ..core import BoxConstraints, Component
@@ -1088,6 +1089,8 @@ class Select(ThemeListenerMixin):
 
     def on_mount(self):
         super().on_mount()
+        # 注册可聚焦组件（Tab 焦点链；on_unmount 注销）
+        register_focusable(self)
         if self._open_setting is not None:
             self._apply_open(bool(self._open_setting))
 
@@ -1456,6 +1459,9 @@ class Select(ThemeListenerMixin):
         self.on(EventType.KEY_DOWN, self._handle_key_down_nav, capture=True)
         self.on(EventType.KEY_DOWN, self._handle_multi_backspace_capture, capture=True)
         self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
+        # 焦点变化：同步触发器边框 + 重绘焦点环（绘制期属性，不触发布局）
+        self.on(EventType.FOCUS_IN, self._handle_focus_changed)
+        self.on(EventType.FOCUS_OUT, self._handle_focus_changed)
 
     @staticmethod
     def _normalize_options(
@@ -1631,7 +1637,7 @@ class Select(ThemeListenerMixin):
             self.request_repaint()
 
     def _trigger_colors(self):
-        """触发器 (背景色, 边框色)：禁用 / 校验状态 / 悬停或展开 / 常规。"""
+        """触发器 (背景色, 边框色)：禁用 / 校验状态 / 焦点·悬停·展开 / 常规。"""
         t = theme_manager.current_theme
         if not self.enabled:
             return t.fill_quaternary, t.border_disabled
@@ -1639,7 +1645,10 @@ class Select(ThemeListenerMixin):
             return t.bg_container, t.error
         if self._status == ValidateStatus.WARNING:
             return t.bg_container, t.warning
-        border = self.effective_color if (self._hovered or self._dropdown_open) else t.border
+        # 焦点与悬停 / 展开同用主色边框（antd focus-visible：1px primary 边框；
+        # 焦点环本身由 render 绘制外扩光晕，不覆盖此边框语义）
+        active = self._is_focused() or self._hovered or self._dropdown_open
+        border = self.effective_color if active else t.border
         return t.bg_container, border
 
     def _rebuild_trigger(self):
@@ -1722,6 +1731,35 @@ class Select(ThemeListenerMixin):
         self._trigger.preferred_height = self.effective_height
         self._trigger.bg_color, self._trigger.border_color = self._trigger_colors()
         self.request_layout()
+
+    # ==================== 焦点（FocusManager / focus-visible） ====================
+
+    def _is_focused(self) -> bool:
+        """当前是否持有键盘焦点（焦点状态以 FocusManager 为唯一来源）。"""
+        root = self.get_root_window()
+        focus_manager = getattr(root, "focus_manager", None) if root is not None else None
+        return bool(focus_manager is not None and focus_manager.has_focus(self))
+
+    def _handle_focus_changed(self, event) -> None:
+        """焦点变化：同步触发器边框色并请求重绘（绘制期属性，不触发布局）。"""
+        self._sync_trigger_focus_border()
+        self.request_repaint()
+
+    def _sync_trigger_focus_border(self) -> None:
+        """只同步触发器边框色（focus-visible 的 1px 主色边框），不触发重排。"""
+        if self._trigger is None:
+            return
+        _, border = self._trigger_colors()
+        self._trigger.border_color = border
+
+    def _focus_ring_color(self) -> Color:
+        """焦点环颜色：校验态用语义色，常规态用组件主色（默认 primary）。"""
+        t = theme_manager.current_theme
+        if self._status == ValidateStatus.ERROR:
+            return t.error
+        if self._status == ValidateStatus.WARNING:
+            return t.warning
+        return self.effective_color
 
     def _on_filter_input_change(self, text: str):
         self._filter_text = text
@@ -1886,6 +1924,9 @@ class Select(ThemeListenerMixin):
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
+
+        # 点击触发器请求键盘焦点（antd 点击即聚焦；焦点环 / 键盘导航的前提）
+        self.request_focus()
 
         local_y = event.local_y
 
@@ -2097,6 +2138,7 @@ class Select(ThemeListenerMixin):
 
     def on_unmount(self):
         """卸载时销毁下拉浮层（stack-only 浮层作为隐藏窗口子组件保留，必须显式移除）。"""
+        unregister_focusable(self)
         self._cancel_search_timer()
         overlay = getattr(self, "_overlay", None)
         if overlay is not None:
@@ -2121,10 +2163,25 @@ class Select(ThemeListenerMixin):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # focus-visible：统一焦点环（2px 10% 扩散外环，绘制期属性、不触发布局）。
+        # 先画环、后画触发器：不透明触发器表面盖住环的内部淡染，只保留外扩 2px
+        # 光晕（与 Input activeShadow 观感一致）；1px 主色边框由 _trigger_colors
+        # 输出，避免环形描边覆盖 hover / 自定义主色的边框语义。
+        if self.enabled and (self._is_focused() or self._dropdown_open):
+            paint_focus_ring(
+                context,
+                Rect(0, 0, self.width, self.effective_height),
+                theme_manager.current_theme.border_radius_sm,
+                color=self._focus_ring_color(),
+            )
         if self._trigger:
             # _trigger 已通过 set_bounds_internal(0,0,...) 定位
             self._trigger.paint(context)
         self._draw_clear_icon(context)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（视觉外扩不扩大命中，AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

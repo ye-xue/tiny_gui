@@ -9,6 +9,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, focus_ring_bounds, paint_focus_ring
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import collapse_metrics
 from ..attributes import reactive_attr
@@ -36,12 +37,18 @@ class CollapseItem:
     _anim_from: float = field(default=0.0, init=False, repr=False)
 
 
-class Collapse(Component):
-    """折叠面板组件（active_key 为唯一展开状态源）。"""
+class Collapse(FocusableMixin, Component):
+    """折叠面板组件（active_key 为唯一展开状态源）。
+
+    焦点：可聚焦（FocusableMixin），方向键在表头间移动焦点，Enter / Space
+    展开/收起当前表头，聚焦表头绘制统一焦点环（F-DB-01）。
+    """
 
     accordion = reactive_attr(default=False, invalidates="layout")
     _expand_icon: Optional[Callable[[bool], Component]]
     _expand_icon_cache: dict
+    #: 键盘焦点所在表头索引（-1 = 无面板项）
+    _focus_item_index: int
 
     def __init__(
         self,
@@ -83,6 +90,74 @@ class Collapse(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+        # 焦点：可聚焦（FocusableMixin）+ 方向键移动 / Enter·Space 展开（F-DB-01）
+        self._focus_item_index = 0
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.FOCUS_IN, self._handle_focus_in)
+
+    # ==================== 焦点 / 键盘（表头） ====================
+
+    def _register_focus(self) -> None:
+        """挂载时注册 FocusManager：无面板项不注册。"""
+        if not self._items:
+            return
+        super()._register_focus()
+
+    def _clamp_focus_index(self) -> None:
+        if not self._items:
+            self._focus_item_index = -1
+            return
+        self._focus_item_index = max(0, min(self._focus_item_index, len(self._items) - 1))
+
+    def _handle_focus_in(self, event):
+        self._clamp_focus_index()
+        self.request_repaint()
+
+    def _move_focus_item(self, step: int) -> None:
+        """在可交互表头间循环移动焦点（跳过 disabled 项）。"""
+        count = len(self._items)
+        if count <= 0:
+            return
+        self._clamp_focus_index()
+        index = self._focus_item_index
+        for _ in range(count):
+            index = (index + step) % count
+            if not self._items[index].disabled:
+                self._focus_item_index = index
+                self.request_repaint()
+                return
+
+    def _handle_key_down(self, event):
+        """键盘：↑/↓ 移动焦点，Enter/Space 展开/收起，Home/End 首尾（禁用不响应）。"""
+        if self.disabled or not self._items or not self.is_focused():
+            return
+        if getattr(event, "target", None) is not self:
+            return
+        key_name = event.key.key_name
+        if key_name in ("ArrowUp", "ArrowLeft"):
+            self._move_focus_item(-1)
+        elif key_name in ("ArrowDown", "ArrowRight"):
+            self._move_focus_item(1)
+        elif key_name == "Home":
+            self._focus_item_index = 0
+            self.request_repaint()
+        elif key_name == "End":
+            self._focus_item_index = len(self._items) - 1
+            self.request_repaint()
+        elif key_name in ("Enter", "Space"):
+            self._clamp_focus_index()
+            item = self._items[self._focus_item_index]
+            if not item.disabled:
+                self._toggle_key(item.key)
+        else:
+            return
+        event.stop_propagation()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _adopt_item_components(self, previous: Optional[List[CollapseItem]] = None) -> None:
         """内容 / extra 组件纳入组件树（``add_child`` 统一挂载 / 定位 / 命中）。
@@ -268,6 +343,9 @@ class Collapse(Component):
         for i, item in enumerate(self._items):
             if y_offset <= local_y < y_offset + header_h:
                 if not item.disabled:
+                    # 鼠标与键盘共用焦点：点击表头请求焦点并对齐焦点索引
+                    self._focus_item_index = i
+                    self.request_focus()
                     self._toggle_key(item.key)
                 break
             y_offset += header_h
@@ -383,6 +461,31 @@ class Collapse(Component):
                 item.children.paint(context)
                 context.restore_clip()
                 y_offset += child_h * item._progress
+
+        # focus-visible：聚焦表头绘制统一焦点环（未聚焦零绘制）
+        self._render_focus_ring(context)
+
+    def _render_focus_ring(self, context: IGraphicsContext) -> None:
+        """绘制键盘焦点表头的统一焦点环（F-DB-01）。"""
+        if not self._items or not self.is_focused():
+            return
+        self._clamp_focus_index()
+        if self._focus_item_index < 0:
+            return
+        header_h = self._get_header_height()
+        header_y = 0.0
+        for i, item in enumerate(self._items):
+            if i == self._focus_item_index:
+                paint_focus_ring(
+                    context,
+                    Rect(1.0, header_y + 1.0, max(0.0, self.width - 2.0), header_h - 2.0),
+                    float(theme_manager.current_theme.border_radius_sm),
+                    border_width=1.0,
+                )
+                return
+            header_y += header_h
+            if item.children and item._progress > 0:
+                header_y += item.children.get_preferred_size()[1] * item._progress
 
     def _render_header(
         self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float

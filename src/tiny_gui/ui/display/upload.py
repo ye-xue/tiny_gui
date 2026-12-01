@@ -19,6 +19,8 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, focus_ring_bounds, register_focusable, unregister_focusable
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import upload_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -47,7 +49,7 @@ def _normalize_accept(accept: Union[str, Sequence[str], None]) -> List[str]:
     return [str(token).strip().lower() for token in tokens if str(token).strip()]
 
 
-class Upload(Component):
+class Upload(FocusableMixin, Component):
     """文件上传组件。
 
     用法::
@@ -60,6 +62,10 @@ class Upload(Component):
         )
         upload.add_files(["C:/tmp/a.png"])
         upload.set_progress(upload.file_list[0], 50)
+
+    焦点：有可删除条目时注册 FocusManager（FocusableMixin）；删除件视觉 16×16，
+    命中以中心外扩到 ≥24×24（视觉 / 布局不变）；聚焦后 ←/→ 在删除件间移动、
+    Enter / Space 删除当前条目（禁用不响应）；聚焦件绘制统一焦点环。
     """
 
 
@@ -68,7 +74,6 @@ class Upload(Component):
         default=None, invalidates=None
     )
     max_count: Optional[int] = reactive_attr(default=None, invalidates=None)
-    show_upload_list = reactive_attr(default=True, invalidates="layout")
     max_size: Optional[int] = reactive_attr(default=None, invalidates=None)
     multiple = reactive_attr(default=True, invalidates=None)
     on_change: Optional[Callable[[List[UploadFile]], None]] = reactive_attr(
@@ -76,6 +81,23 @@ class Upload(Component):
     )
     on_reject: Optional[Callable[[str, str], None]] = reactive_attr(default=None, invalidates=None)
     button_text = reactive_attr(default="点击或拖拽文件到此区域", invalidates="layout")
+
+    # show_upload_list 保留手写 property：setter 需同步删除件焦点注册
+    _show_upload_list: bool
+
+    @property
+    def show_upload_list(self) -> bool:
+        """是否显示文件列表（False 时仅保留拖放区，删除件不可聚焦）。"""
+        return self._show_upload_list
+
+    @show_upload_list.setter
+    def show_upload_list(self, value: bool):
+        value = bool(value)
+        if self._show_upload_list == value:
+            return
+        self._show_upload_list = value
+        self._sync_focusable_registration()
+        self.request_layout()
 
     # accept 保留手写 property：setter 需归一化扩展名 / MIME 列表
     _accept: List[str]
@@ -123,6 +145,8 @@ class Upload(Component):
         super().__init__(key=key, **kwargs)
         self._files: List[UploadFile] = list(file_list or [])
         self._accept: List[str] = []
+        # show_upload_list setter 相等守卫会读取该字段（super 之后、setter 之前初始化）
+        self._show_upload_list: bool = True
         self.accept = _normalize_accept(accept)
         self.before_upload = before_upload
         self.max_count = max_count
@@ -134,7 +158,11 @@ class Upload(Component):
         self.button_text = button_text
         self._hovered = False
         self._remove_hovered: Optional[int] = None
+        self._remove_pressed: Optional[int] = None
+        self._focus_remove_index = 0
         self._remove_rects: List[Tuple[float, float, float, float]] = []
+        # 命中矩形（视觉 16×16 以中心外扩到 ≥24×24；布局尺寸不变，AGENTS §18）
+        self._remove_hit_rects: List[Tuple[float, float, float, float]] = []
         # 进度条绘制期过渡（antd Upload 复用 Progress：条宽 0.3s easeInOutCirc，
         # 时长读主题 duration_slow token）。逐帧只 request_repaint，不触发布局；
         # 列表增删的 appear/leave 属批次 3，本批不做。
@@ -145,10 +173,16 @@ class Upload(Component):
         self._progress_ctrl.add_listener(self._on_progress_frame)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.MOUSE_UP, self._handle_mouse_up)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.DROP_FILES, self._handle_drop)
+
+        # 焦点：删除件可聚焦（FocusableMixin 统一注册 / 焦点环）；Enter / Space 删除
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.FOCUS_IN, self._handle_focus_in)
 
     # ==================== 文件 API ====================
 
@@ -176,6 +210,9 @@ class Upload(Component):
     def file_list(self, value: Optional[List[UploadFile]]):
         self._files = list(value or [])
         self._remove_hovered = None
+        self._remove_pressed = None
+        self._sync_focus_remove_index()
+        self._sync_focusable_registration()
         self.request_layout()
         self.request_repaint()
 
@@ -208,6 +245,7 @@ class Upload(Component):
             added.append(entry)
             existing.add(path)
         if added:
+            self._sync_focusable_registration()
             self.request_layout()
             self._emit_change()
         return added
@@ -217,6 +255,9 @@ class Upload(Component):
         if entry is None:
             return False
         self._files.remove(entry)
+        self._remove_pressed = None
+        self._sync_focus_remove_index()
+        self._sync_focusable_registration()
         self.request_layout()
         self.request_repaint()
         self._emit_change()
@@ -226,6 +267,9 @@ class Upload(Component):
         if not self._files:
             return
         self._files.clear()
+        self._remove_pressed = None
+        self._sync_focus_remove_index()
+        self._sync_focusable_registration()
         self.request_layout()
         self.request_repaint()
         self._emit_change()
@@ -356,9 +400,79 @@ class Upload(Component):
         if self.on_change is not None:
             self.on_change(self.file_list)
 
+    # ==================== 焦点 / 键盘（删除件） ====================
+
+    def _is_focusable_upload(self) -> bool:
+        """有可见删除件（文件行）时才参与焦点遍历，空 Upload 不可聚焦。"""
+        return self._show_upload_list and bool(self._files)
+
+    def _register_focus(self) -> None:
+        """挂载时注册 FocusManager：无删除件不注册。"""
+        if not self._is_focusable_upload():
+            return
+        super()._register_focus()
+
+    def _sync_focusable_registration(self) -> None:
+        """文件列表 / 列表可见性变化后同步 FocusManager 注册（未挂载时 no-op）。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        if self._is_focusable_upload():
+            register_focusable(self)
+        else:
+            unregister_focusable(self)
+
+    def _sync_focus_remove_index(self) -> None:
+        """把键盘焦点索引对齐到现有文件行（列表缩短后钳制，空列表归零）。"""
+        count = len(self._files) if self._show_upload_list else 0
+        if count <= 0:
+            self._focus_remove_index = 0
+            return
+        self._focus_remove_index = max(0, min(self._focus_remove_index, count - 1))
+
+    def _handle_focus_in(self, event):
+        """获得焦点：对齐删除件焦点索引并重绘焦点环。"""
+        self._sync_focus_remove_index()
+        self.request_repaint()
+
+    def _move_focus_remove(self, step: int) -> None:
+        """在删除件间循环移动键盘焦点（视觉外扩命中不改变索引语义）。"""
+        count = len(self._files) if self._show_upload_list else 0
+        if count <= 0:
+            return
+        self._sync_focus_remove_index()
+        self._focus_remove_index = (self._focus_remove_index + step) % count
+        self.request_repaint()
+
+    def _activate_focused_remove(self) -> None:
+        """Enter / Space：删除当前键盘焦点文件（复用鼠标删除同一路径）。"""
+        if self.disabled or not self._show_upload_list:
+            return
+        self._sync_focus_remove_index()
+        if not (0 <= self._focus_remove_index < len(self._files)):
+            return
+        self.remove_file(self._files[self._focus_remove_index])
+
+    def _handle_key_down(self, event):
+        """键盘导航：←/↑ 与 →/↓ 移动删除件焦点，Enter / Space 删除（禁用不响应）。"""
+        if self.disabled or not self.is_focused() or not hasattr(event, "key"):
+            return
+        if getattr(event, "target", None) is not self:
+            return
+        key_name = event.key.key_name
+        if key_name in ("ArrowLeft", "ArrowUp"):
+            self._move_focus_remove(-1)
+        elif key_name in ("ArrowRight", "ArrowDown"):
+            self._move_focus_remove(1)
+        elif key_name in ("Enter", "Space"):
+            self._activate_focused_remove()
+        else:
+            return
+        event.stop_propagation()
+
     # ==================== 选择 / 拖放 ====================
 
     def on_mount(self):
+        super().on_mount()
         # 拖放是窗口级能力（Windows 后端 DragAcceptFiles），组件挂载时确保根窗口接受外部拖入
         window = self.get_root_window()
         if window is not None:
@@ -414,25 +528,50 @@ class Upload(Component):
     # ==================== 鼠标 ====================
 
     def _remove_rect_at(self, lx: float, ly: float) -> int:
-        for index, (x, y, w, h) in enumerate(self._remove_rects):
-            if x <= lx <= x + w and y <= ly <= y + h:
+        """局部坐标 → 删除件索引（用 ≥24 命中矩形，负坐标不做 int 截断）。"""
+        for index, rect in enumerate(self._remove_hit_rects):
+            if contains_hit(rect, lx, ly):
                 return index
         return -1
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, "mouse") or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
         index = self._remove_rect_at(event.local_x, event.local_y)
         if index >= 0 and index < len(self._files):
-            self.remove_file(self._files[index])
+            # 删除件按下：记录按压反馈 + 请求焦点（键盘 / 鼠标共用焦点环）
+            self._remove_pressed = index
+            self._focus_remove_index = index
+            self.request_focus()
+            self.request_repaint()
             event.stop_propagation()
             return
         if event.local_y < self._drop_height:
             self._open_dialog()
             event.stop_propagation()
 
+    def _handle_mouse_up(self, event):
+        """删除件释放：按下 / 释放命中同一删除件才删除（对齐按钮点击语义）。"""
+        pressed = self._remove_pressed
+        self._remove_pressed = None
+        if pressed is None:
+            return
+        self.request_repaint()
+        if not hasattr(event, "mouse") or not event.mouse or self.disabled:
+            return
+        index = self._remove_rect_at(event.local_x, event.local_y)
+        if index == pressed:
+            self.remove_file(self._files[index])
+            event.stop_propagation()
+
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
+            return
+        if self.disabled:
+            if self._remove_hovered is not None:
+                self._remove_hovered = None
+                self.request_repaint()
+            self.set_cursor(CursorType.ARROW)
             return
         index = self._remove_rect_at(event.local_x, event.local_y)
         if index != self._remove_hovered:
@@ -441,12 +580,15 @@ class Upload(Component):
         self.set_cursor(CursorType.HAND if (index >= 0 or event.local_y < self._drop_height) else CursorType.ARROW)
 
     def _handle_mouse_enter(self, event):
+        if self.disabled:
+            return
         self._hovered = True
         self.request_repaint()
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
         self._remove_hovered = None
+        self._remove_pressed = None
         self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
@@ -463,6 +605,7 @@ class Upload(Component):
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
         self._remove_rects = []
+        self._remove_hit_rects = []
         if self.show_upload_list:
             metrics = upload_metrics()
             row_padding_x = int(metrics["row_padding_x"])
@@ -471,10 +614,16 @@ class Upload(Component):
             hit_y = (self._row_height - row_gap - remove_size) / 2
             for index in range(len(self._files)):
                 y = self._drop_height + self._pad + index * self._row_height
-                # 删除按钮命中矩形：行内垂直居中，右缘与视觉 hover 底色同列
-                self._remove_rects.append(
-                    (self.width - remove_size - row_padding_x + row_gap, y + hit_y, remove_size, remove_size)
+                # 删除件视觉矩形：行内垂直居中，右缘与视觉 hover 底色同列
+                visual = (
+                    self.width - remove_size - row_padding_x + row_gap,
+                    y + hit_y,
+                    remove_size,
+                    remove_size,
                 )
+                self._remove_rects.append(visual)
+                # 命中矩形以视觉矩形中心外扩到 ≥24×24（视觉 / 布局不变，AGENTS §18）
+                self._remove_hit_rects.append(expand_hit_rect(*visual))
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -557,22 +706,37 @@ class Upload(Component):
                     context.draw_rectangle(
                         Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=bar_radius
                     )
-                # 删除图标：与 hover 底色同心（16px 盒内画 8px 叉）
+                # 删除图标：与 hover / 按下底色同心（16px 盒内画 8px 叉）
                 hover_size = remove_size + row_gap
                 hover_x = max(0.0, self.width - remove_size - row_padding_x)
                 hover_y = y + (row_height - hover_size) / 2
-                if index == self._remove_hovered:
+                pressed = index == self._remove_pressed
+                hovered = index == self._remove_hovered
+                if pressed or hovered:
+                    # 按下比悬停深一档（主题中性填充 token；禁用不改语义色，AGENTS §6）
                     context.draw_rectangle(
                         Rect(hover_x, hover_y, hover_size, hover_size),
-                        fill_color=t.fill_tertiary,
+                        fill_color=t.fill_secondary if pressed else t.fill_tertiary,
                         radius=hover_size / 2,
                     )
+                cross_color = t.text if (pressed or hovered) else t.text_secondary
                 cx = hover_x + hover_size / 2
                 cy = hover_y + hover_size / 2
-                context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, t.text_secondary, 1.2)
-                context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, t.text_secondary, 1.2)
+                context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, cross_color, 1.2)
+                context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, cross_color, 1.2)
+                # focus-visible：键盘焦点删除件绘制统一焦点环（未聚焦 / 禁用零绘制）
+                if not self.disabled and index == self._focus_remove_index:
+                    self.paint_focus_ring(
+                        context,
+                        Rect(hover_x, hover_y, hover_size, hover_size),
+                        radius=hover_size / 2,
+                    )
         finally:
             context.restore_clip()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：删除件焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     @staticmethod
     def _status_text(entry: UploadFile) -> str:

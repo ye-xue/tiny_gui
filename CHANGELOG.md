@@ -81,6 +81,27 @@
 - 测试：新增 10 个测试文件 180+ 用例；更新受焦点/命中/字重变化影响的既有断言
   （modal 焦点陷阱允许弹层内部新增焦点停靠点、Slider paint_bounds 含焦点环外扩）。
 
+### P1-A 逐组件焦点 / 键盘 / 命中接入（2026-12-01，第三批：表单与剩余展示件）
+
+- **选择控件补齐**：Rate（焦点环 + ←/→ 步进 + 16/20→24 命中 + paint_bounds union）、
+  Segmented（FocusableMixin + 焦点环 + 方向键/Enter·Space 选中）。
+- **选择器焦点**：Select 触发器注册 FocusManager（F-SEL-03）+ 聚焦/展开绘制统一焦点环
+  （F-SEL-02）+ 点击请求焦点；Picker 家族焦点环去重（F-PK-01：删除
+  `_picker_base._render_focus_ring`，保留 Input activeShadow 单点绘制）。
+- **输入件命中**：Input clear/eye（14→24）、InputNumber stepper（22×15→24）、
+  RangePicker 清空（14/18→24）——视觉/布局不变，相邻按钮外扩区按视觉中心归属；
+  disabled/read_only 时子按钮不响应（F-IN-02）。
+- **Cascader / TreeSelect**：清空件 12→24 命中（组件层显式化 + 0 尺寸守卫）。
+- **Transfer**：FocusableMixin + 行级 roving focus + 焦点环；↑↓/←→ 移动、Space 切换勾选、
+  穿梭按钮触发 on_change；disabled 只禁交互（清 hover / 光标复位 / 保语义色）。
+- **Upload**：删除件 16→24 命中（release 才删除）+ hover/按下态 + 焦点环 +
+  ←/→ 移动焦点 + Enter/Space 删除 + 注册随文件列表增删同步。
+- **Carousel**：圆点 10→24 命中 + 可聚焦 + ←/→ 移动焦点 + Enter/Space 切换 + 焦点环；
+  箭头/圆点交互区用 hit-testing 命中自身（轮播项 Text 会 stop_propagation）。
+- **Collapse**：表头可聚焦 + ↑↓ 移动 + Enter/Space 展开/收起 + 焦点环（F-DB-01）。
+- 说明：Image 预览控制件的焦点接入（依赖真实文件/预览浮层）留待后续；Modal/Drawer
+  的 ESC 与初始焦点归还属 P1-B 键盘协议批次。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

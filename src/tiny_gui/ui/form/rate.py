@@ -11,6 +11,9 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
+from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, focus_ring_bounds
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import rate_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
@@ -25,7 +28,7 @@ _HOVER_SCALE = 1.1
 _HOVER_SCALE_OVERHANG = (_HOVER_SCALE - 1.0) / 2.0
 
 
-class Rate(Component):
+class Rate(FocusableMixin, Component):
     """
     评分组件
 
@@ -35,6 +38,7 @@ class Rate(Component):
     - 支持最大分值
     - 支持只读模式
     - 支持自定义颜色
+    - 可聚焦（FocusManager 注册）并绘制统一焦点环；键盘 ←/→ 调整评分（antd Rate 语义）
 
     用法：
         Rate(value=3, on_change=lambda v: print(v))
@@ -149,6 +153,9 @@ class Rate(Component):
         """
         super().__init__(**kwargs)
 
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin，on_mount 注册）
+        self._init_focusable()
+
         # 纯内部状态（无 property）
         self._hovered_value: float = -1
         self._on_change = on_change
@@ -179,6 +186,8 @@ class Rate(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         # 始终注册点击：read_only 在运行时切换也必须立即生效（R07）
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        # 键盘激活：←/→ 调整评分（antd Rate 语义）
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
 
     @property
     def effective_color(self) -> Color:
@@ -246,14 +255,18 @@ class Rate(Component):
         super().on_unmount()
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """hover 星绘制期放大 1.1：向外扩出保守边界，避免视口剔除截断缩放。"""
+        """绘制边界：hover 缩放外扩 + 焦点环外扩合并（只影响绘制，不扩大命中）。
+
+        分层渲染按该边界归因脏区：漏掉缩放会在悬停首末帧留下残影，漏掉焦点环
+        会在聚焦首末帧留下残影（AGENTS §18）。
+        """
         overhang = _HOVER_SCALE_OVERHANG * float(self.effective_star_size)
-        return (
-            -overhang,
-            -overhang,
-            self.width + overhang * 2.0,
-            self.height + overhang * 2.0,
-        )
+        ring_x, ring_y, ring_w, ring_h = focus_ring_bounds(self.width, self.height)
+        left = min(-overhang, ring_x)
+        top = min(-overhang, ring_y)
+        right = max(self.width + overhang, ring_x + ring_w)
+        bottom = max(self.height + overhang, ring_y + ring_h)
+        return (left, top, right - left, bottom - top)
 
     def _value_from_x(self, local_x: float) -> float:
         step_w = self.effective_star_size + self.effective_gap
@@ -298,15 +311,36 @@ class Rate(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not self.enabled or self.read_only or not hasattr(event, "mouse") or not event.mouse:
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
-        local_x = event.local_x
-        new_val = self._value_from_x(local_x)
-        if new_val != self._value:
-            self._value = new_val
-            if self._on_change is not None:
-                self._on_change(new_val)
-            self.request_repaint()
+        self.request_focus()
+        if self.read_only:
+            return
+        self._set_user_value(self._value_from_x(event.local_x))
+
+    def _handle_key_down(self, event):
+        """键盘激活：←/→ 按半星步长调整评分（禁用 / 只读不响应；事件不外溢）。"""
+        if not self.enabled or self.read_only or event.target is not self:
+            return
+        key = getattr(event, "key", None)
+        name = key.key_name if key is not None else ""
+        step = 0.5 if self.allow_half else 1.0
+        if name == "ArrowLeft":
+            self._set_user_value(self._value - step)
+            event.stop_propagation()
+        elif name == "ArrowRight":
+            self._set_user_value(self._value + step)
+            event.stop_propagation()
+
+    def _set_user_value(self, new_value: float) -> None:
+        """用户操作改值（鼠标 / 键盘共用）：钳制到 [0, count] 后触发既有 on_change。"""
+        clamped = max(0.0, min(float(new_value), float(self._max)))
+        if clamped == self._value:
+            return
+        self._value = clamped
+        if self._on_change is not None:
+            self._on_change(clamped)
+        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         step_w = self.effective_star_size + self.effective_gap
@@ -371,3 +405,29 @@ class Rate(Component):
             finally:
                 if scaled:
                     context.restore()
+
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            Rect(0, 0, self.width, self.height),
+            radius=theme_manager.current_theme.border_radius_sm,
+            border_width=1.0,
+        )
+
+    def find_component_at(self, x: float, y: float):
+        """命中：热区外扩到最小 24×24（视觉 / 布局不变，AGENTS §18）。"""
+        if not self.visible:
+            return None
+        if contains_hit(expand_hit_rect(0.0, 0.0, self.width, self.height), x, y):
+            return self
+        return None
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        if not self.enabled:
+            return False
+        abs_x, abs_y = self.get_absolute_position()
+        return contains_hit(
+            expand_hit_rect(0.0, 0.0, self.width, self.height),
+            window_mouse_x - abs_x,
+            window_mouse_y - abs_y,
+        )

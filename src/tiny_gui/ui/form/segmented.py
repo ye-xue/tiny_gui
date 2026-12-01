@@ -13,6 +13,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._metrics import control_metrics, segmented_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -69,8 +70,11 @@ def _normalize_option(raw: Any, index: int) -> SegmentedOption:
     )
 
 
-class Segmented(Component):
+class Segmented(FocusableMixin, Component):
     """分段控制器。
+
+    可聚焦（FocusManager 注册）并绘制统一焦点环；键盘 ←/→ 移动并选中（跳过禁用项），
+    Enter/Space 在未选中时激活首个可用项（antd Segmented 语义）。
 
     用法::
 
@@ -100,6 +104,9 @@ class Segmented(Component):
             disabled: 整体禁用
         """
         super().__init__(disabled=disabled, **kwargs)
+
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin，on_mount 注册）
+        self._init_focusable()
 
         self._options: List[SegmentedOption] = []
         self._items: List[Dict[str, Any]] = []
@@ -250,15 +257,9 @@ class Segmented(Component):
     def on_mount(self):
         super().on_mount()
         theme_manager.add_listener(self._on_theme_changed)
-        window = self.get_root_window()
-        if window is not None:
-            window.focus_manager.register(self)
 
     def on_unmount(self):
         self._stop_thumb_animation()
-        window = self.get_root_window()
-        if window is not None:
-            window.focus_manager.unregister(self)
         theme_manager.remove_listener(self._on_theme_changed)
         super().on_unmount()
 
@@ -448,6 +449,18 @@ class Segmented(Component):
                 if widget is not None:
                     widget.paint(context)
 
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            Rect(0, 0, self.width, self.height),
+            radius=radius,
+            border_width=1.0,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
+
     # ==================== 交互 ====================
 
     def _index_at(self, x: float, y: float) -> int:
@@ -528,6 +541,7 @@ class Segmented(Component):
     # ==================== 命中 ====================
 
     def find_component_at(self, x: float, y: float):
+        """命中：整项为一个热区（档位高度 24/32/40 已满足 ≥24，无需外扩；AGENTS §18）。"""
         if self.disabled or not self.contains_point(x, y):
             return None
         return self

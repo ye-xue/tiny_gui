@@ -17,6 +17,9 @@ from tiny_gui.ui import (
     Checkbox,
     Radio,
     RadioGroup,
+    Rate,
+    Segmented,
+    SegmentedOption,
     Switch,
     Window,
 )
@@ -296,3 +299,193 @@ class TestSwitchFocus:
     def test_hit_area_expands_without_layout_change(self):
         # small 档高度 16 → 命中外扩到 24（上下各 4px）
         _assert_hit_expanded(Switch(text="开启", size="small"))
+
+
+# ==================== Rate ====================
+
+
+class TestRateFocus:
+    def test_registers_and_unregisters(self, headless_runner):
+        _assert_registered_and_unregistered(headless_runner, Rate())
+
+    def test_paints_focus_ring_only_when_focused(self, headless_runner):
+        rate = Rate()
+        _runner, window = _mount(headless_runner, rate)
+        _assert_focus_ring(rate, window)
+
+    def test_arrow_keys_change_value(self, headless_runner):
+        changes = []
+        rate = Rate(value=2, on_change=changes.append)
+        runner, window = _mount(headless_runner, rate)
+        window.focus_manager.request_focus(rate)
+
+        _press(runner, "right")
+        assert rate.value == 3
+        assert changes == [3]
+
+        _press(runner, "left")
+        assert rate.value == 2
+        assert changes == [3, 2]
+
+    def test_arrow_keys_step_half_when_allow_half(self, headless_runner):
+        rate = Rate(value=2, allow_half=True)
+        runner, window = _mount(headless_runner, rate)
+        window.focus_manager.request_focus(rate)
+
+        _press(runner, "right")
+        assert rate.value == 2.5
+        _press(runner, "right")
+        assert rate.value == 3
+        _press(runner, "left")
+        assert rate.value == 2.5
+
+    def test_arrow_keys_clamp_without_spurious_change(self, headless_runner):
+        changes = []
+        rate = Rate(value=5, count=5, on_change=changes.append)
+        runner, window = _mount(headless_runner, rate)
+        window.focus_manager.request_focus(rate)
+
+        _press(runner, "right")  # 已在上限：值不变、不重复回调
+        assert rate.value == 5
+        assert changes == []
+
+        rate.value = 0
+        _press(runner, "left")  # 已在下限
+        assert rate.value == 0
+        assert changes == []
+
+    def test_keyboard_ignored_when_disabled(self, headless_runner):
+        changes = []
+        rate = Rate(value=2, disabled=True, on_change=changes.append)
+        runner, window = _mount(headless_runner, rate)
+        window.focus_manager.request_focus(rate)  # 禁用不可聚焦（FocusManager 拒绝）
+        assert window.focus_manager.has_focus(rate) is False
+
+        _press(runner, "right")
+        assert rate.value == 2
+        assert changes == []
+
+    def test_keyboard_ignored_when_read_only(self, headless_runner):
+        changes = []
+        rate = Rate(value=2, read_only=True, on_change=changes.append)
+        runner, window = _mount(headless_runner, rate)
+        window.focus_manager.request_focus(rate)
+
+        _press(runner, "right")
+        assert rate.value == 2
+        assert changes == []
+
+    def test_hit_area_expands_without_layout_change(self):
+        # 视觉 16（small）/ 20（medium）→ 命中外扩到 24（上下各 4/2px）
+        for rate in (Rate(size="small"), Rate()):
+            _assert_hit_expanded(rate)
+
+    def test_paint_bounds_merges_hover_scale_and_focus_ring(self):
+        rate = Rate()
+        rate.width, rate.height = 132.0, 20.0
+        x, y, w, h = rate.paint_bounds()
+        # 焦点环外扩（2px）大于 hover 缩放外扩（20 × 0.05 = 1px）
+        assert (x, y) == (-FOCUS_RING_SPREAD, -FOCUS_RING_SPREAD)
+        assert (w, h) == (
+            132 + FOCUS_RING_SPREAD * 2,
+            20 + FOCUS_RING_SPREAD * 2,
+        )
+
+
+# ==================== Segmented ====================
+
+
+class TestSegmentedFocus:
+    def test_registers_and_unregisters(self, headless_runner):
+        _assert_registered_and_unregistered(
+            headless_runner, Segmented(options=["a", "b"])
+        )
+
+    def test_paints_focus_ring_only_when_focused(self, headless_runner):
+        segmented = Segmented(options=["a", "b"], value="a")
+        _runner, window = _mount(headless_runner, segmented)
+        _assert_focus_ring(segmented, window)
+
+    def test_arrow_keys_move_selection(self, headless_runner):
+        changes = []
+        segmented = Segmented(
+            options=["a", "b", "c"], value="a", on_change=changes.append
+        )
+        runner, window = _mount(headless_runner, segmented)
+        window.focus_manager.request_focus(segmented)
+
+        _press(runner, "right")
+        assert segmented.value == "b"
+        assert changes == ["b"]
+
+        _press(runner, "left")
+        assert segmented.value == "a"
+        assert changes == ["b", "a"]
+
+    def test_enter_activates_first_enabled_when_unselected(self, headless_runner):
+        changes = []
+        segmented = Segmented(
+            options=[
+                SegmentedOption(label="a", value="a", disabled=True),
+                SegmentedOption(label="b", value="b"),
+            ],
+            on_change=changes.append,
+        )
+        runner, window = _mount(headless_runner, segmented)
+        window.focus_manager.request_focus(segmented)
+
+        _press(runner, "enter")
+        assert segmented.value == "b"
+        assert changes == ["b"]
+
+    def test_space_activates_first_enabled_when_unselected(self, headless_runner):
+        segmented = Segmented(options=["a", "b"])
+        runner, window = _mount(headless_runner, segmented)
+        window.focus_manager.request_focus(segmented)
+
+        _press(runner, "space")
+        assert segmented.value == "a"
+
+    def test_keyboard_ignored_when_disabled(self, headless_runner):
+        changes = []
+        segmented = Segmented(
+            options=["a", "b"], value="a", disabled=True, on_change=changes.append
+        )
+        runner, window = _mount(headless_runner, segmented)
+        window.focus_manager.request_focus(segmented)  # 禁用不可聚焦（FocusManager 拒绝）
+        assert window.focus_manager.has_focus(segmented) is False
+
+        _press(runner, "right")
+        assert segmented.value == "a"
+        assert changes == []
+
+    def test_hit_keeps_whole_control_without_layout_change(self):
+        segmented = Segmented(options=["a", "b"])
+        segmented.layout(BoxConstraints(0, 400, 0, 200))
+        width, height = segmented.width, segmented.height
+        # 档位高度已满足 ≥24（无需外扩命中）
+        assert height >= HIT_MIN_SIZE
+
+        # 布局不因命中判定改变
+        segmented.layout(BoxConstraints(0, 400, 0, 200))
+        assert (segmented.width, segmented.height) == (width, height)
+
+        # 整项热区：轨道内部命中自身，布局矩形外不命中
+        assert segmented.find_component_at(width / 2, height / 2) is segmented
+        assert segmented.find_component_at(width / 2, -1) is None
+
+    def test_all_size_tiers_meet_min_hit_size(self):
+        for size in ("small", "medium", "large"):
+            segmented = Segmented(options=["a", "b"], size=size)
+            _width, height = segmented.layout(BoxConstraints(0, 400, 0, 200))
+            assert height >= HIT_MIN_SIZE
+
+    def test_paint_bounds_expands_for_focus_ring(self):
+        segmented = Segmented(options=["a", "b"])
+        segmented.width, segmented.height = 120.0, 32.0
+        assert segmented.paint_bounds() == (
+            -FOCUS_RING_SPREAD,
+            -FOCUS_RING_SPREAD,
+            120 + FOCUS_RING_SPREAD * 2,
+            32 + FOCUS_RING_SPREAD * 2,
+        )

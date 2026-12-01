@@ -16,6 +16,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
 from ..display.button import Button
@@ -605,10 +606,17 @@ class RangePicker(ThemeListenerMixin):
         return self._trigger.clear_rect()
 
     def _hit_clear(self, lx: float, ly: float) -> bool:
+        """清空按钮命中：视觉 14 以中心外扩到 ≥24×24（视觉 / 布局不变）。
+
+        审计 F-PK-03：视觉清空件 14（large 18）不足最小命中 24；绘制仍用
+        ``_RangeTrigger.clear_rect``，命中经 :func:`expand_hit_rect` 外扩。
+        ``clear_visible`` 已包含 ``enabled`` 闸门（disabled 时 hover / 清空
+        均不响应，F-PK-12 邻近项）；浮点比较不做 ``int()`` 截断。
+        """
         if not self._trigger.clear_visible():
             return False
         x, y, size = self._clear_rect()
-        return x - 2 <= lx <= x + size + 2 and y - 2 <= ly <= y + size + 2
+        return contains_hit(expand_hit_rect(x, y, size, size), lx, ly)
 
     def _handle_mouse_enter(self, event):
         self._hovered = True

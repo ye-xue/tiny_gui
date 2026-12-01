@@ -18,6 +18,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import cascader_metrics
 from ..core import BoxConstraints, Component
 from ..display.icons import Close, Down, Right
@@ -1536,9 +1537,28 @@ class Cascader(ThemeListenerMixin):
         if self._clear_icon.visible:
             self._clear_icon.paint(context)
 
+    def _clear_hit_rect(self) -> Tuple[float, float, float, float]:
+        """清空件命中矩形：视觉 12 以中心为基准外扩到 ≥24×24（视觉 / 布局不变）。
+
+        调用方先判 ``_clear_icon.visible``（隐藏时 bounds 为 0×0，外扩矩形无意义）。
+        """
+        icon = self._clear_icon
+        return expand_hit_rect(icon.offset_x, icon.offset_y, icon.width, icon.height)
+
     def find_component_at(self, x: float, y: float):
         if self.disabled:
             return None
+        # 清空件热区 ≥24×24（AGENTS §18）：视觉矩形保持不变，命中矩形外扩；
+        # 先于子组件默认命中判定，命中后事件仍派发给清空图标（复用既有清空回调链）。
+        icon = self._clear_icon
+        if (
+            icon.visible
+            and icon.width > 0
+            and icon.height > 0
+            and self.contains_point(x, y)
+            and contains_hit(self._clear_hit_rect(), x, y)
+        ):
+            return icon
         return super().find_component_at(x, y)
 
     # ==================== 主题 / 生命周期 ====================
