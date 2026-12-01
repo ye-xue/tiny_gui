@@ -7,6 +7,7 @@ from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._component_tokens import surface_colors
+from ...._empty_state import EMPTY_DESCRIPTION
 from ...._metrics import table_metrics
 from ....core import BoxConstraints
 from ....enums import (
@@ -1177,6 +1178,8 @@ class VirtualTableRenderMixin:
         self._layout_custom_components(col_widths)
         self._layout_editor_component()
         self._layout_expand_components()
+        # loading / error 状态子视图：tight 布局到 body 区（排除表头 / 表尾 / 滚动条）
+        self._layout_state_view()
 
         # 唯一尺寸出口：所有中间改写都必须回到约束闭合
         self.width, self.height = constraints.constrain(self.width, self.height)
@@ -1263,6 +1266,21 @@ class VirtualTableRenderMixin:
             ),
         )
 
+    def _layout_state_view(self: "VirtualTableHost") -> None:
+        """把 loading / error 状态子视图 tight 布局到 body 区域（AGENTS §5 / §19）。
+
+        口径与 ``_body_clip`` 一致：排除表头、表尾汇总行与水平滚动条；
+        状态视图自身尺寸取 tight 约束（Center 铺满 body，内部 Spin / Alert 居中）。
+        """
+        view = self._state_view
+        if view is None:
+            return
+        body_x, body_y, body_w, body_h = self._body_clip()
+        width = max(1.0, body_w)
+        height = max(1.0, body_h)
+        view.layout(BoxConstraints.tight(width, height))
+        view.set_bounds_internal(body_x, body_y, view.width, view.height)
+
     # ===== 渲染 =====
 
     def render(self: "VirtualTableHost", context: IGraphicsContext):
@@ -1302,8 +1320,11 @@ class VirtualTableRenderMixin:
             self._render_editor_overlay(context, col_widths)
             context.restore_clip()
 
-        # 2. 空数据提示（仅当无数据时显示）
-        if self._get_total_row_count() == 0:
+        # 2. 空 / 加载 / 错误状态（优先级 loading > error > 空态；状态视图在行之上、
+        #    边框之下绘制：error 用容器底色遮住陈旧行，loading 保留行仅叠加指示器）
+        if self._state_view is not None:
+            self._render_state_view(context)
+        elif self._get_total_row_count() == 0:
             self._render_empty_tip(context)
 
         # 3. 表尾汇总行
@@ -1322,9 +1343,10 @@ class VirtualTableRenderMixin:
         if self._h_scrollbar and self._h_scrollbar.visible and self._h_max_scroll > 0:
             self._h_scrollbar.paint(context)
 
-        # 6.1 展开行详情 + 展开指示三角
-        self._render_expand_details(context)
-        self._render_expand_carets(context)
+        # 6.1 展开行详情 + 展开指示三角（状态视图激活时被覆盖，不再绘制）
+        if self._state_view is None:
+            self._render_expand_details(context)
+            self._render_expand_carets(context)
 
     def _render_summary(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""
@@ -1338,7 +1360,7 @@ class VirtualTableRenderMixin:
         )
         self._render_summary_background(context, summary_y)
 
-        font = Font(size=theme_manager.current_theme.font_size_base, weight=700)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
         text_color = theme_manager.current_theme.text
         border_color = theme_manager.current_theme.border_secondary
         cells_config = self._summary_config.get("cells", {})
@@ -1609,7 +1631,7 @@ class VirtualTableRenderMixin:
         header_rect = Rect(offset_x, 0, header_bg_width, self._header_height)
         context.draw_rectangle(header_rect, fill_color=header_bg_color)
 
-        font = Font(size=theme_manager.current_theme.font_size_base, weight=700)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
         text_color = theme_manager.current_theme.text
         border_color = theme_manager.current_theme.border_secondary
 
@@ -1876,7 +1898,7 @@ class VirtualTableRenderMixin:
         # 多列排序序号
         if self._multiple_sort and sort_info is not None and len(self._sort_states) > 1:
             num_font_size = theme_manager.current_theme.font_size_xs
-            num_font = Font(size=num_font_size, weight=700)
+            num_font = Font(size=num_font_size, weight=600)
             context.draw_text(
                 str(sort_info[0] + 1),
                 Rect(rect_x + rect_w + 2, rect_y + (rect_h - num_font_size) / 2, num_font_size - 2, num_font_size),
@@ -1973,40 +1995,89 @@ class VirtualTableRenderMixin:
                     bg = Color.from_hex(bg)
                 context.draw_rectangle(row_rect, fill_color=bg)
 
+    def _render_state_view(self: "VirtualTableHost", context: IGraphicsContext) -> None:
+        """绘制 loading / error 状态子视图（行之上、边框之下）。
+
+        - error：先用 ``bg_container`` 实心矩形覆盖 body（遮住陈旧数据行），
+          再 paint Alert（标题 + 描述 + 可选重试）；
+        - loading：不覆盖行（antd 风格，行保持可见），只在 body 裁剪区 paint Spin。
+        状态视图在 layout 阶段完成布局，这里只做 paint（AGENTS §19）。
+        """
+        view = self._state_view
+        if view is None or not view.visible:
+            return
+        body = self._body_clip()
+        if self._error and not self._loading:
+            context.save_clip()
+            context.clip_rect(*body)
+            context.draw_rectangle(Rect(*body), fill_color=theme_manager.current_theme.bg_container)
+            context.restore_clip()
+        context.save_clip()
+        context.clip_rect(*body)
+        view.paint(context)
+        context.restore_clip()
+
     def _render_empty_tip(self: "VirtualTableHost", context: IGraphicsContext):
-        """渲染空数据提示"""
-        if self._empty_tip is None:
+        """渲染空数据提示（绘制型空态，不建子组件；theme 回归直接调用本方法）。
+
+        - ``show_empty=False``：完全 opt-out（零绘制）；
+        - ``empty_tip is None``：默认文案「暂无数据」（对齐 antd ``emptyText``，
+          审计 F-TB-01 要求默认非零绘制）；
+        - ``empty_tip`` 为 str：主文案；dict：``text`` / ``icon`` / ``details``；
+        - 字号：图标 ``font_size_xxl``、主文案 ``font_size_base``、次级说明
+          ``font_size_sm``；颜色取 ``text_tertiary``（令牌，禁止硬编码）；
+        - 垂直居中按 body 区（排除表头 / 表尾汇总 / 水平滚动条）。
+        """
+        if not self._show_empty:
             return
 
-        # 解析 empty_tip 配置
-        if isinstance(self._empty_tip, str):
-            text = self._empty_tip
+        empty_tip = self._empty_tip
+        if isinstance(empty_tip, str):
+            text: str = empty_tip
             icon = None
-        elif isinstance(self._empty_tip, dict):
-            text = self._empty_tip.get("text", "暂无数据")
-            icon = self._empty_tip.get("icon", None)
+            details = None
+        elif isinstance(empty_tip, dict):
+            text = empty_tip.get("text") or EMPTY_DESCRIPTION
+            icon = empty_tip.get("icon")
+            details = empty_tip.get("details")
         else:
-            text = "暂无数据"
+            text = EMPTY_DESCRIPTION
             icon = None
+            details = None
 
-        center_x = self.width / 2
-        center_y = (self._header_height + self.height) / 2
+        theme = theme_manager.current_theme
+        gap = float(theme.spacing_xs)
+        icon_size = float(theme.font_size_xxl)
+        text_size = float(theme.font_size_base)
+        details_size = float(theme.font_size_sm)
 
-        text_color = theme_manager.current_theme.text_tertiary
+        total_h = (icon_size + gap if icon else 0.0) + text_size
+        if details:
+            total_h += gap + details_size
 
-        # 渲染图标和文本（整体垂直居中）
+        body = self._body_clip()
+        center_x = body[0] + body[2] / 2
+        y = body[1] + max(0.0, (body[3] - total_h) / 2.0)
+        text_color = theme.text_tertiary
+
         if icon:
-            # 图标(24) + 间距(6) + 文本(20) = 50, 各半 25
-            icon_font = Font(size=theme_manager.current_theme.font_size_xxl)
-            icon_rect = Rect(center_x - 12, center_y - 25, 24, 24)
-            context.draw_text(icon, icon_rect, icon_font, text_color)
-            text_font = Font(size=theme_manager.current_theme.font_size_base)
-            text_rect = Rect(center_x - 100, center_y + 5, 200, 20)
-            context.draw_text(text, text_rect, text_font, text_color)
-        else:
-            text_font = Font(size=theme_manager.current_theme.font_size_base)
-            text_rect = Rect(center_x - 100, center_y - 10, 200, 20)
-            context.draw_text(text, text_rect, text_font, text_color)
+            icon_font = Font(size=theme.font_size_xxl)
+            context.draw_text(
+                icon,
+                Rect(center_x - icon_size / 2, y, icon_size, icon_size),
+                icon_font,
+                text_color,
+            )
+            y += icon_size + gap
+
+        text_font = Font(size=theme.font_size_base)
+        context.draw_text(text, Rect(center_x - 100, y, 200, text_size), text_font, text_color)
+        y += text_size
+
+        if details:
+            y += gap
+            details_font = Font(size=theme.font_size_sm)
+            context.draw_text(details, Rect(center_x - 100, y, 200, details_size), details_font, text_color)
 
     def _render_borders(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""

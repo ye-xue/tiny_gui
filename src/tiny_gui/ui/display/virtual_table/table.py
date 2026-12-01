@@ -91,6 +91,10 @@ class Table(
         default_column_width: float = 120,
         row_key: Optional[str] = "key",
         empty_tip: Optional[Union[str, Dict]] = None,
+        show_empty: bool = True,
+        loading: bool = False,
+        error: Optional[str] = None,
+        on_retry: Optional[Callable] = None,
         tooltip_enabled: bool = True,
         on_row_click: Optional[Callable[[int, Dict], None]] = None,
         on_cell_double_click: Optional[Callable[[int, int, Any], None]] = None,
@@ -142,7 +146,12 @@ class Table(
             size: 表格密度档位（small / medium / large）
             default_column_width: 默认列宽（列未指定 width 时使用）
             row_key: 行唯一键字段名，默认 "key"；显式 None 才使用索引身份（不稳定）
-            empty_tip: 空数据提示，可为字符串或 {'text': str, 'icon': str}
+            empty_tip: 空数据提示，可为字符串或 {'text': str, 'icon': str, 'details': str}；
+                None 使用默认文案「暂无数据」（对齐 antd emptyText）
+            show_empty: 是否显示空态（False 仅关闭空态绘制）
+            loading: 是否显示加载态（body 居中 Spin，行保持绘制、交互阻断）
+            error: 错误态文案（None 表示无错误）；非空时用 Alert + 可选重试覆盖 body
+            on_retry: 错误态重试回调（接收原生 Event；None 不显示重试按钮）
             tooltip_enabled: 是否启用单元格超长省略提示
             on_row_click: 行点击回调 (row_idx, row_data)
             on_cell_double_click: 单元格双击回调 (row_idx, col_idx, cell_value)
@@ -265,6 +274,14 @@ class Table(
         self._default_column_width = default_column_width
         self._row_key = row_key
         self._empty_tip = empty_tip
+        # 空 / 加载 / 错误三态（P0 F-TB-01/02/03）：私有字段先落默认值，
+        # 构造器末尾统一走 property setter（loading / error 会惰性建立状态子视图）。
+        self._show_empty = True
+        self._loading = False
+        self._error = None
+        self._on_retry = None
+        self._state_view = None
+        self._state_view_key = None
         self._tooltip_enabled = tooltip_enabled
         self._manual_widths: Dict[str, float] = {}  # 手动调整后的列宽 {col_key: width}
         self._resize_col_idx: Optional[int] = None  # 正在拖拽调整的列索引
@@ -391,6 +408,13 @@ class Table(
         # 滚轮由 _VirtualScrollContainer 统一注册 _handle_mouse_wheel_event（VT3）：
         # 包装器完成 MouseInputEvent 类型检查 + hit_test 后动态分派到本类覆盖的
         # _handle_mouse_wheel，此处不得重复注册，否则一次滚轮会走两遍（80 而非 40）。
+
+        # 空 / 加载 / 错误三态属性（放在全部内部状态初始化之后：setter 会读取
+        # 交互 / 渲染状态并可能建立 / 移除状态子视图。优先级 loading > error > 空态）。
+        self.show_empty = show_empty
+        self.on_retry = on_retry
+        self.error = error
+        self.loading = loading
 
     @property
     def on_change(self):

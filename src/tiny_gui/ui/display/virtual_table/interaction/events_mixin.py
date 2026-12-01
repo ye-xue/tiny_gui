@@ -66,10 +66,39 @@ class VirtualTableEventsMixin:
     def on_row_double_click(self: "VirtualTableHost", value: Optional[Callable]):
         self._on_row_double_click = value
 
+    def _state_blocking(self: "VirtualTableHost") -> bool:
+        """loading / error 期间阻断行级交互（hover / 点击 / 滚轮 / 选择）。
+
+        状态视图（Spin / Alert）自身仍可交互（重试按钮），由命中测试优先返回；
+        本闸门只拦截表格自绘的行 / 表头交互逻辑。
+        """
+        return bool(self._loading or self._error)
+
+    def _reset_state_interaction(self: "VirtualTableHost") -> None:
+        """进入阻断态时清空瞬时交互锚点并把光标恢复为箭头。"""
+        self._hovered_row = -1
+        self._hovered_col = -1
+        self._hovered_divider = None
+        self.set_cursor(CursorType.ARROW)
+
     def _handle_mouse_move(self: Any, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
+
+        # loading / error 期间不接受行 / 表头 hover，光标恢复箭头
+        if self._state_blocking():
+            if (
+                self._hovered_row != -1
+                or self._hovered_col != -1
+                or self._hovered_divider is not None
+            ):
+                self._hovered_row = -1
+                self._hovered_col = -1
+                self._hovered_divider = None
+                self.request_repaint()
+            self.set_cursor(CursorType.ARROW)
+            return
 
         # 处理列宽拖拽调整
         if self._resize_col_idx is not None:
@@ -182,6 +211,10 @@ class VirtualTableEventsMixin:
             return
         # 基类 disabled 语义：禁用后不得选中 / 编辑 / 排序 / 拖拽列（红线 12）
         if self.disabled:
+            return
+
+        # loading / error 期间行级点击 / 选择 / 编辑 / 排序 / 拖拽全部不生效
+        if self._state_blocking():
             return
 
         # 编辑模式下：点击编辑器区域由 Input 自身处理；点击别处先提交再走选择 /
@@ -393,6 +426,8 @@ class VirtualTableEventsMixin:
         """双击进入编辑模式"""
         if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
+        if self._state_blocking():
+            return
         local_x, local_y = event.local_x, event.local_y
 
         if local_y < self._header_height:
@@ -440,6 +475,9 @@ class VirtualTableEventsMixin:
     def _handle_key_down(self: Any, event):
         """键盘事件处理：编辑、导航、复制粘贴、撤销重做"""
         if not hasattr(event, "key") or not event.key or self.disabled:
+            return
+        # loading / error 期间键盘导航 / 编辑入口 / 选择同样不生效
+        if self._state_blocking():
             return
 
         key = event.key.key_name.lower()
@@ -584,6 +622,8 @@ class VirtualTableEventsMixin:
             return
         if self.disabled:
             return
+        if self._state_blocking():
+            return
         if self._editing_cell is not None:
             # 菜单的 paste/undo/redo/edit 会直接改数据与历史栈，绕过尚未提交的
             # _editing_value（VT18）：先提交；校验未通过则不放行菜单。
@@ -665,6 +705,12 @@ class VirtualTableEventsMixin:
     # ===== 复制粘贴 =====
 
     def _handle_mouse_wheel(self: Any, event):
+        if self._state_blocking():
+            # loading / error 期间滚轮不生效（body 无滚动语义）：消费事件避免穿透
+            if hasattr(event, "mouse") and event.mouse:
+                event.stop_propagation()
+                return True
+            return False
         if hasattr(event, "mouse") and event.mouse:
             delta = getattr(event.mouse, "wheel_delta", 0)
             h_delta = getattr(event.mouse, "wheel_delta_horizontal", 0)
@@ -753,6 +799,17 @@ class VirtualTableEventsMixin:
     def find_component_at(self: "VirtualTableHost", x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
             return None
+
+        # loading / error 状态视图优先命中共。区域外（表头 / 滚动条）仍返回自身，
+        # 阻断行级命中；状态视图内部的「重试」按钮照常可点。
+        state_view = self._state_view
+        if state_view is not None and state_view.visible:
+            child_x = x - state_view.offset_x
+            child_y = y - state_view.offset_y
+            result = state_view.find_component_at(child_x, child_y)
+            if result:
+                return result
+            return self
 
         if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
             child_x = x - self.scrollbar.offset_x

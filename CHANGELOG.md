@@ -1,5 +1,37 @@
 # Changelog
 
+## 未发布 — 视觉审计修复（2026-12-01 起）
+
+> 依据 [`docs/AUDIT_design_2026-11-30.md`](docs/AUDIT_design_2026-11-30.md) §10 批次与 §12.4 DoD
+> 逐步落地。批次顺序：**P0 空态 → P1-A 字重/焦点/命中/浮层阴影 → P1-B disabled/键盘/错误双通道 → P2 一致性**。
+> 视觉变化项（§12.3 ①–⑨）已于 2026-12-01 经用户确认，按审计推荐口径执行
+> （700→600、焦点 P1、命中严格 ≥24、浮层统一阴影、Drawer 圆角 8、disabled 保色降透明度、
+> compact 按 antd size map、表面圆角 8）。
+
+### P0 空 / 加载 / 错误三态（2026-12-01）
+
+- 新增 `ui/_empty_state.py` 共享三态基础设施（唯一实现）：`create_empty_view`（`Empty` 统一构造，
+  支持 description / details / extra）、`create_loading_view`（`Spin` 居中、保持尺寸）、
+  `create_error_view`（`Alert` + 可选重试）、`draw_empty_state`（自绘面板用绘制式空态，
+  与 `Empty` 同字阶 / 色板 / 图标度量）。
+- **Chart**（F-CHART-01）：新增 `empty` / `show_empty` / `loading` / `error` / `on_retry`
+  参数与 property；空数据显示「暂无数据 + 配置数据后显示」、加载显示 Spin、错误显示
+  Alert + 重试；状态视图为子组件（保留 title/subtitle、跳过 plot/legend、阻断 hover），
+  优先级 loading > error > empty。
+- **Table**（F-TB-01/02/03）：`empty_tip` 默认文案「暂无数据」（对齐 antd emptyText），
+  dict 支持 `text` / `icon` / `details`；新增 `show_empty` / `loading` / `error` / `on_retry`；
+  loading 在 body 叠 Spin 并阻断行交互，error 用容器底色遮住陈旧行并显示 Alert + 重试。
+- **Transfer**（F-TR-01）：新增 `empty_tip`（str / dict：text/details/icon）与 `show_empty`，
+  两侧空列表在列表区居中显示统一空态（不覆盖表头 / 边框）。
+- **Select / TreeSelect**（F-SEL-01）：Select 新增 `empty` / `show_empty`，无选项时下拉显示
+  「暂无数据」且面板高度按空态令牌推导（不再 0 高）；TreeSelect 新增 `empty` 并透传 Tree，
+  空树面板高度 ≥120（不再 8px）；搜索无匹配仍保留「无匹配结果」单行。
+- 示例：`examples/display/demo_empty_state.py` 扩展为「ListView / Tree / 数据组件三态」演示
+  （Chart 三态+重试、Table 三态、Transfer 双面板空态、Select/TreeSelect 空下拉）。
+- 测试：新增 8 个测试文件 / 90+ 用例（`tests/ui/test_empty_state_infra.py`、
+  `tests/ui/chart/test_chart_state.py`、`tests/ui/display/test_table_state.py`、
+  `tests/ui/form/test_{select,tree_select,transfer}_state*.py` 等），全量 9300+ 全绿。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

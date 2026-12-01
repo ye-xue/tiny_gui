@@ -4,12 +4,13 @@ Chart 图表组件
 """
 
 import math
-from typing import Any, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
-from ...core import Color, Font, Rect
+from ...core import Color, Event, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._empty_state import EMPTY_DESCRIPTION, create_empty_view, create_error_view, create_loading_view
 from .._metrics import chart_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -27,13 +28,31 @@ CHART_BUBBLE = ChartType.BUBBLE
 
 
 class Chart(Component):
-    """
-    统一图表组件（参考 Chart.js 接口设计）
+    """统一图表组件（参考 Chart.js 接口设计）。
 
+    数据驱动组件在无数据 / 加载中 / 加载失败时给出明确状态（GUIDE_design §3.4）：
+    空数据默认显示「暂无数据」空态（可用 ``empty`` 自定义），``loading=True``
+    显示居中 Spin，``error`` 非 None 显示 Alert + 可选「重试」按钮。状态优先级
+    ``loading > error > empty``；状态视图是图表子组件，激活期间保留 title /
+    subtitle 上下文并跳过 plot / legend / axes 绘制与 hover tooltip。
     """
 
     DEFAULT_WIDTH = 400
     DEFAULT_HEIGHT = 250
+
+    # 三态种类（内部状态视图标识；公开面只有 empty / show_empty / loading / error）
+    _STATE_LOADING = "loading"
+    _STATE_ERROR = "error"
+    _STATE_EMPTY = "empty"
+
+    # 三态手写 property 存储字段（先声明类型：property 位于 __init__ 之前）
+    _empty: Optional[Component]
+    _show_empty: bool
+    _loading: bool
+    _error: Optional[str]
+    _on_retry: Optional[Callable[[Event], None]]
+    _state_view: Optional[Component]
+    _state_view_key: Optional[Tuple[Any, ...]]
 
     # ==================== 属性 ====================
 
@@ -167,6 +186,77 @@ class Chart(Component):
         self._scales = val or {}
         self.request_repaint()
 
+    # ==================== 空 / 加载 / 错误三态（F-CHART-01） ====================
+
+    @property
+    def empty(self) -> Optional[Component]:
+        """自定义空态视图（运行期可替换 / 置 None）。
+
+        None 时使用默认 ``Empty``：「暂无数据」+「配置 data / datasets 后将在此
+        显示图表」。``show_empty=False`` 时不显示空态。
+        """
+        return self._empty
+
+    @empty.setter
+    def empty(self, value: Optional[Component]):
+        if self._empty is value:
+            return
+        self._empty = value
+        # 视图在 layout / render 中惰性重建；这里只请求重排
+        self.request_layout()
+
+    @property
+    def show_empty(self) -> bool:
+        """空数据时是否显示空态（``False`` 保持旧行为：整块空白）。"""
+        return self._show_empty
+
+    @show_empty.setter
+    def show_empty(self, value: bool):
+        normalized = bool(value)
+        if self._show_empty == normalized:
+            return
+        self._show_empty = normalized
+        self.request_layout()
+
+    @property
+    def loading(self) -> bool:
+        """是否显示加载态（居中 Spin，优先级最高）。"""
+        return self._loading
+
+    @loading.setter
+    def loading(self, value: bool):
+        normalized = bool(value)
+        if self._loading == normalized:
+            return
+        self._loading = normalized
+        self.request_layout()
+
+    @property
+    def error(self) -> Optional[str]:
+        """错误态文案（非 None 时显示 Alert + 可选「重试」按钮）。"""
+        return self._error
+
+    @error.setter
+    def error(self, value: Optional[str]):
+        normalized = None if value is None else str(value)
+        if self._error == normalized:
+            return
+        self._error = normalized
+        self.request_layout()
+
+    @property
+    def on_retry(self) -> Optional[Callable[[Event], None]]:
+        """错误态重试回调（接收原生 ``Event``；None 不显示重试按钮）。"""
+        return self._on_retry
+
+    @on_retry.setter
+    def on_retry(self, value: Optional[Callable[[Event], None]]):
+        if self._on_retry is value:
+            return
+        self._on_retry = value
+        # 回调在状态视图构造时已烘焙进重试按钮；错误态激活时需重建视图
+        self.request_layout()
+
     def __init__(
         self,
         type: Union[ChartType, str] = ChartType.LINE,
@@ -194,6 +284,11 @@ class Chart(Component):
         stacked: bool = False,
         index_axis: Union[ChartIndexAxis, str] = ChartIndexAxis.X,
         scales: Optional[Dict[str, Any]] = None,
+        empty: Optional[Component] = None,
+        show_empty: bool = True,
+        loading: bool = False,
+        error: Optional[str] = None,
+        on_retry: Optional[Callable[[Event], None]] = None,
         **kwargs,
     ):
         """
@@ -223,9 +318,22 @@ class Chart(Component):
             stacked: 是否堆叠（柱状图）
             index_axis: 索引轴方向（ChartIndexAxis.X / ChartIndexAxis.Y，字符串 "x"/"y"）
             scales: 刻度配置，如 {"x": {"min": 0, "max": 100}}（None 表示自动刻度）
+            empty: 自定义空态视图（Component）；None 使用默认「暂无数据」Empty
+            show_empty: 空数据时是否显示空态（False 保持旧行为：整块空白）
+            loading: 是否显示加载态（居中 Spin；优先级高于 error / 空态）
+            error: 错误态文案（非 None 时显示 Alert + 可选「重试」按钮）
+            on_retry: 错误态重试回调（接收原生 Event；None 不显示重试按钮）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
+        # 三态 property 的私有字段先于 setter 初始化（相等守卫 / 视图签名会读取）
+        self._empty = None
+        self._show_empty = True
+        self._loading = False
+        self._error = None
+        self._on_retry = None
+        self._state_view = None
+        self._state_view_key = None
         self.type = self.convert_enum(type, ChartType)
         self._datasets = []
         self.datasets = datasets or []
@@ -257,6 +365,13 @@ class Chart(Component):
         self.index_axis = self.convert_enum(index_axis, ChartIndexAxis)
         self.scales = scales or {}
         self._rebuild_datasets()
+
+        # 空 / 加载 / 错误三态（状态视图在 layout / render 中惰性创建）
+        self.empty = empty
+        self.show_empty = show_empty
+        self.loading = loading
+        self.on_retry = on_retry
+        self.error = error
 
         self._hover_point: Optional[Tuple[int, int]] = None
         self._hover_bar: Optional[Tuple[int, int]] = None
@@ -361,9 +476,106 @@ class Chart(Component):
     def _get_scale_config(self, axis: str) -> Dict[str, Any]:
         return cast(Dict[str, Any], self._scales.get(axis, {}))
 
+    # ==================== 空 / 加载 / 错误三态视图 ====================
+
+    def _is_data_empty(self) -> bool:
+        """数据是否为空：无系列或所有系列均无数据点。
+
+        用 ``_get_series_data()`` 统一判定所有图表类型（pie / doughnut / radar /
+        polarArea / scatter / bubble 的数据形态不同，但都以「系列内无元素」为空）。
+        """
+        series = self._get_series_data()
+        return not series or all(not points for points in series)
+
+    def _resolve_state_kind(self) -> Optional[str]:
+        """当前激活的状态种类（优先级：loading > error > empty）。
+
+        Returns:
+            ``_STATE_LOADING`` / ``_STATE_ERROR`` / ``_STATE_EMPTY``；None 表示
+            无状态（有数据，或 ``show_empty=False`` 且无 loading / error）。
+        """
+        if self._loading:
+            return self._STATE_LOADING
+        if self._error is not None:
+            return self._STATE_ERROR
+        if self._show_empty and self._is_data_empty():
+            return self._STATE_EMPTY
+        return None
+
+    def _state_view_signature(self) -> Optional[Tuple[Any, ...]]:
+        """状态视图重建签名：种类 + 影响内容的参数；变化才重建（幂等）。"""
+        kind = self._resolve_state_kind()
+        if kind is None:
+            return None
+        if kind == self._STATE_ERROR:
+            return (kind, self._error, self._on_retry)
+        if kind == self._STATE_EMPTY:
+            return (kind, self._empty)
+        return (kind,)
+
+    def _create_state_view(self, kind: str) -> Component:
+        """按状态种类构造视图组件（视觉统一由 ``_empty_state`` 提供）。"""
+        if kind == self._STATE_LOADING:
+            return create_loading_view()
+        if kind == self._STATE_ERROR:
+            return create_error_view(self._error or "", on_retry=self._on_retry)
+        if self._empty is not None:
+            return self._empty
+        return create_empty_view(
+            description=EMPTY_DESCRIPTION,
+            details="配置 data / datasets 后将在此显示图表",
+        )
+
+    def _sync_state_view(self) -> Tuple[Optional[str], bool]:
+        """按三态惰性创建 / 替换 / 隐藏 ``_state_view`` 子组件（幂等）。
+
+        - loading → ``create_loading_view()``（居中 Spin，保持容器尺寸）；
+        - error → ``create_error_view(error, on_retry=...)``（Alert + 可选重试）；
+        - 空态 → 自定义 ``empty`` 或默认 ``create_empty_view()``；
+        - 无状态 → 保留实例但 ``visible=False``（避免隐藏 Spin 卸载重建抖动）。
+
+        状态视图是真实子组件：重试按钮走默认命中遍历，无需覆写
+        ``find_component_at``。
+
+        Returns:
+            ``(state_kind, changed)``：当前激活的状态种类与本次是否创建 / 替换 /
+            重新显示了视图。``changed=True`` 且发生在绘制期时，调用方需补请求
+            下一帧布局，避免用未布局的视图绘制。
+        """
+        kind = self._resolve_state_kind()
+        if kind is None:
+            if self._state_view is not None:
+                self._state_view.visible = False
+            return (None, False)
+        key = self._state_view_signature()
+        if key == self._state_view_key and self._state_view is not None:
+            if not self._state_view.visible:
+                # 重新激活：隐藏期间图表可能已 resize，需下一帧重新布局
+                self._state_view.visible = True
+                return (kind, True)
+            return (kind, False)
+        current = self._state_view
+        self._state_view = None
+        self._state_view_key = None
+        if current is not None and current.parent is self:
+            self.remove_child(current)
+        view = self._create_state_view(kind)
+        self._state_view = view
+        self._state_view_key = key
+        self.add_child(view)
+        view.visible = True
+        return (kind, True)
+
     # ==================== 鼠标事件 ====================
 
     def _on_mouse_move(self, event):
+        # 状态激活时无 plot / 数据点：不参与 hover 命中与 tooltip
+        if self._resolve_state_kind() is not None:
+            if self._tooltip_visible:
+                # 状态可能在悬停期间被程序置位：收起残留气泡，避免遮住状态视图
+                self._tooltip_visible = False
+                self._chart_tooltip.hide()
+            return
         if not self.tooltip:
             return
         # 命中测试与 _cached_* 均为局部坐标
@@ -536,14 +748,27 @@ class Chart(Component):
         return (self.DEFAULT_WIDTH, self.DEFAULT_HEIGHT)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        # 先同步三态视图（幂等）：状态激活时它参与本次布局
+        state_kind, _changed = self._sync_state_view()
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        # 状态视图以 tight 约束布局到 title/subtitle 之下、legend 之上的内容区
+        # （AGENTS §5 / §19）。
+        if state_kind is not None and self._state_view is not None:
+            top = self._title_offset() + self._subtitle_offset()
+            bottom = self._legend_offset()
+            state_w = max(0.0, self.width)
+            state_h = max(0.0, self.height - top - bottom)
+            self._state_view.layout(BoxConstraints.tight(state_w, state_h))
+            self._state_view.set_bounds_internal(0.0, top, state_w, state_h)
         return (self.width, self.height)
 
     # ==================== 渲染入口 ====================
 
     def render(self, context: IGraphicsContext):
+        state_kind, state_changed = self._sync_state_view()
         self._cached_points.clear()
         self._cached_bars.clear()
         self._cached_pie_slices.clear()
@@ -559,6 +784,20 @@ class Chart(Component):
                 fill_color=self.background_color,
                 radius=float(chart_metrics()["background_radius"]),
             )
+
+        if state_kind is not None:
+            # 状态激活：保留 title / subtitle 上下文，跳过 plot / legend / axes
+            if self._title:
+                self._render_title(context)
+            if self._subtitle:
+                self._render_subtitle(context)
+            if state_changed:
+                # 绘制期才切换状态（如 data setter 仅请求重绘）：视图尚未布局，
+                # 补请求下一帧布局，避免用未布局的视图绘制
+                self.request_layout()
+            elif self._state_view is not None:
+                self._state_view.paint(context)
+            return
 
         if self.type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._render_pie(context)
@@ -645,7 +884,7 @@ class Chart(Component):
     # ==================== 标题 ====================
 
     def _render_title(self, context):
-        font = self._theme_font("base", weight=700)
+        font = self._theme_font("base", weight=600)
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text
         tw, th = (
@@ -1071,7 +1310,7 @@ class Chart(Component):
                     label_parts.append(f"{(val / total) * 100:.0f}%")
                 if label_parts:
                     label_text = " ".join(label_parts)
-                    label_font = self._theme_font("xs", weight=700)
+                    label_font = self._theme_font("xs", weight=600)
                     tw, th = context.measure_text(label_text, label_font)
                     brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
                     text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
@@ -1243,7 +1482,7 @@ class Chart(Component):
                 mid_rad = math.radians(start_angle + sweep / 2)
                 lx = draw_cx + r * 0.6 * math.cos(mid_rad)
                 ly = draw_cy + r * 0.6 * math.sin(mid_rad)
-                label_font = self._theme_font("xs", weight=700)
+                label_font = self._theme_font("xs", weight=600)
                 tw, th = context.measure_text(self._labels[i], label_font)
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
                 text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text

@@ -1,7 +1,8 @@
 # 视觉设计规范（Ant Design v6）
 
 > 适用版本：tiny_gui 0.20.0+ ｜ 参照基准：**Ant Design 6.7.2**（2026-11-30 npm `latest`）
-> 版本：v1.1（2026-12-01：补充生效顺序与「视觉规则唯一来源」声明；统一字阶档数/13 号字口径）
+> 版本：v1.2（2026-12-01：P0 三态落地——Chart/Table/Transfer/Select/TreeSelect 空/加载/错误态；
+> 同步 §4.1/§7 已修复状态）
 > ｜ 性质：**设计规范**。所有组件的视觉设计与评审必须遵守；
 > antd 对应组件的组件级细节以 antd 官方为准；存量差距按 P0–P2 排期，默认外观变化需视觉确认。
 > 与 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md) 冲突时，以后者为准；
@@ -449,8 +450,10 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 - 画布默认 400×250；饼/环/雷达 280×280（`chart.py:533-536`）。
 - 背景默认透明；设置背景色时圆角取 `chart_metrics()["background_radius"]` = `border_radius_sm` 4
   （`chart.py:554-561`、`_metrics.py:622`）。
-- **没有 empty / loading / error 分支**（全文件无空态处理）；数据为空时直接画坐标轴。
-- 悬停高亮按 RGB 每通道 `+30` 提亮（`chart.py:903-907`、`:991-995`），不走色板档位；
+- **空 / 加载 / 错误三态已接入**（`chart.py`，2026-12-01，F-CHART-01）：`empty` / `show_empty` /
+  `loading` / `error` / `on_retry`；状态视图是图表子组件（保留 title/subtitle、跳过
+  plot/legend、阻断 hover），视觉统一走 `ui/_empty_state.py`，优先级 loading > error > empty。
+- 悬停按 RGB 每通道 `+30` 提亮（`chart.py:903-907`、`:991-995`），不走色板档位；
   圆环/环形图中心与数据点描边用 `bg_container`（`chart.py:735`、`:1093`），放在
   `bg_layout` / `bg_elevated` 表面上会出现色块。
 - `disabled` 未参与悬停/命中（`chart.py:366-398` 只判 tooltip）；图表没有 compact
@@ -460,7 +463,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 | 优先级 | 建议 | 说明 |
 |:---|:---|:---|
-| P0 | 补空/加载/错误三态 | 空态用 `Empty` + 「暂无数据」；加载用 Skeleton/Spin；错误用 Alert + 重试 |
+| P0 ✅ | 补空/加载/错误三态 | **已落地（2026-12-01）**：空态用 `Empty` + 「暂无数据」；加载用 Spin；错误用 Alert + 重试 |
 | P1 | 标题 700 → 600 | 对齐 antd 两档字重；`14/600` 已是标题档 |
 | P1 | 分类色与语义色分离 | 至少 `error` 红只给阈值/告警；普通系列用非状态色；图例说明颜色不代表状态 |
 | P1 | 响应式尺寸 | 最小 280×200；窄宽隐藏图例/减少刻度；不要固定 400×250 溢出容器 |
@@ -844,7 +847,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 | 优先级 | 组件 | 差距 | 建议 | 视觉变化 |
 |:---|:---|:---|:---|:---|
-| P0 | Chart | 无空/加载/错误态 | 补 `Empty` / Skeleton / Alert | 新增状态 |
+| P0 ✅ | Chart | ~~无空/加载/错误态~~ **已修复 2026-12-01**（F-CHART-01；同批 Table/Transfer/Select/TreeSelect 空态） | 补 `Empty` / Spin / Alert + 重试 | 新增状态 |
 | P1 | Chart | 标题/饼图标签 700；语义色当分类色；悬停 `+30` 提亮 | 600；分类色；走 `X_hover`/色板档 | 是 |
 | P1 | Chart | 固定 400×250，无响应式降级 | 最小尺寸 + 隐藏图例/刻度 | 是 |
 | P1 | Chart | 暗色表面耦合：圆环中心/描边用 `bg_container` | 按所在表面取 `bg_layout`/`bg_elevated` | 是 |

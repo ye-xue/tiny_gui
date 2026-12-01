@@ -13,8 +13,9 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._empty_state import create_empty_view
 from .._metrics import tree_select_metrics
-from ..core import BoxConstraints
+from ..core import BoxConstraints, Component
 from ..display.icons import Close, Down
 from ..display.tag import Tag
 from ..display.text import Text
@@ -65,15 +66,30 @@ class _TreeSelectPanel(AnchoredPanel):
 
     def _render_content(self, context: IGraphicsContext):
         t = theme_manager.current_theme
+        # 浮层抬升语义：secondary 成组软阴影 + 表面圆角 8（与 Picker/Menu/Select 统一，
+        # 2026-12-01 视觉决策 ⑤/⑨）；描边不再承担抬升语义。
+        from ..feedback._shadow import paint_shadow_group
+
+        radius = float(t.border_radius_lg)
+        paint_shadow_group(context, Rect(0, 0, self.width, self.height), radius)
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=t.bg_elevated,
-            border_color=t.border_secondary,
-            border_width=1,
-            radius=t.border_radius_sm,
+            border_width=0,
+            radius=radius,
         )
         if self._tree_select._tree is not None:
             self._tree_select._tree.paint(context)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：pose 变换后的面板 + secondary 阴影外扩（AGENTS §18）。"""
+        from ..feedback._shadow import shadow_group_bounds
+
+        x, y, w, h = super().paint_bounds()
+        sx, sy, sw, sh = shadow_group_bounds(float(self.width), float(self.height))
+        left, top = min(x, sx), min(y, sy)
+        right, bottom = max(x + w, sx + sw), max(y + h, sy + sh)
+        return (left, top, right - left, bottom - top)
 
 
 class TreeSelect(ThemeListenerMixin):
@@ -107,6 +123,7 @@ class TreeSelect(ThemeListenerMixin):
         open: Optional[bool] = None,
         on_open_change: Optional[Callable[[bool], None]] = None,
         placement: Union[OverlaySide, str] = OverlaySide.BOTTOM,
+        empty: Optional[Component] = None,
         **kwargs,
     ):
         """初始化树选择。
@@ -132,6 +149,7 @@ class TreeSelect(ThemeListenerMixin):
             open: 受控展开状态（None 为内部状态）
             on_open_change: 展开状态变化回调 ``(open)``
             placement: 下拉面板方位
+            empty: 空树占位视图（None 使用默认「暂无数据」空态）
             **kwargs: 基类 ``Component`` 参数（如 ``key``）
         """
         super().__init__(disabled=disabled, **kwargs)
@@ -166,6 +184,8 @@ class TreeSelect(ThemeListenerMixin):
         self._hovered = False
         self._panel: Optional[_TreeSelectPanel] = None
         self._tree: Optional[Tree] = None
+        # 空树占位视图（None 时 _rebuild_tree 用默认「暂无数据」空态，F-SEL-01）
+        self._empty: Optional[Component] = empty
         self._escape_registered = False
         self._kb_index = 0
 
@@ -205,6 +225,18 @@ class TreeSelect(ThemeListenerMixin):
         self._tree_data = list(value)
         self._rebuild_tree()
         self._sync_trigger()
+
+    @property
+    def empty(self) -> Optional[Component]:
+        """空树占位视图（None 使用默认「暂无数据」空态）。"""
+        return self._empty
+
+    @empty.setter
+    def empty(self, value: Optional[Component]):
+        if self._empty is value:
+            return
+        self._empty = value
+        self._rebuild_tree()
 
     @property
     def value(self) -> Any:
@@ -447,6 +479,8 @@ class TreeSelect(ThemeListenerMixin):
         expanded = [k for k in expanded if k in self._all_keys()]
         tree = Tree(
             tree_data=self._tree_data,
+            # 空树（含搜索无匹配）显示空态；Tree 空态最矮 120，面板高度不再塌成 8px（F-SEL-01）
+            empty=self._empty or create_empty_view(description="暂无数据"),
             multiple=self._multiple or self._checkable,
             checkable=self._checkable,
             expanded_keys=expanded,

@@ -4,7 +4,7 @@ Transfer 穿梭框组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, NamedTuple, Optional, Set, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Set, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -12,6 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._empty_state import EMPTY_DESCRIPTION, EMPTY_IMAGE, draw_empty_state
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import transfer_metrics
 from ..core import BoxConstraints, Component
@@ -47,6 +48,7 @@ class Transfer(Component):
     - 支持禁用项
     - 支持自定义面板标题
     - 内容溢出时自动显示滚动条
+    - 任一侧列表为空时绘制空态提示（``empty_tip`` / ``show_empty``）
 
     用法：
         Transfer(
@@ -59,6 +61,9 @@ class Transfer(Component):
             on_change=lambda keys, direction, moved: print(keys, direction, moved)
         )
     """
+
+    _empty_tip: Optional[Union[str, Dict]]
+    _show_empty: bool
 
     @property
     def _header_height(self) -> float:
@@ -103,6 +108,33 @@ class Transfer(Component):
         self.request_layout()
 
     @property
+    def empty_tip(self) -> Optional[Union[str, Dict]]:
+        """空态提示：``None`` 用默认「暂无数据」；``str`` 为主文案；``dict`` 支持
+        ``text``（主文案）/ ``details``（次级说明）/ ``icon``（图形，``None`` 不绘制）。"""
+        return self._empty_tip
+
+    @empty_tip.setter
+    def empty_tip(self, value: Optional[Union[str, Dict]]):
+        if value == self._empty_tip:
+            return
+        self._empty_tip = value
+        # 空态是绘制期内容（不参与面板几何），只需重绘
+        self.request_repaint()
+
+    @property
+    def show_empty(self) -> bool:
+        """是否在空列表一侧绘制空态提示（默认 True）。"""
+        return self._show_empty
+
+    @show_empty.setter
+    def show_empty(self, value: bool):
+        value = bool(value)
+        if value == self._show_empty:
+            return
+        self._show_empty = value
+        self.request_repaint()
+
+    @property
     def on_change(self) -> Optional[Callable[[List[str], str, List[str]], None]]:
         """移动回调：``(target_keys, direction, move_keys)``（direction 为 left/right）。"""
         return self._on_change
@@ -116,6 +148,8 @@ class Transfer(Component):
         data_source: Optional[List[TransferItem]] = None,
         target_keys: Optional[List[str]] = None,
         titles: Tuple[str, str] = ("列表1", "列表2"),
+        empty_tip: Optional[Union[str, Dict]] = None,
+        show_empty: bool = True,
         on_change: Optional[Callable[[List[str], str, List[str]], None]] = None,
         disabled: bool = False,
         **kwargs,
@@ -125,6 +159,9 @@ class Transfer(Component):
             data_source: 数据项列表
             target_keys: 右侧目标键列表
             titles: 左右面板标题
+            empty_tip: 空态提示；None 用默认「暂无数据」，str 为主文案，dict 支持
+                text（主文案）/ details（次级说明）/ icon（图形，None 不绘制）
+            show_empty: 是否显示空态提示（默认 True）
             on_change: 移动回调，载荷为 (target_keys, direction, move_keys)
             disabled: 是否禁用
         """
@@ -135,6 +172,9 @@ class Transfer(Component):
         self._right_checked: Set[str] = set()
         self._hovered_item: Optional[Tuple[str, int]] = None
         self._titles = titles
+        # empty_tip / show_empty 的 setter 相等守卫读私有字段，必须先初始化
+        self._empty_tip = None
+        self._show_empty = True
         self._on_change = on_change
         self._scroll_offset_left: float = 0
         self._scroll_offset_right: float = 0
@@ -145,6 +185,8 @@ class Transfer(Component):
         self.disabled = disabled
         self.data_source = data_source or []
         self.target_keys = target_keys or []
+        self.empty_tip = empty_tip
+        self.show_empty = show_empty
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -158,6 +200,28 @@ class Transfer(Component):
 
     def _get_right_items(self) -> List[TransferItem]:
         return [item for item in self._data if item.key in self._value]
+
+    def _empty_tip_content(self) -> Tuple[str, Optional[str], Optional[str]]:
+        """把 ``empty_tip`` 解析为 ``(主文案, 次级说明, 图形)``。
+
+        绘制期读取（不缓存），运行期修改 ``empty_tip`` 下一帧即生效；图形为
+        ``None`` 表示不绘制（与 ``draw_empty_state`` 契约一致）。
+        """
+        tip = self._empty_tip
+        if isinstance(tip, str):
+            return tip, None, EMPTY_IMAGE
+        if isinstance(tip, dict):
+            raw_text = tip.get("text", EMPTY_DESCRIPTION)
+            text = raw_text if isinstance(raw_text, str) else EMPTY_DESCRIPTION
+            raw_details = tip.get("details")
+            details = raw_details if isinstance(raw_details, str) and raw_details else None
+            if "icon" in tip:
+                raw_icon = tip.get("icon")
+                image = raw_icon if isinstance(raw_icon, str) and raw_icon else None
+            else:
+                image = EMPTY_IMAGE
+            return text, details, image
+        return EMPTY_DESCRIPTION, None, EMPTY_IMAGE
 
     def _panel_list_height(self) -> float:
         # 未布局前 height=0：钳到 0，避免 0 - 负数 得出虚假滚动上限
@@ -425,6 +489,33 @@ class Transfer(Component):
         )
         self._render_buttons(context, panel_w)
 
+    def _render_empty_state(
+        self,
+        context: IGraphicsContext,
+        px: float,
+        panel_w_size: float,
+        header_h: float,
+        panel_list_h: float,
+    ):
+        """在列表 body 区域（表头下、边框内、滚动条外）绘制空态。
+
+        调用方已把裁剪限制在面板列表 body 内（见 ``_render_panel`` 的
+        ``save_clip`` / ``clip_rect`` / ``restore_clip``），因此空态不会覆盖表头 /
+        面板边框，也不会越出面板圆角。视觉细节（字号 / 色板 / 图标度量）统一由
+        ``draw_empty_state`` 在绘制期读取主题令牌。
+        """
+        metrics = transfer_metrics()
+        # body 右侧让出滚动条（含两侧 margin），空态居中区域不与滚动条重叠
+        scrollbar_reserve = float(metrics["scrollbar_width"]) + 2 * float(metrics["scrollbar_margin"])
+        body_rect = Rect(
+            px + 1.0,
+            header_h,
+            max(0.0, panel_w_size - 2.0 - scrollbar_reserve),
+            panel_list_h,
+        )
+        description, details, image = self._empty_tip_content()
+        draw_empty_state(context, body_rect, description=description, details=details, image=image)
+
     def _render_panel(
         self,
         context: IGraphicsContext,
@@ -550,6 +641,10 @@ class Transfer(Component):
                 theme_manager.current_theme.font_size_lg,
             )
             context.draw_text(item.title, label_rect, font_item, item_color)
+
+        # 该侧无数据且允许空态：在列表 body 内绘制（仍在面板裁剪内，不覆盖表头 / 边框）
+        if not items and self._show_empty:
+            self._render_empty_state(context, px, panel_w_size, header_h, panel_list_h)
 
         context.restore_clip()
 

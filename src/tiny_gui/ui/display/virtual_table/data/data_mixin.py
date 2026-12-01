@@ -18,6 +18,7 @@
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
+    from ....core import Component
     from .._typing import VirtualTableHost
 
 
@@ -33,6 +34,14 @@ class VirtualTableDataMixin:
     # 焦点单元格按显示行索引存储；数据/排序变化后由 _clamp_focused_cell 钳制（VT12）
     _focused_cell: Optional[Tuple[int, int]]
     scroll_offset: float
+    # ===== 空 / 加载 / 错误三态（P0 F-TB-01/02/03）=====
+    _empty_tip: Any
+    _show_empty: bool
+    _loading: bool
+    _error: Optional[str]
+    _on_retry: Optional[Callable]
+    _state_view: Optional["Component"]
+    _state_view_key: Optional[Tuple[Any, ...]]
 
     @property
     def data_source(self: Any) -> List[Dict]:
@@ -105,11 +114,131 @@ class VirtualTableDataMixin:
 
     @property
     def empty_tip(self: "VirtualTableHost"):
+        """空数据提示。
+
+        ``None`` 表示使用默认空态文案（「暂无数据」，对齐 antd ``emptyText``）；
+        字符串为主文案；dict 支持 ``text``（主文案）/ ``icon``（图形）/ ``details``
+        （次级说明）三个键。
+        """
         return self._empty_tip
 
     @empty_tip.setter
     def empty_tip(self: "VirtualTableHost", value):
+        if self._empty_tip == value:
+            return
         self._empty_tip = value
+        self.request_repaint()
+
+    @property
+    def show_empty(self: "VirtualTableHost") -> bool:
+        """是否显示空态（``False`` 时不绘制空态，保留 opt-out）。"""
+        return self._show_empty
+
+    @show_empty.setter
+    def show_empty(self: "VirtualTableHost", value: bool):
+        normalized = bool(value)
+        if self._show_empty == normalized:
+            return
+        self._show_empty = normalized
+        # 空态虽为绘制型（不建子组件），仍统一请求重排 + 重绘，
+        # 避免父布局缓存导致状态切换后首帧停留旧画面。
+        self.request_layout()
+        self.request_repaint()
+
+    @property
+    def loading(self: "VirtualTableHost") -> bool:
+        """加载态：body 区居中显示 Spin，行保持绘制但交互被阻断。"""
+        return self._loading
+
+    @loading.setter
+    def loading(self: "VirtualTableHost", value: bool):
+        normalized = bool(value)
+        if self._loading == normalized:
+            return
+        self._loading = normalized
+        self._sync_state_view()
+        self._after_state_changed()
+
+    @property
+    def error(self: "VirtualTableHost") -> Optional[str]:
+        """错误态文案（含「原因」，None 表示无错误）。
+
+        非空时在 body 区显示 Alert + 可选「重试」按钮，并用容器底色遮住
+        陈旧数据行（错误不只靠颜色表达，由 Alert 标题 + 描述承担文本通道）。
+        """
+        return self._error
+
+    @error.setter
+    def error(self: "VirtualTableHost", value: Optional[str]):
+        # 空串与 None 等价：既无错误内容，也不应进入阻断态
+        normalized = None if value is None or not str(value) else str(value)
+        if self._error == normalized:
+            return
+        self._error = normalized
+        self._sync_state_view()
+        self._after_state_changed()
+
+    @property
+    def on_retry(self: "VirtualTableHost") -> Optional[Callable]:
+        """错误态重试回调（接收原生 ``Event``；None 不显示重试按钮）。"""
+        return self._on_retry
+
+    @on_retry.setter
+    def on_retry(self: "VirtualTableHost", value: Optional[Callable]):
+        if self._on_retry is value:
+            return
+        self._on_retry = value
+        # 回调在状态视图构造时已烘焙进重试按钮 → 有错误态时重建状态视图
+        if self._error:
+            self._sync_state_view()
+            self._after_state_changed()
+
+    # ===== 状态子视图（loading / error；空态仍走绘制）=====
+
+    def _state_view_kind(self: "VirtualTableHost") -> Optional[Tuple[Any, ...]]:
+        """当前应显示的状态子视图标识（优先级：loading > error > 空态）。"""
+        if self._loading:
+            return ("loading",)
+        if self._error:
+            return ("error", self._error, self._on_retry)
+        return None
+
+    def _sync_state_view(self: "VirtualTableHost") -> None:
+        """按状态惰性创建 / 替换 / 移除 ``_state_view`` 子组件。
+
+        - loading → ``create_loading_view()``（居中 Spin，保持尺寸）；
+        - error → ``create_error_view(error, on_retry=...)``（文本 + 可选重试）；
+        - 无状态 → 从 children 移除并卸载（避免隐藏的 Spin 继续驱动帧循环）。
+        """
+        key = self._state_view_kind()
+        if key == self._state_view_key:
+            return
+        current = self._state_view
+        self._state_view = None
+        self._state_view_key = None
+        if current is not None and current.parent is self:
+            self.remove_child(current)
+        if key is None:
+            return
+        # 延迟导入共享三态基础设施：避免 ui 包初始化期与 display 组件的循环依赖
+        from ...._empty_state import create_error_view, create_loading_view
+
+        view: Component
+        if self._loading:
+            view = create_loading_view()
+        else:
+            view = create_error_view(self._error or "", on_retry=self._on_retry)
+        self._state_view = view
+        self._state_view_key = key
+        self.add_child(view)
+
+    def _after_state_changed(self: "VirtualTableHost") -> None:
+        """状态切换后的统一收尾：阻断态清理悬停锚点 / 光标并重排重绘。"""
+        if self._state_blocking():
+            # 进入阻断态：hover / tooltip / 右键菜单锚点全部失效，光标恢复箭头
+            self._reset_state_interaction()
+            self._on_viewport_changed()
+        self.request_layout()
         self.request_repaint()
 
     @property

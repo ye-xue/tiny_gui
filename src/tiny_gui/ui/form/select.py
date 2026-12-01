@@ -13,6 +13,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._empty_state import create_empty_view
 from .._metrics import select_metrics
 from .._semantic_colors import resolve_color
 from ..core import BoxConstraints, Component
@@ -467,9 +468,24 @@ class _SelectOverlay(AnchoredPanel):
             self._option_rows = []
             self._option_texts = []
             self._option_values = []
+            select._dropdown_empty_view = None
+            select._empty_state_height = None
             return
 
+        old_options_list = self._options_list
         visible_options = select._get_visible_options()
+        # 搜索有词但无匹配：保留单行「无匹配结果」，不切换到空态视图（F-SEL-01）
+        no_match = bool(select.show_search and select._filter_text and len(visible_options) == 0)
+        empty_view: Optional[Component] = None
+        empty_height: Optional[float] = None
+        if not visible_options and not no_match and select.show_empty:
+            empty_view = select._get_empty_view()
+            empty_height = select._measure_empty_height(empty_view)
+        select._dropdown_empty_view = empty_view
+        select._empty_state_height = empty_height
+        # 空态组件可能是用户复用的实例，先摘离旧 ListView，避免同一子树被两棵树同时持有
+        if old_options_list is not None and empty_view is not None and old_options_list.empty is empty_view:
+            old_options_list.empty = None
         option_widgets: List[Component] = []
         self._option_rows = []
         self._option_texts = []
@@ -481,7 +497,7 @@ class _SelectOverlay(AnchoredPanel):
         option_padding_x = option_metrics["option_padding_x"]
         group_indent = option_metrics["group_indent"]
 
-        if select.show_search and select._filter_text and len(visible_options) == 0:
+        if no_match:
             no_result = Container(
                 child=Text(text="无匹配结果", font_size=font_size, color=theme_manager.current_theme.text_secondary, selectable=False),
                 height=item_height,
@@ -539,6 +555,7 @@ class _SelectOverlay(AnchoredPanel):
 
         list_view = ListView(
             children=option_widgets,
+            empty=empty_view,
             spacing=0,
             padding=0,
             physics=ScrollPhysics.CLAMPING,
@@ -570,11 +587,11 @@ class _SelectOverlay(AnchoredPanel):
                 main_axis_size=MainAxisSize.MAX,
                 cross_axis_align=CrossAxisAlignment.STRETCH,
             ),
-            # antd 语义：浮层用 colorBgElevated
+            # antd 语义：浮层用 colorBgElevated；表面圆角 / 阴影按「表面 8 + secondary 成组」
+            # 统一（GUIDE_design §2.4，2026-12-01 视觉决策 ⑤/⑨）——描边不再承担抬升语义。
             color=theme_manager.current_theme.bg_elevated,
-            border_color=theme_manager.current_theme.border_secondary,
-            border_width=1,
-            border_radius=theme_manager.current_theme.border_radius_sm,
+            border_width=0,
+            border_radius=theme_manager.current_theme.border_radius_lg,
             alignment="top_left",
         )
         if old_panel is not None and old_panel in self._children:
@@ -709,7 +726,25 @@ class _SelectOverlay(AnchoredPanel):
         # 退场动画帧仍绘制最后一帧内容（pose 由 AnchoredPanel 施加），
         # 因此不再按 ``_dropdown_open`` 提前返回。
         if self._dropdown_panel:
+            # 浮层抬升语义：secondary 成组软阴影（表面 8），与 Picker/Menu/Modal 统一
+            from ..feedback._shadow import paint_shadow_group
+
+            paint_shadow_group(
+                context,
+                Rect(0, 0, self.width, self.height),
+                float(theme_manager.current_theme.border_radius_lg),
+            )
             self._dropdown_panel.paint(context)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：pose 变换后的面板 + secondary 阴影外扩（AGENTS §18）。"""
+        from ..feedback._shadow import shadow_group_bounds
+
+        x, y, w, h = super().paint_bounds()
+        sx, sy, sw, sh = shadow_group_bounds(float(self.width), float(self.height))
+        left, top = min(x, sx), min(y, sy)
+        right, bottom = max(x + w, sx + sw), max(y + h, sy + sh)
+        return (left, top, right - left, bottom - top)
 
     def _on_overlay_outside_press(self, x: float, y: float):
         """点击面板外：请求关闭下拉（受控模式交给 on_open_change）。"""
@@ -841,6 +876,9 @@ class Select(ThemeListenerMixin):
     _color_value: Optional[Color]
     # show_search 保留手写 property：setter 负责创建/移除搜索框
     _show_search: bool
+    # empty / show_empty 保留手写 property：setter 负责重建下拉空态
+    _empty: Optional[Component]
+    _show_empty: bool
 
     @property
     def font_size(self) -> Optional[int]:
@@ -925,6 +963,39 @@ class Select(ThemeListenerMixin):
         self._filter_input.on(EventType.KEY_DOWN, self._handle_key_down_nav)
 
     @property
+    def empty(self) -> Optional[Component]:
+        """下拉无数据时的空态视图（None 使用默认「暂无数据」空态）。"""
+        return self._empty
+
+    @empty.setter
+    def empty(self, value: Optional[Component]):
+        if self._empty is value:
+            return
+        self._empty = value
+        self._empty_state_height = None
+        self._dropdown_empty_view = None
+        self.request_layout()
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    @property
+    def show_empty(self) -> bool:
+        """无数据时是否显示空态视图（False 时不渲染空态，面板保留安全高度）。"""
+        return self._show_empty
+
+    @show_empty.setter
+    def show_empty(self, value: bool):
+        value = bool(value)
+        if self._show_empty == value:
+            return
+        self._show_empty = value
+        self._empty_state_height = None
+        self._dropdown_empty_view = None
+        self.request_layout()
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    @property
     def on_change(self) -> Optional[Callable[[Any, Any], None]]:
         """值变化回调（用户选择触发）。
 
@@ -967,6 +1038,9 @@ class Select(ThemeListenerMixin):
     _open_setting: Optional[bool]
     _on_open_change: Optional[Callable[[bool], None]]
     _search_timer_id: Optional[int]
+    # 下拉空态（F-SEL-01）：当前挂进 ListView 的空态视图 / 空态面板高度缓存
+    _dropdown_empty_view: Optional[Component]
+    _empty_state_height: Optional[float]
 
     @property
     def on_search(self) -> Optional[Callable[[str], None]]:
@@ -1269,6 +1343,8 @@ class Select(ThemeListenerMixin):
         open: Optional[bool] = None,
         on_open_change: Optional[Callable[[bool], None]] = None,
         status: Optional[Union[ValidateStatus, str]] = None,
+        empty: Optional[Component] = None,
+        show_empty: bool = True,
         **kwargs,
     ):
         """
@@ -1297,6 +1373,8 @@ class Select(ThemeListenerMixin):
             open: 受控开关（None 非受控）
             on_open_change: 受控模式下开合请求回调
             status: 校验反馈状态（error / warning 改变触发器边框色）
+            empty: 无选项时的空态视图（None 使用默认「暂无数据」空态）
+            show_empty: 无选项时是否显示空态视图（默认 True）
         """
         super().__init__(**kwargs)
 
@@ -1334,6 +1412,10 @@ class Select(ThemeListenerMixin):
         self._on_open_change = on_open_change
         self._search_timer_id = None
         self._show_search = False
+        self._empty = None
+        self._show_empty = True
+        self._dropdown_empty_view = None
+        self._empty_state_height = None
         self._multi_view = None
         self._mode = SelectMode.SINGLE
         self._allow_clear = False
@@ -1361,6 +1443,8 @@ class Select(ThemeListenerMixin):
         self.item_height = item_height
         self.max_visible_items = max_visible_items
         self.show_search = show_search
+        self.empty = empty
+        self.show_empty = show_empty
         self.open = cast(Any, open)
         self.status = self.convert_enum(status, ValidateStatus) if status is not None else None
 
@@ -1479,12 +1563,39 @@ class Select(ThemeListenerMixin):
             return float(pref_h)
         return float(self.effective_item_height)
 
+    def _get_empty_view(self) -> Optional[Component]:
+        """当前空态视图：``show_empty=False`` 返回 None；未自定义时用默认「暂无数据」。"""
+        if not self._show_empty:
+            return None
+        if self._empty is not None:
+            return self._empty
+        return create_empty_view()
+
+    def _measure_empty_height(self, empty_view: Optional[Component]) -> float:
+        """空态高度：空态视图自然高度 + 上下 ``empty_padding``（令牌推导，≥ 选项行高）。"""
+        view = empty_view if empty_view is not None else create_empty_view()
+        _, pref_h = view.get_preferred_size()
+        padding = float(select_metrics(self._size)["empty_padding"])
+        return max(float(self.effective_item_height), float(pref_h) + 2.0 * padding)
+
+    def _get_empty_state_height(self) -> float:
+        """下拉空态高度（优先用最近一次重建的缓存，避免布局期反复测量）。"""
+        height = self._empty_state_height
+        if height is None:
+            height = self._measure_empty_height(self._dropdown_empty_view)
+            self._empty_state_height = height
+        return height
+
     def _get_dropdown_height(self) -> float:
         filter_h = self._get_filter_height()
         visible_options = self._get_visible_options()
+        if not visible_options:
+            if self._show_search and self._filter_text:
+                # 搜索有词但无匹配：保留「无匹配结果」单行（不显示空态）
+                return filter_h + float(self.effective_item_height)
+            # 无任何选项：空态面板必须有非 0 高度（F-SEL-01：此前为 0 高）
+            return filter_h + self._get_empty_state_height()
         visible = min(len(visible_options), self.max_visible_items)
-        if self._show_search and self._filter_text and len(visible_options) == 0:
-            visible = 1
         return filter_h + visible * self.effective_item_height
 
     def _ensure_overlay(self) -> "_SelectOverlay":
