@@ -8,6 +8,7 @@ from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._component_tokens import surface_colors
 from ...._empty_state import EMPTY_DESCRIPTION
+from ...._focus_ring import focus_ring_bounds, paint_focus_ring
 from ...._metrics import table_metrics
 from ....core import BoxConstraints
 from ....enums import (
@@ -1458,7 +1459,12 @@ class VirtualTableRenderMixin:
             context.draw_line(cx, summary_y, cx, summary_y + self._summary_height, border_color, 1)
 
     def _render_focus_cell(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
-        """渲染焦点单元格边框（列坐标统一走 _col_x_start，VT5）"""
+        """渲染焦点单元格（列坐标统一走 _col_x_start，VT5）。
+
+        F-TB-05：原「2px 实心 primary 边框」改为全仓统一 focus-visible 焦点环
+        （2px 10% primary 扩散环 + 1px primary 边框，见 ``ui/_focus_ring.py``），
+        与 Button / Input 等组件的焦点视觉一致；只重绘、不触发布局。
+        """
         if self._focused_cell is None or self._editing_cell is not None:
             return
         row_idx, col_idx = self._focused_cell
@@ -1472,14 +1478,16 @@ class VirtualTableRenderMixin:
         row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
-        primary_color = theme_manager.current_theme.primary
-        focus_color = primary_color
-        context.draw_rectangle(
+        paint_focus_ring(
+            context,
             Rect(cx, row_y, col_widths[col_idx], row_h),
-            fill_color=None,
-            border_color=focus_color,
-            border_width=2,
+            radius=theme_manager.current_theme.border_radius_sm,
+            border_width=1.0,
         )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _render_frozen_cols(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
         """渲染带冻结列的表格"""

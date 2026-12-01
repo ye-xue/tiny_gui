@@ -15,7 +15,9 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import tree_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -24,6 +26,9 @@ from .icons import Down, Right
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..layouts.scrollbar import Scrollbar
+
+#: 展开箭头在行内的视觉内缩（render 的 glyph 定位与命中外扩同源，AGENTS §18）
+_ARROW_INSET = 4.0
 
 
 class TreeNode:
@@ -36,7 +41,7 @@ class TreeNode:
         self.disabled = disabled
 
 
-class Tree(Component):
+class Tree(FocusableMixin, Component):
     """树形控件组件
 
     特性：
@@ -46,6 +51,8 @@ class Tree(Component):
     - 支持禁用节点
     - 支持点击事件
     - 支持滚动条
+    - 键盘可达（FocusManager 注册；方向键移动 / 展开收起 / Enter-Space 选中，
+      聚焦行绘制统一焦点环）
     """
 
     # 展开/选中状态由 Tree 持有
@@ -55,6 +62,8 @@ class Tree(Component):
     _multiple: bool
     scrollbar: Optional["Scrollbar"]
     scroll_offset: float
+    #: 键盘焦点所在节点 key（roving focus；-1 语义由 None 表示未同步）
+    _focus_key: Optional[str]
 
     @property
     def tree_data(self) -> List[TreeNode]:
@@ -277,6 +286,8 @@ class Tree(Component):
         self._selected_keys = []
         self._expanded_keys = []
         self._hovered_node: Optional[TreeNode] = None
+        # 键盘焦点节点 key（roving focus；首次聚焦时对齐选中 / 首个可用节点）
+        self._focus_key: Optional[str] = None
         self.scroll_offset = 0
         self.max_scroll: float = 0
         self._content_size: float = 0
@@ -321,6 +332,253 @@ class Tree(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+
+        # 焦点：注册 FocusManager + 焦点环（FocusableMixin）；方向键移动 / 展开收起，
+        # Enter / Space 选中（F-DB-02：Tree 此前键盘不可达）。
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.FOCUS_IN, self._on_focus_in)
+        self.on(EventType.FOCUS_OUT, self._on_focus_out)
+
+    # ==================== 焦点 / 键盘 ====================
+
+    def _focus_candidates(self) -> List[Tuple[TreeNode, int]]:
+        """可键盘聚焦的可见节点（排除禁用项）。"""
+        return [(node, depth) for node, depth in self._visible_nodes() if not node.disabled]
+
+    def _focus_node(self) -> Optional[TreeNode]:
+        """当前键盘焦点节点（不在可见集合中则返回 None）。"""
+        if self._focus_key is None:
+            return None
+        for node, _depth in self._visible_nodes():
+            if node.key == self._focus_key:
+                return node
+        return None
+
+    def _sync_focus_key(self) -> None:
+        """对齐焦点节点：无效时优先选中项，其次首个可用可见节点。"""
+        candidates = self._focus_candidates()
+        if not candidates:
+            self._focus_key = None
+            return
+        keys = [node.key for node, _depth in candidates]
+        if self._focus_key in keys:
+            return
+        for key in self._selected_keys:
+            if key in keys:
+                self._focus_key = key
+                return
+        self._focus_key = keys[0]
+
+    def _on_focus_in(self, event=None) -> None:
+        self._sync_focus_key()
+        self.request_repaint()
+
+    def _on_focus_out(self, event=None) -> None:
+        self.request_repaint()
+
+    def _focus_visible_index(self) -> int:
+        """焦点节点在全部可见行中的索引（含禁用行；-1 表示不可见）。"""
+        if self._focus_key is None:
+            return -1
+        for index, (node, _depth) in enumerate(self._visible_nodes()):
+            if node.key == self._focus_key:
+                return index
+        return -1
+
+    def _scroll_focus_into_view(self) -> None:
+        """把焦点行滚动进视口（只改滚动偏移，不触发整窗布局语义之外的逻辑）。"""
+        index = self._focus_visible_index()
+        if index < 0:
+            return
+        row_h = self.effective_row_height
+        viewport = max(0.0, self.height - self._search_bar_height())
+        row_top = index * row_h
+        new_offset = self.scroll_offset
+        if row_top < self.scroll_offset:
+            new_offset = row_top
+        elif row_top + row_h > self.scroll_offset + viewport:
+            new_offset = row_top + row_h - viewport
+        new_offset = max(0.0, min(new_offset, self.max_scroll))
+        if new_offset != self.scroll_offset:
+            self.scroll_offset = new_offset
+            self.request_layout()
+            self.request_repaint()
+
+    def _move_focus(self, step: int) -> bool:
+        """在可见节点间循环移动焦点（跳过禁用项）。"""
+        candidates = self._focus_candidates()
+        if not candidates:
+            return False
+        keys = [node.key for node, _depth in candidates]
+        if self._focus_key in keys:
+            position = keys.index(self._focus_key)
+            self._focus_key = keys[(position + step) % len(keys)]
+        else:
+            self._focus_key = keys[0] if step > 0 else keys[-1]
+        self._scroll_focus_into_view()
+        self.request_repaint()
+        return True
+
+    def _parent_of(self, target: TreeNode) -> Optional[TreeNode]:
+        """查找父节点（根节点的父为 None）。"""
+        def walk(nodes: List[TreeNode]) -> Optional[TreeNode]:
+            for node in nodes:
+                if node is target:
+                    return None
+                if node.children:
+                    if target in node.children:
+                        return node
+                    found = walk(node.children)
+                    if found is not None:
+                        return found
+            return None
+
+        return walk(self._nodes)
+
+    def _toggle_expand_key(self, node: TreeNode, event=None) -> None:
+        """展开 / 收起节点并触发 on_expand（鼠标与键盘共用）。"""
+        expanded = node.key not in self._expanded_keys
+        if expanded:
+            self._expanded_keys = self._expanded_keys + [node.key]
+        else:
+            self._expanded_keys = [key for key in self._expanded_keys if key != node.key]
+        if self._on_expand is not None:
+            self._on_expand(
+                list(self._expanded_keys),
+                {"node": node, "expanded": expanded, "event": event},
+            )
+        self.request_layout()
+        self.request_repaint()
+
+    def _expand_focused(self) -> None:
+        """→：展开子节点 / 展开后聚焦首个子节点；懒加载节点触发加载。"""
+        node = self._focus_node()
+        if node is None:
+            return
+        if node.children is None and self._load_data is not None:
+            self._start_load(node)
+            return
+        if not node.children:
+            return
+        if node.key in self._expanded_keys:
+            first_child = node.children[0]
+            if not first_child.disabled:
+                self._focus_key = first_child.key
+                self._scroll_focus_into_view()
+                self.request_repaint()
+            return
+        self._toggle_expand_key(node, event=None)
+
+    def _collapse_focused(self) -> None:
+        """←：收起已展开节点；未展开时聚焦父节点。"""
+        node = self._focus_node()
+        if node is None:
+            return
+        if node.key in self._expanded_keys and node.children:
+            self._toggle_expand_key(node, event=None)
+            return
+        parent = self._parent_of(node)
+        if parent is not None and not parent.disabled:
+            self._focus_key = parent.key
+            self._scroll_focus_into_view()
+            self.request_repaint()
+
+    def _select_focused(self, event=None) -> None:
+        """Enter / Space：按鼠标点击语义选中焦点节点（多选切换 / 单选替换）。"""
+        node = self._focus_node()
+        if node is None or node.disabled:
+            return
+        if self._multiple:
+            if node.key in self._selected_keys:
+                self._selected_keys = [key for key in self._selected_keys if key != node.key]
+                selected = False
+            else:
+                self._selected_keys = self._selected_keys + [node.key]
+                selected = True
+        else:
+            self._selected_keys = [node.key]
+            selected = True
+        if self._on_select is not None:
+            self._on_select(
+                list(self._selected_keys),
+                {"node": node, "selected": selected, "event": event},
+            )
+        self.request_repaint()
+
+    def _handle_key_down(self, event) -> None:
+        """键盘导航：↑↓ 移动、←→ 展开/收起、Enter/Space 选中（F-DB-02）。"""
+        if event.target is not self or self.disabled or not self.is_focused():
+            return
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        name = key.key_name
+        handled = True
+        if name == "ArrowDown":
+            self._move_focus(1)
+        elif name == "ArrowUp":
+            self._move_focus(-1)
+        elif name == "ArrowRight":
+            self._expand_focused()
+        elif name == "ArrowLeft":
+            self._collapse_focused()
+        elif name in ("Enter", "Space"):
+            self._select_focused(event=None)
+        elif name == "Home":
+            candidates = self._focus_candidates()
+            if candidates:
+                self._focus_key = candidates[0][0].key
+                self._scroll_focus_into_view()
+                self.request_repaint()
+        elif name == "End":
+            candidates = self._focus_candidates()
+            if candidates:
+                self._focus_key = candidates[-1][0].key
+                self._scroll_focus_into_view()
+                self.request_repaint()
+        else:
+            handled = False
+        if handled:
+            event.stop_propagation()
+
+    def _row_visual_rect(self, index: int) -> Optional[Tuple[float, float, float, float]]:
+        """可见行索引 → 行视觉矩形（局部坐标，含搜索栏 / 滚动偏移）。"""
+        if not (0 <= index < len(self._visible_nodes())):
+            return None
+        row_h = self.effective_row_height
+        row_y = self._search_bar_height() + index * row_h - self.scroll_offset
+        return (0.0, row_y, self.width, row_h)
+
+    def _arrow_visual_rect(self, depth: int, row_y: float) -> Tuple[float, float, float, float]:
+        """展开箭头视觉矩形（render 与命中外扩同源，AGENTS §18）。"""
+        indent_x = depth * self.effective_indent
+        arrow_size = float(tree_metrics()["arrow_size"])
+        return (indent_x + _ARROW_INSET, row_y, arrow_size, self.effective_row_height)
+
+    def _paint_focus_ring(self, context: IGraphicsContext) -> None:
+        """聚焦节点所在行绘制统一焦点环（绘制期属性，仅聚焦时）。"""
+        if self.disabled or not self.is_focused():
+            return
+        self._sync_focus_key()
+        index = self._focus_visible_index()
+        rect = self._row_visual_rect(index)
+        if rect is None:
+            return
+        _x, row_y, width, row_h = rect
+        search_h = self._search_bar_height()
+        if row_y + row_h <= search_h or row_y >= self.height:
+            return
+        spread = float(FOCUS_RING_SPREAD)
+        self.paint_focus_ring(
+            context,
+            Rect(spread, row_y + spread / 2.0, max(0.0, width - spread * 2.0), max(0.0, row_h - spread)),
+            radius=theme_manager.current_theme.border_radius_sm,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环外扩（AGENTS §18，视觉外扩不扩大命中）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _flatten_visible_nodes(self, nodes: Optional[List[TreeNode]] = None, depth: int = 0) -> List[Tuple[TreeNode, int]]:
         result = []
@@ -527,8 +785,8 @@ class Tree(Component):
             return
         local_x, local_y = event.local_x, event.local_y
         # 搜索栏不属于行区域：int() 向零取整会把栏内负偏移误算成行 0（点击搜索框下半
-        # 部分会误选第一行）
-        if local_y < self._search_height:
+        # 部分会误选第一行）；负局部坐标先做区域守卫（AGENTS §18）
+        if local_y < self._search_height or local_y < 0 or local_x < 0:
             return
         visible = self._visible_nodes()
         idx = int((local_y - self._search_height + self.scroll_offset) / self.effective_row_height)
@@ -537,42 +795,49 @@ class Tree(Component):
             if node.disabled:
                 return
 
+            # 鼠标点击同步键盘焦点（鼠标 + 键盘共用焦点环 / roving focus）
+            self._focus_key = node.key
+            self.request_focus()
+
+            row_h = self.effective_row_height
+            row_y = self._search_height + idx * row_h - self.scroll_offset
             arrow_x = depth * self.effective_indent
             has_arrow = bool(node.children) or (node.children is None and self._load_data is not None)
-            if has_arrow and arrow_x <= local_x < arrow_x + 20:
-                if node.children is None and self._load_data is not None:
-                    self._start_load(node)
+            # 命中外扩到 ≥24（视觉不变，AGENTS §18）：勾选区先判（避免与箭头外扩区
+            # 重叠时把勾选点击误判成展开），再判箭头区，最后整行选中。
+            if self._checkable:
+                checkbox_size = float(tree_metrics()["checkbox_size"])
+                checkbox_x = arrow_x + float(tree_metrics()["text_gap"])
+                checkbox_y = row_y + (row_h - checkbox_size) / 2
+                checkbox_hit = expand_hit_rect(checkbox_x, checkbox_y, checkbox_size, checkbox_size)
+                if contains_hit(checkbox_hit, local_x, local_y):
+                    self._toggle_check(node, event)
+                    self.request_repaint()
                     return
-                expanded = node.key not in self._expanded_keys
-                if expanded:
-                    self._expanded_keys = self._expanded_keys + [node.key]
+            if has_arrow:
+                arrow_hit = expand_hit_rect(*self._arrow_visual_rect(depth, row_y))
+                if contains_hit(arrow_hit, local_x, local_y):
+                    if node.children is None and self._load_data is not None:
+                        self._start_load(node)
+                        return
+                    self._toggle_expand_key(node, event=event)
+                    return
+            if self._multiple:
+                if node.key in self._selected_keys:
+                    self._selected_keys = [k for k in self._selected_keys if k != node.key]
+                    selected = False
                 else:
-                    self._expanded_keys = [k for k in self._expanded_keys if k != node.key]
-                if self._on_expand is not None:
-                    self._on_expand(
-                        list(self._expanded_keys),
-                        {"node": node, "expanded": expanded, "event": event},
-                    )
-                self.request_layout()
-            elif self._checkable and (arrow_x + 20) <= local_x < (arrow_x + 40):
-                self._toggle_check(node, event)
-            else:
-                if self._multiple:
-                    if node.key in self._selected_keys:
-                        self._selected_keys = [k for k in self._selected_keys if k != node.key]
-                        selected = False
-                    else:
-                        self._selected_keys = self._selected_keys + [node.key]
-                        selected = True
-                else:
-                    self._selected_keys = [node.key]
+                    self._selected_keys = self._selected_keys + [node.key]
                     selected = True
-                if self._on_select is not None:
-                    self._on_select(
-                        list(self._selected_keys),
-                        {"node": node, "selected": selected, "event": event},
-                    )
-                self.request_repaint()
+            else:
+                self._selected_keys = [node.key]
+                selected = True
+            if self._on_select is not None:
+                self._on_select(
+                    list(self._selected_keys),
+                    {"node": node, "selected": selected, "event": event},
+                )
+            self.request_repaint()
 
     def _handle_mouse_wheel(self, event):
         if hasattr(event, "mouse") and event.mouse:
@@ -739,8 +1004,7 @@ class Tree(Component):
                     arrow_color,
                 )
             elif has_arrow:
-                arrow_s = float(arrow_size)
-                arrow_x = indent_x + 4
+                arrow_x, _arrow_row_y, arrow_s, _arrow_row_h = self._arrow_visual_rect(depth, row_y)
                 arrow_y = row_y + (self.effective_row_height - arrow_s) / 2
                 arrow_factory = Down if node.key in self._expanded_keys else Right
                 paint_glyph_cached(
@@ -766,6 +1030,9 @@ class Tree(Component):
             text_y = row_y + (self.effective_row_height - text_height) / 2
             label_rect = Rect(text_x, text_y, self.width - text_x, text_height)
             context.draw_text(node.title, label_rect, font, label_color)
+
+        # focus-visible：焦点行统一焦点环（绘制期属性，只重绘不重排）
+        self._paint_focus_ring(context)
 
         context.restore_clip()
 

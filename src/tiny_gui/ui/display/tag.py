@@ -9,8 +9,11 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import Theme, theme_manager
 from .._component_tokens import tag_close_hover_bg, tag_colors
+from .._focus_ring import FocusableMixin, focus_ring_bounds, register_focusable, unregister_focusable
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import tag_metrics
 from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
@@ -22,7 +25,7 @@ from .icon import Icon
 from .icons import Close
 
 
-class Tag(Component):
+class Tag(FocusableMixin, Component):
     """
     标签组件
 
@@ -32,8 +35,9 @@ class Tag(Component):
     - 三种视觉效果（对齐 EP effect；颜色由 ``tag_colors`` 统一解析）：
       默认 = light（X_bg / X_border / X）；light=True = plain（白底 / 浅边框 / X）；
       dark=True = dark（实底 X / 白色文字）
-    - 支持关闭按钮（悬停/按下显示类型色圆底 + 白色图标）
+    - 支持关闭按钮（悬停/按下显示类型色圆底 + 白色图标；视觉 10×10，命中外扩 ≥24）
     - 支持自定义颜色
+    - 可交互标签（closable / checkable）可聚焦、绘制统一焦点环，Enter / Space 触发关闭 / 选中切换
     - 关闭时绘制期 fade + 纵向 clip 离场，退场完成后才隐藏（动效关闭时同步隐藏）
 
     用法：
@@ -50,13 +54,28 @@ class Tag(Component):
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
     close_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    checkable = reactive_attr(default=False, invalidates="repaint")
     checked = reactive_attr(default=False, invalidates="repaint")
 
     # closable 保留手写 property：setter 含关闭图标条件构造的特殊逻辑
     _closable: bool
     _close_icon: Optional[Icon]
     _custom_color: Optional[Color]
+
+    # checkable 保留手写 property：setter 需同步 FocusManager 注册（closable/checkable 才可聚焦）
+    _checkable: bool
+
+    @property
+    def checkable(self) -> bool:
+        return self._checkable
+
+    @checkable.setter
+    def checkable(self, value: bool):
+        value = bool(value)
+        if self._checkable == value:
+            return
+        self._checkable = value
+        self._sync_focusable_registration()
+        self.request_repaint()
 
     @property
     def color(self) -> Optional[object]:
@@ -120,7 +139,42 @@ class Tag(Component):
             if self._close_icon:
                 self.remove_child(self._close_icon)
                 self._close_icon = None
+        self._sync_focusable_registration()
         self.request_layout()
+
+    # ==================== 焦点 / 键盘（closable / checkable 才可聚焦） ====================
+
+    def _is_focusable_tag(self) -> bool:
+        """只有可交互标签（closable / checkable）参与焦点遍历，普通展示标签不可聚焦。"""
+        return self.closable or self.checkable
+
+    def _register_focus(self) -> None:
+        """挂载时注册 FocusManager：非交互标签不注册。"""
+        if not self._is_focusable_tag():
+            return
+        super()._register_focus()
+
+    def _sync_focusable_registration(self) -> None:
+        """运行期切换 closable / checkable 后同步 FocusManager 注册（未挂载时为 no-op）。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        if self._is_focusable_tag():
+            register_focusable(self)
+        else:
+            unregister_focusable(self)
+
+    def _handle_key_down(self, event) -> None:
+        """键盘激活：Enter / Space 与点击等价（closable 优先关闭，否则切换选中）。"""
+        if self.disabled or not self._is_focusable_tag() or not hasattr(event, "key"):
+            return
+        key_name = event.key.key_name.lower()
+        if key_name not in ("enter", "space"):
+            return
+        if self.closable:
+            self._handle_close(event)
+        else:
+            self._toggle_checked()
+        event.stop_propagation()
 
     def __init__(
         self,
@@ -158,6 +212,8 @@ class Tag(Component):
         # closable setter 访问 _closable / _close_icon，setter 调用前初始化（±setter 有守卫/图标逻辑）
         self._closable = False
         self._close_icon = None
+        # checkable setter 访问 _checkable，setter 调用前初始化
+        self._checkable = False
 
         # 纯内部状态（无 property）
         self._on_close = on_close
@@ -202,6 +258,10 @@ class Tag(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_CLICK, self._handle_check_click)
+        # 焦点：closable / checkable 标签注册 FocusManager（FocusableMixin，on_mount 按需注册）；
+        # Enter / Space 等价于关闭 / 切换选中
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
         # 首帧无动画：动效进度直接对齐构造后的状态
         self._checked_motion.snap_to(1.0 if (self.checkable and self.checked) else 0.0)
 
@@ -271,13 +331,11 @@ class Tag(Component):
         return (-1, -1)
 
     def _close_hit_rect(self) -> Tuple[float, float, float, float]:
-        """命中矩形：视觉 10×10 外扩 2px（§18 视觉 / 命中分离）。"""
-        cx, cy, cw, ch = self._close_rect
-        return (cx - 2, cy - 2, cw + 4, ch + 4)
+        """命中矩形：视觉 10×10 以中心外扩到 ≥24×24（§18 视觉 / 命中分离，不挤压布局）。"""
+        return expand_hit_rect(*self._close_rect)
 
     def _is_in_close_area(self, local_x: float, local_y: float) -> bool:
-        cx, cy, cw, ch = self._close_hit_rect()
-        return cx <= local_x <= cx + cw and cy <= local_y <= cy + ch
+        return contains_hit(self._close_hit_rect(), local_x, local_y)
 
     def _handle_mouse_down(self, event):
         if self.disabled or not self.closable:
@@ -300,6 +358,9 @@ class Tag(Component):
         if self.disabled:
             return
         self._hovered = True
+        if self._is_focusable_tag():
+            # 可交互标签（关闭 / 选中）显示手型光标
+            self.set_cursor(CursorType.HAND)
         self.request_repaint()
 
     def _handle_mouse_leave(self, event):
@@ -307,6 +368,7 @@ class Tag(Component):
         self._hovered = False
         self._close_hovered = False
         self._close_pressed = False
+        self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
@@ -356,6 +418,12 @@ class Tag(Component):
 
         return (self.width, self.height)
 
+    def _toggle_checked(self) -> None:
+        """切换选中态并回调 on_change（鼠标点击与键盘 Enter / Space 共用）。"""
+        self.checked = not self.checked
+        if self._on_change is not None:
+            self._on_change(self.checked)
+
     def _handle_check_click(self, event):
         if self.disabled or not self.checkable:
             return
@@ -364,9 +432,7 @@ class Tag(Component):
             local_x, local_y = self._get_local_pos(event)
             if self._is_in_close_area(local_x, local_y):
                 return
-        self.checked = not self.checked
-        if self._on_change is not None:
-            self._on_change(self.checked)
+        self._toggle_checked()
 
     def _get_close_hover_bg(self) -> Color:
         """关闭钮悬停圆底（light/plain 为类型色，dark 为深一档变体）。"""
@@ -492,6 +558,18 @@ class Tag(Component):
             context.restore_clip()
         if opacity < 1.0:
             context.restore()
+
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            tag_rect,
+            radius=theme.border_radius_sm,
+            border_width=1.0,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
 
 
 class CheckableTag(Tag):

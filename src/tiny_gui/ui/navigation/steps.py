@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._metrics import steps_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -26,7 +27,7 @@ class StepItem:
     icon: str = ""
 
 
-class Steps(Component):
+class Steps(FocusableMixin, Component):
     """
     步骤条组件
 
@@ -117,6 +118,8 @@ class Steps(Component):
         self._hovered_step = -1
         self._items = items or []
         self._on_change = on_change
+        # 键盘焦点索引（roving focus；首次获得焦点时对齐当前步骤）
+        self._focus_index = 0
 
         self.current = current
         self.orientation = self.convert_enum(orientation, StepsOrientation)
@@ -124,6 +127,106 @@ class Steps(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+        # 焦点：注册 FocusManager + 焦点环（FocusableMixin）；方向键移动焦点步骤，
+        # Enter / Space 切换步骤（F-NAV-05）。
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.FOCUS_IN, self._on_focus_in)
+        self.on(EventType.FOCUS_OUT, self._on_focus_out)
+
+    # ==================== 焦点 / 键盘 ====================
+
+    def _step_circle_rect(self, index: int) -> Optional[Tuple[float, float, float, float]]:
+        """步骤圆点的视觉矩形（局部坐标；焦点环与命中区共用几何）。"""
+        if not (0 <= index < len(self._items)):
+            return None
+        metrics = steps_metrics()
+        radius = float(metrics["circle_radius"])
+        circle_gap = float(metrics["circle_gap"])
+        if self.orientation == StepsOrientation.HORIZONTAL:
+            step_w = self.width / max(len(self._items), 1)
+            cx = step_w * index + step_w / 2
+            cy = radius + circle_gap
+        else:
+            step_h = float(metrics["step_height"])
+            cx = radius + circle_gap
+            cy = step_h * index + radius + circle_gap
+        return (cx - radius, cy - radius, radius * 2, radius * 2)
+
+    def _sync_focus_index(self) -> None:
+        """把焦点索引钳制到有效步骤：无效时回落到当前步骤。"""
+        if not self._items:
+            self._focus_index = 0
+            return
+        self._focus_index = max(0, min(int(self._focus_index), len(self._items) - 1))
+
+    def _on_focus_in(self, event=None) -> None:
+        if not self._items:
+            return
+        if not (0 <= self._focus_index < len(self._items)):
+            self._focus_index = self._current
+        self.request_repaint()
+
+    def _on_focus_out(self, event=None) -> None:
+        self.request_repaint()
+
+    def _move_focus(self, step: int) -> None:
+        n = len(self._items)
+        if n == 0:
+            return
+        self._sync_focus_index()
+        self._focus_index = (self._focus_index + step) % n
+        self.request_repaint()
+
+    def _handle_key_down(self, event) -> None:
+        """键盘导航：方向键移动焦点并切换步骤（自动激活），Enter / Space 激活
+        焦点步骤（重复确认幂等，F-NAV-05）。"""
+        if event.target is not self or self.disabled or not self.is_focused():
+            return
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        name = key.key_name
+        handled = True
+        if name in ("ArrowLeft", "ArrowUp"):
+            self._move_focus(-1)
+            self._set_current(self._focus_index)
+        elif name in ("ArrowRight", "ArrowDown"):
+            self._move_focus(1)
+            self._set_current(self._focus_index)
+        elif name in ("Enter", "Space"):
+            self._sync_focus_index()
+            self._set_current(self._focus_index)
+        elif name == "Home":
+            self._focus_index = 0
+            self._set_current(0)
+        elif name == "End":
+            self._focus_index = max(0, len(self._items) - 1)
+            self._set_current(self._focus_index)
+        else:
+            handled = False
+        if handled:
+            event.stop_propagation()
+
+    def _paint_focus_ring(self, context: IGraphicsContext) -> None:
+        """在焦点步骤圆点处绘制统一焦点环（仅聚焦时，绘制期属性）。"""
+        if self.disabled or not self.is_focused():
+            return
+        self._sync_focus_index()
+        rect = self._step_circle_rect(self._focus_index)
+        if rect is None:
+            return
+        x, y, w, h = rect
+        self.paint_focus_ring(
+            context,
+            Rect(x, y, w, h),
+            radius=max(w, h) / 2,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环外扩（AGENTS §18，视觉外扩不扩大命中）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _get_step_status(self, index: int) -> str:
         if index < self._current:
@@ -173,6 +276,9 @@ class Steps(Component):
         if not hasattr(event, "mouse") or not event.mouse or self.disabled:
             return
         local_x, local_y = event.local_x, event.local_y
+        # 负局部坐标先做区域守卫，不得 int() 向零截断成步骤 0（AGENTS §18）
+        if local_x < 0 or local_y < 0:
+            return
         if self.orientation == StepsOrientation.HORIZONTAL:
             step_w = self.width / max(len(self._items), 1)
             idx = int(local_x / step_w)
@@ -180,6 +286,8 @@ class Steps(Component):
             step_h = float(steps_metrics()["step_height"])
             idx = int(local_y / step_h)
         if 0 <= idx < len(self._items):
+            self._focus_index = idx
+            self.request_focus()
             self._set_current(idx)
 
     def next(self):
@@ -243,6 +351,8 @@ class Steps(Component):
             self._render_horizontal(context)
         else:
             self._render_vertical(context)
+        # focus-visible：焦点环最后绘制（绘制期属性，不触发布局）
+        self._paint_focus_ring(context)
 
     def _render_horizontal(self, context: IGraphicsContext):
         n = len(self._items)

@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import pagination_metrics
 from ..attributes import reactive_attr
@@ -20,7 +21,7 @@ from ..display.icons import Left, Right
 from ..enums import ComponentSize
 
 
-class Pagination(Component):
+class Pagination(FocusableMixin, Component):
     """
     分页器组件
 
@@ -59,6 +60,8 @@ class Pagination(Component):
     _jump_prefix_rect: Optional[Tuple[float, float, float, float]]
     _jump_suffix_rect: Optional[Tuple[float, float, float, float]]
     _size_inner: Optional[Component]
+    #: 键盘焦点所在分页按钮索引（_get_pager_rects 下标；-1 表示未同步，F-NAV-05）
+    _focus_pager_index: int
 
     @property
     def show_size_changer(self) -> bool:
@@ -235,6 +238,8 @@ class Pagination(Component):
 
         # 纯内部状态（无 property）
         self._hovered_pager = -1
+        # 键盘焦点所在分页按钮（roving focus；首次获得焦点时对齐当前页）
+        self._focus_pager_index = -1
         self._on_change = on_change
         self._current = 1
         self._total = 0
@@ -268,6 +273,132 @@ class Pagination(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+        # 焦点：注册 FocusManager + 焦点环（FocusableMixin）；方向键在分页按钮间移动，
+        # Enter / Space 翻页（F-NAV-05）。
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.FOCUS_IN, self._on_focus_in)
+        self.on(EventType.FOCUS_OUT, self._on_focus_out)
+
+    # ==================== 焦点 / 键盘 ====================
+
+    def _pager_is_actionable(self, key) -> bool:
+        """分页按钮是否可激活（省略号 / 越界 prev-next / 当前页不产生翻页）。"""
+        if key == "prev":
+            return self._current > 1
+        if key == "next":
+            return self._current < self._total_pages
+        return isinstance(key, int)
+
+    def _focusable_pager_indices(self) -> List[int]:
+        """可聚焦（可激活）的分页按钮索引，按渲染顺序。"""
+        return [
+            index
+            for index, rect in enumerate(self._get_pager_rects())
+            if self._pager_is_actionable(rect[0])
+        ]
+
+    def _sync_focus_pager(self) -> None:
+        """把焦点索引对齐到分页按钮：无效时优先当前页，其次首个可用按钮。"""
+        rects = self._get_pager_rects()
+        allowed = self._focusable_pager_indices()
+        if self._focus_pager_index in allowed:
+            return
+        for index, rect in enumerate(rects):
+            if rect[0] == self._current and index in allowed:
+                self._focus_pager_index = index
+                return
+        self._focus_pager_index = allowed[0] if allowed else -1
+
+    def _on_focus_in(self, event=None) -> None:
+        self._sync_focus_pager()
+        self.request_repaint()
+
+    def _on_focus_out(self, event=None) -> None:
+        self.request_repaint()
+
+    def _move_focus_pager(self, step: int) -> bool:
+        """在可激活按钮间循环移动（跳过省略号 / 越界箭头）。"""
+        allowed = self._focusable_pager_indices()
+        if not allowed:
+            return False
+        self._sync_focus_pager()
+        if self._focus_pager_index not in allowed:
+            self._focus_pager_index = allowed[0]
+        else:
+            position = allowed.index(self._focus_pager_index)
+            self._focus_pager_index = allowed[(position + step) % len(allowed)]
+        self.request_repaint()
+        return True
+
+    def _activate_pager(self, key) -> None:
+        """激活分页按钮：与鼠标按下同一套翻页语义（含 on_change 回调）。"""
+        new_page = self._current
+        if key == "prev":
+            new_page = self._current - 1
+        elif key == "next":
+            new_page = self._current + 1
+        elif isinstance(key, int):
+            new_page = key
+        else:
+            return
+        if new_page == self._current or not (1 <= new_page <= self._total_pages):
+            return
+        self._current = new_page
+        if self._on_change:
+            self._on_change(new_page, self._page_size)
+        self.request_layout()
+        self.request_repaint()
+
+    def _handle_key_down(self, event) -> None:
+        """键盘导航：方向键移动焦点并翻页（与 RadioGroup/Tabs 同一自动激活语义），
+        Enter / Space 激活当前焦点按钮（重复确认幂等，F-NAV-05）。"""
+        if event.target is not self or self.disabled or not self.is_focused():
+            return
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        name = key.key_name
+        handled = True
+        if name in ("ArrowLeft", "ArrowUp", "PageUp"):
+            self._move_focus_pager(-1)
+            self._activate_focused_pager()
+        elif name in ("ArrowRight", "ArrowDown", "PageDown"):
+            self._move_focus_pager(1)
+            self._activate_focused_pager()
+        elif name in ("Enter", "Space"):
+            self._activate_focused_pager()
+        else:
+            handled = False
+        if handled:
+            event.stop_propagation()
+
+    def _activate_focused_pager(self) -> None:
+        """激活键盘焦点所在分页按钮（按 ``_get_pager_rects`` 下标）。"""
+        rects = self._get_pager_rects()
+        self._sync_focus_pager()
+        if 0 <= self._focus_pager_index < len(rects):
+            self._activate_pager(rects[self._focus_pager_index][0])
+
+    def _paint_focus_ring_at_pager(self, context: IGraphicsContext, offset_x: float) -> None:
+        """在焦点分页按钮处绘制统一焦点环（仅聚焦时，绘制期属性）。"""
+        if self.disabled or not self.is_focused():
+            return
+        rects = self._get_pager_rects()
+        self._sync_focus_pager()
+        if not (0 <= self._focus_pager_index < len(rects)):
+            return
+        _, rx, ry, rw, rh = rects[self._focus_pager_index]
+        self.paint_focus_ring(
+            context,
+            Rect(offset_x + rx, ry, rw, rh),
+            radius=theme_manager.current_theme.border_radius_sm,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环外扩（AGENTS §18，视觉外扩不扩大命中）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _get_pagers(self) -> List:
         total_pages = self._total_pages
@@ -521,8 +652,11 @@ class Pagination(Component):
         local_x, local_y = event.local_x, event.local_y
         offset_x = self._get_offset_x()
         rects = self._get_pager_rects()
-        for key, rx, ry, rw, rh in rects:
+        for index, (key, rx, ry, rw, rh) in enumerate(rects):
             if offset_x + rx <= local_x < offset_x + rx + rw and ry <= local_y < ry + rh:
+                # 鼠标点击同步键盘焦点索引（roving focus），随后请求焦点
+                self._focus_pager_index = index
+                self.request_focus()
                 new_page = self._current
                 if key == "prev":
                     new_page = self._current - 1
@@ -593,9 +727,12 @@ class Pagination(Component):
             self._render_total(context)
         if self.simple:
             self._render_simple(context)
+            # focus-visible：焦点环最后绘制（绘制期属性，不触发布局）
+            self._paint_focus_ring_at_pager(context, self._get_offset_x())
             return
         self._render_pagers(context)
         self._render_widgets(context)
+        self._paint_focus_ring_at_pager(context, self._get_offset_x())
 
     def _render_simple(self, context: IGraphicsContext):
         theme = theme_manager.current_theme

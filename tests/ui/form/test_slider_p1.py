@@ -114,7 +114,8 @@ class TestSliderShowValueRepaint:
         _, runner = _mount(slider)
         try:
             x, y, w, h = slider.paint_bounds()
-            assert x == 0 and y == 0
+            # 焦点环固定外扩 2px（P1-A 焦点接入）；值文本在右侧 +8 起、宽 80
+            assert x == -2 and y == -2
             assert w >= slider.width + 8 + 80
             assert h >= slider.height
         finally:
@@ -124,7 +125,8 @@ class TestSliderShowValueRepaint:
         slider = Slider(value=40)
         _, runner = _mount(slider)
         try:
-            assert slider.paint_bounds() == (0.0, 0.0, slider.width, slider.height)
+            # 即使无 hover / 值文本，paint_bounds 也包含焦点环外扩（2px）
+            assert slider.paint_bounds() == (-2.0, -2.0, slider.width + 4.0, slider.height + 4.0)
         finally:
             runner.teardown()
 

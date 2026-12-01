@@ -13,6 +13,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import button_colors
+from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
 from .._metrics import button_metrics, control_metrics
 from .._semantic_colors import resolve_color
 from .._wave import WaveController
@@ -121,11 +122,13 @@ class _ButtonColorsTransition:
             manager.unregister(self._ctrl)
 
 
-class Button(Component):
+class Button(FocusableMixin, Component):
     """按钮组件 - Element Plus 风格状态色（类型 × 常规/悬停/点击/禁用）
 
     动效：hover / pressed 状态色过渡、loading 图标入场、点击波纹
     （antd Wave；仅 solid / filled 类按钮，``wave=False`` 或动效关闭时不播放）。
+    焦点：可聚焦（FocusManager 注册），focus-visible 统一焦点环；
+    键盘 Enter / Space 与鼠标点击等价（合成 MOUSE_CLICK 走原有点击回调链）。
     """
 
     # ── 声明式属性（reactive_attr）──
@@ -484,6 +487,19 @@ class Button(Component):
         self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
         self.on(EventType.MOUSE_CLICK, self._handle_href_click)
 
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin）；Enter / Space 等价点击
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+
+    def _handle_key_down(self, event):
+        """键盘激活：Enter / Space 与鼠标点击等价（antd Button 语义）。"""
+        if self._is_interaction_blocked() or not hasattr(event, "key"):
+            return
+        key_name = event.key.key_name.lower()
+        if key_name in ("enter", "space"):
+            dispatch_click(self)
+            event.stop_propagation()
+
     def _handle_href_click(self, event):
         if self._href is None or self._is_interaction_blocked():
             return
@@ -781,3 +797,15 @@ class Button(Component):
                 text_color,
                 1,
             )
+
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦时零绘制）
+        self.paint_focus_ring(
+            context,
+            rect,
+            radius=self.effective_border_radius,
+            border_width=1.0,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)

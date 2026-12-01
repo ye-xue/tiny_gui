@@ -7,6 +7,8 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, paint_focus_ring
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import notification_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
@@ -23,6 +25,44 @@ from ._notice_motion import (
 )
 from ._shadow import paint_elevated_shadow
 from ._type_style import icon_for_type
+
+
+class _NotificationCloseButton(FocusableMixin, Component):
+    """Notification 关闭件的可聚焦代理（视觉仍由视图按卡片几何自绘，不改外观）。
+
+    关闭图标不是独立子组件（Notification 的卡片/文字/关闭图标都是绘制期产出），
+    因此本组件只承担 FocusManager 注册与 Enter / Space 关闭语义；焦点环由视图在
+    ``_render_item`` 中按统一设施绘制。命中矩形由 ``_close_at`` 经
+    ``expand_hit_rect`` 外扩到 ≥24×24。
+    """
+
+    def __init__(self, owner: "Notification", on_activate: Callable[[], None]):
+        super().__init__()
+        self._owner = owner
+        self._on_activate = on_activate
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+
+    def _is_interaction_blocked(self) -> bool:
+        if super()._is_interaction_blocked():
+            return True
+        return bool(getattr(self._owner, "disabled", False))
+
+    def _handle_key_down(self, event):
+        """Enter / Space 关闭（复用既有 ``close_item`` 退出动画 / 服务回调链）。"""
+        if self._is_interaction_blocked() or not hasattr(event, "key"):
+            return
+        if event.key.key_name.lower() in ("enter", "space"):
+            self._on_activate()
+            event.stop_propagation()
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (0.0, 0.0)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        # 焦点代理不参与卡片布局（关闭图标位置由视图的绘制期几何决定）
+        self.width = self.height = 0.0
+        return (0.0, 0.0)
 
 
 class _CardGeometry(NamedTuple):
@@ -89,6 +129,8 @@ class Notification(OverlayComponent):
         super().__init__(**kwargs)
         self._items: List[NotificationItem] = []
         self._layouts: Dict[NotificationItem, _CardGeometry] = {}
+        # 关闭件焦点代理（每条目一个；随条目 add / remove 建立与注销 FocusManager）
+        self._close_buttons: Dict[NotificationItem, _NotificationCloseButton] = {}
         self._hovered = False
         self._hovered_close = -1
         self.on_hover_changed: Optional[Callable[[bool], None]] = None
@@ -168,13 +210,24 @@ class Notification(OverlayComponent):
         if host is not None:
             host.move_to_front(self)
         self._items.append(item)
+        # 关闭件焦点代理：挂为子组件以随视图挂载自动注册 FocusManager
+        close_button = _NotificationCloseButton(self, on_activate=lambda: self.close_item(item))
+        self._close_buttons[item] = close_button
+        self.add_child(close_button)
         self.request_layout()
+
+    def _drop_close_button(self, item: NotificationItem) -> None:
+        """移除条目的关闭件焦点代理（注销 FocusManager；幂等）。"""
+        close_button = self._close_buttons.pop(item, None)
+        if close_button is not None:
+            self.remove_child(close_button)
 
     def remove_item(self, index: int):
         """立即移除并通知一次（保留低层契约，不播放退出）。"""
         if not 0 <= index < len(self._items):
             return
         item = self._items.pop(index)
+        self._drop_close_button(item)
         if item.motion is not None:
             item.motion.dispose()
             item.motion = None
@@ -191,6 +244,8 @@ class Notification(OverlayComponent):
         if item not in self._items or item.closing:
             return
         item.closing = True
+        # 退出中的条目不再接受键盘焦点 / Tab 遍历
+        self._drop_close_button(item)
         self._set_close_hover(-1)
         callback = self.on_item_closing
         if callback is not None:
@@ -237,10 +292,24 @@ class Notification(OverlayComponent):
         bx, by, w, h = box
         return bx <= x < bx + w and by <= y < by + h
 
+    @staticmethod
+    def _close_hit_rect(close_cx: float, close_cy: float, close_size: float) -> Tuple[float, float, float, float]:
+        """关闭件命中矩形：视觉 16 不变，命中以中心横向外扩、纵向**向上**外扩到 24。
+
+        关闭图标位于卡片右上角：若纵向对称外扩，24 高命中区下缘会伸入卡片正文，
+        折叠堆叠时前一张卡片正文区的点会被误判为关闭件（既有 folded-stack 命中
+        契约）。因此纵向 slack 全部放在视觉矩形上方，命中区仍为 24×24。
+        """
+        visual_x = close_cx - close_size / 2
+        visual_y = close_cy - close_size / 2
+        hit_x, _hit_y, hit_w, hit_h = expand_hit_rect(visual_x, visual_y, close_size, close_size)
+        # 下缘贴合视觉矩形底边：上半部分承担全部外扩量
+        return (hit_x, visual_y - (hit_h - close_size), hit_w, hit_h)
+
     def _close_at(self, x: float, y: float) -> int:
         self._sync_geometry()
         metrics = notification_metrics()
-        half = float(metrics["close_size"]) / 2
+        close_size = float(metrics["close_size"])
         # 关闭按钮纵向中心固定为 18（与 _render_item 的关闭图标绘制同源）
         close_cy = 18.0
         for i in range(len(self._items) - 1, -1, -1):
@@ -255,7 +324,9 @@ class Notification(OverlayComponent):
             local_y = (y - geometry.paint_y) / scale
             if not self._inside((0, geometry.clip_y, geometry.width, geometry.clip_height), local_x, local_y):
                 continue
-            if abs(local_x - (geometry.width - float(metrics["close_inset"]))) <= half and abs(local_y - close_cy) <= half:
+            close_cx = geometry.width - float(metrics["close_inset"])
+            # 视觉 16 保持不变，命中矩形外扩到 ≥24（AGENTS §18：视觉 / 命中分离）
+            if contains_hit(self._close_hit_rect(close_cx, close_cy, close_size), local_x, local_y):
                 return i
             return -1
         return -1
@@ -521,6 +592,15 @@ class Notification(OverlayComponent):
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)
 
+        # focus-visible：关闭件聚焦时绘制统一焦点环（绘制期，不影响布局）
+        close_button = self._close_buttons.get(item)
+        if close_button is not None and close_button.is_focused():
+            paint_focus_ring(
+                context,
+                Rect(close_cx - close_size / 2, close_cy - close_size / 2, close_size, close_size),
+                float(theme.border_radius_sm),
+            )
+
     def find_component_at(self, x: float, y: float) -> Optional[Component]:
         """整组（包括 gap 和延迟收缩占位）命中，防止展开/折叠抖动。"""
         if not self.visible or self.disabled:
@@ -551,6 +631,10 @@ class Notification(OverlayComponent):
         return self.find_component_at(window_mouse_x - abs_x, window_mouse_y - abs_y) is self
 
     def on_unmount(self):
+        # 关闭件焦点代理随条目卸载（递归 unmount 已注销 FocusManager，这里清引用）
+        for close_button in list(self._close_buttons.values()):
+            self.remove_child(close_button)
+        self._close_buttons.clear()
         self._height.dispose()
         items = self.items
         self._items.clear()

@@ -12,6 +12,8 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import FocusableMixin, focus_ring_bounds
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import checkbox_metrics
 from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
@@ -329,7 +331,7 @@ class CheckboxGroup(Column):
         self._sync_select_all_state()
 
 
-class Checkbox(Component):
+class Checkbox(FocusableMixin, Component):
     """
     复选框组件
 
@@ -340,6 +342,7 @@ class Checkbox(Component):
     - 点击切换选中状态
     - 支持自定义颜色
     - 作为 CheckboxGroup 直接子组件时，value 参与组值管理，样式可继承组级配置
+    - 可聚焦（FocusManager 注册）并绘制统一焦点环；键盘 Space 切换（antd 语义）
 
     用法：
         checkbox = Checkbox(text="同意协议", on_change=lambda v: print(v))
@@ -453,6 +456,9 @@ class Checkbox(Component):
         """
         super().__init__(**kwargs)
 
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin，on_mount 注册）
+        self._init_focusable()
+
         # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
@@ -490,6 +496,8 @@ class Checkbox(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+        # 键盘激活：Space 切换（antd Checkbox 语义）
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
 
     @property
     def size(self) -> Optional[ComponentSize]:
@@ -565,6 +573,7 @@ class Checkbox(Component):
 
     def _handle_mouse_down(self, event):
         if self.enabled:
+            self.request_focus()
             self._pressed = True
             self.request_repaint()
 
@@ -573,6 +582,15 @@ class Checkbox(Component):
             self._pressed = False
             self._toggle()
             self.request_repaint()
+
+    def _handle_key_down(self, event):
+        """键盘激活：Space 切换（禁用时不响应；事件不外溢）。"""
+        if not self.enabled or event.target is not self:
+            return
+        key = getattr(event, "key", None)
+        if key is not None and key.key_name == "Space":
+            self._toggle()
+            event.stop_propagation()
 
     def _toggle(self):
         if self.indeterminate:
@@ -674,6 +692,14 @@ class Checkbox(Component):
             label_rect = Rect(label_x, label_y, self.width - box - label_gap, text_height)
             context.draw_text(self.text, label_rect, font, text_color)
 
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            Rect(0, 0, self.width, self.height),
+            radius=border_radius,
+            border_width=1.0,
+        )
+
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color, scale: float = 1.0):
         """绘制勾选标记（scale 为 0→1 的弹入进度，绕方框中心缩放，绘制期变换）"""
         if scale <= 0.0:
@@ -717,8 +743,24 @@ class Checkbox(Component):
         dispose_motion_values(self)
         super().on_unmount()
 
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
+
+    def find_component_at(self, x: float, y: float):
+        """命中：热区外扩到最小 24×24（视觉 / 布局不变，AGENTS §18）。"""
+        if not self.visible:
+            return None
+        if contains_hit(expand_hit_rect(0.0, 0.0, self.width, self.height), x, y):
+            return self
+        return None
+
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
+        return contains_hit(
+            expand_hit_rect(0.0, 0.0, self.width, self.height),
+            window_mouse_x - abs_x,
+            window_mouse_y - abs_y,
+        )

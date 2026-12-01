@@ -158,7 +158,8 @@ class TestSliderMotion:
     def test_paint_bounds_expands_with_ring_but_hit_area_stays(self, mount):
         slider = Slider()
         win, _ = mount(slider)
-        assert slider.paint_bounds() == pytest.approx((0.0, 0.0, slider.width, slider.height))
+        # 基础外扩 = 焦点环（FOCUS_RING_SPREAD=2；P1-A 焦点接入后恒存在）
+        assert slider.paint_bounds() == pytest.approx((-2.0, -2.0, slider.width + 4.0, slider.height + 4.0))
 
         _hover(slider)
         _advance(win, 0.4)
@@ -169,7 +170,7 @@ class TestSliderMotion:
 
         _leave(slider)
         _advance(win, 0.4)
-        assert slider.paint_bounds() == pytest.approx((0.0, 0.0, slider.width, slider.height))
+        assert slider.paint_bounds() == pytest.approx((-2.0, -2.0, slider.width + 4.0, slider.height + 4.0))
 
     def test_drag_keeps_ring_after_pointer_leaves(self, mount):
         slider = Slider()

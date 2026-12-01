@@ -71,18 +71,14 @@ def paint_focus_ring(
 ) -> None:
     """绘制 focus-visible 焦点环（绘制期属性，调用方保证仅在聚焦时调用）。
 
-    外环是**扩散环**而非模糊阴影：用外扩圆角矩形填充实现（先画环、组件主体后画
-    或已画完均不影响，因为环完全位于布局矩形之外）。可选 ``border_width > 0``
-    时在同一 ``rect`` 上叠 1px ``primary`` 边框。
+    外环是**扩散环**而非模糊阴影：用外扩圆角矩形填充实现（等价 antd
+    ``box-shadow: 0 0 0 2px rgba(primary, 0.1)``）。可选 ``border_width > 0``
+    时在同一 ``rect`` 上叠 1px ``primary`` 实色边框。
 
-    Args:
-        context: 图形上下文。
-        rect: 组件主体矩形（局部坐标；通常 ``Rect(0, 0, self.width, self.height)``）。
-        radius: 主体圆角；外环圆角 = ``radius + spread``。
-        color: 环颜色；None 取当前主题 ``primary``（错误态可传 ``error``）。
-        spread: 外环扩散宽度。
-        ring_alpha: 外环 alpha（0-255）。
-        border_width: 叠加的实色边框宽度；0 表示只画扩散环。
+    说明：填充层覆盖整个外扩矩形（含主体内部 10% 淡染），与 antd 的
+    「阴影只在外侧」略有差异；对 Button/Tag 等小件观感一致，对 Console /
+    Table 单元格等大表面会呈现整面 10% 焦点底色。tint 仅为绘制期焦点提示，
+    不影响命中与布局（AGENTS §18）。
     """
     from ..theme import theme_manager
 
@@ -134,12 +130,17 @@ class FocusableMixin(_MixinBase):
     _focus_ring_enabled: bool
 
     def _init_focusable(self) -> None:
-        """初始化焦点订阅（``super().__init__()`` 之后调用一次）。"""
+        """初始化焦点订阅（``super().__init__()`` 之后调用一次）。
+
+        注意：``FocusManager._dispatch_focus_event`` 以 **AT_TARGET** 阶段直接派发
+        FocusInputEvent，因此这里必须注册在目标阶段（``capture=False``）；用捕获
+        阶段会永远收不到回调（F-FOCUS-01）。
+        """
         from ..core.events import EventType
 
         self._focus_ring_enabled = True
-        self.on(EventType.FOCUS_IN, self._on_focus_ring_changed, capture=True)
-        self.on(EventType.FOCUS_OUT, self._on_focus_ring_changed, capture=True)
+        self.on(EventType.FOCUS_IN, self._on_focus_ring_changed)
+        self.on(EventType.FOCUS_OUT, self._on_focus_ring_changed)
 
     def _on_focus_ring_changed(self, event) -> None:
         """焦点变化：只重绘（焦点环是绘制期属性，不触发布局）。"""
@@ -201,10 +202,31 @@ def unregister_focusable(component: Component) -> None:
         manager.unregister(component)
 
 
+def dispatch_click(component: Component) -> None:
+    """键盘激活：向组件派发一次原生 ``MOUSE_CLICK``（复用既有点击回调链）。
+
+    Enter / Space 激活语义与鼠标点击一致：``on_click`` 等便捷回调收到的仍是
+    原生 ``Event``（AGENTS §9 / §22），组件无需重复实现点击语义。
+    """
+    from ..core.events import Event, EventType, MouseEvent, MouseInputEvent
+
+    origin_x, origin_y = component.get_absolute_position()
+    mouse = MouseEvent(
+        x=int(origin_x + component.width / 2),
+        y=int(origin_y + component.height / 2),
+    )
+    event = MouseInputEvent(EventType.MOUSE_CLICK, mouse)
+    event.target = component
+    event.current_target = component
+    event.event_phase = Event.AT_TARGET
+    component.handle_event(event)
+
+
 __all__ = [
     "FOCUS_RING_ALPHA",
     "FOCUS_RING_SPREAD",
     "FocusableMixin",
+    "dispatch_click",
     "focus_ring_bounds",
     "paint_focus_ring",
     "register_focusable",

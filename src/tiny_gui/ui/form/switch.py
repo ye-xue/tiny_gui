@@ -12,6 +12,8 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import FocusableMixin
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import switch_metrics
 from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
@@ -26,7 +28,7 @@ from ..motion import MotionValue, dispose_motion_values, lerp_color
 _LOADING_ICON_LINE_WIDTH = 1
 
 
-class Switch(Component):
+class Switch(FocusableMixin, Component):
     """
     开关组件
 
@@ -198,6 +200,9 @@ class Switch(Component):
 
         super().__init__(**kwargs)
 
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin，on_mount 注册）
+        self._init_focusable()
+
         # 纯内部状态（无 property）
         self._on_change = on_change
         self._checked_children = ""
@@ -219,6 +224,8 @@ class Switch(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+        # 键盘激活：Space 切换（antd Switch 语义）
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
 
     @property
     def effective_active_color(self) -> Color:
@@ -281,16 +288,30 @@ class Switch(Component):
 
     def _handle_mouse_down(self, event):
         if self.enabled and not self.loading:
+            self.request_focus()
             self._pressed = True
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
         if self.enabled and not self.loading and self._pressed:
             self._pressed = False
-            self.checked = not self.checked
-            if self._on_change is not None:
-                self._on_change(self.checked)
-            self.request_repaint()
+            self._toggle()
+
+    def _toggle(self) -> None:
+        """切换开关并触发既有 on_change（鼠标点击与键盘 Space 共用）。"""
+        self.checked = not self.checked
+        if self._on_change is not None:
+            self._on_change(self.checked)
+        self.request_repaint()
+
+    def _handle_key_down(self, event):
+        """键盘激活：Space 切换（禁用 / loading 不响应；事件不外溢）。"""
+        if not self.enabled or self.loading or event.target is not self:
+            return
+        key = getattr(event, "key", None)
+        if key is not None and key.key_name == "Space":
+            self._toggle()
+            event.stop_propagation()
 
     def _estimate_text_width(self, text: str, font_size: int) -> float:
         return estimate_text_width(text, font_size)
@@ -466,19 +487,33 @@ class Switch(Component):
             label_rect = Rect(label_x, label_y, self.width - sw - label_gap, th)
             context.draw_text(self.text, label_rect, font, text_color)
 
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            Rect(0, 0, self.width, self.height),
+            radius=theme.border_radius_sm,
+            border_width=1.0,
+        )
+
     def on_unmount(self):
         """卸载时停止状态过渡动画（loading 指示器由基类递归卸载并停表）。"""
         dispose_motion_values(self)
         super().on_unmount()
 
     def find_component_at(self, x: float, y: float):
-        """开关整体命中（内嵌 loading 指示器不拦截点击，与无子组件时一致）。"""
-        if not self.visible or not self.contains_point(x, y):
+        """命中：开关整体热区外扩到最小 24×24（loading 指示器不拦截点击）。"""
+        if not self.visible:
             return None
-        return self
+        if contains_hit(expand_hit_rect(0.0, 0.0, self.width, self.height), x, y):
+            return self
+        return None
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
+        return contains_hit(
+            expand_hit_rect(0.0, 0.0, self.width, self.height),
+            window_mouse_x - abs_x,
+            window_mouse_y - abs_y,
+        )

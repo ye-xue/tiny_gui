@@ -171,15 +171,19 @@ class TestTabTraversal:
         runner.pump_frame()
 
         order = win.focus_manager.focus_order()
-        names = [component.name for component in order]
-        assert names == ["c1", "c2"]  # 内容被 barrier 遮挡，不参与遍历
+        # Modal 自身的关闭件 / 按钮现在也是合法的焦点停靠点（P1-A 焦点接入），
+        # 无 name 的组件不参与命名断言；关键契约是「内容 a/b 被 barrier 遮挡不参与」。
+        names = [getattr(component, "name", None) for component in order]
+        assert [name for name in names if name] == ["c1", "c2"]
 
-        runner.dispatch_key(EventType.KEY_DOWN, key_code=9)
-        assert win.focus_manager.get_focused().name == "c1"
-        runner.dispatch_key(EventType.KEY_DOWN, key_code=9)
-        assert win.focus_manager.get_focused().name == "c2"
-        runner.dispatch_key(EventType.KEY_DOWN, key_code=9)
-        assert win.focus_manager.get_focused().name == "c1"  # 环绕，不逃逸
+        # Tab 环绕不逃逸：连续 Tab 只在 modal 内组件间移动，永不到达内容 a/b
+        focused_names = []
+        for _ in range(len(order) + 2):
+            runner.dispatch_key(EventType.KEY_DOWN, key_code=9)
+            focused = win.focus_manager.get_focused()
+            focused_names.append(getattr(focused, "name", None))
+        assert "c1" in focused_names and "c2" in focused_names
+        assert all(name in (None, "c1", "c2") for name in focused_names)
 
 
 class TestHiddenFocus:

@@ -9,7 +9,6 @@ from .._metrics import message_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..display.icons import Close
 from ..enums import MessagePosition, MessageType
 from ..overlay.component import OverlayComponent
 from ._items import MessageItem
@@ -22,6 +21,7 @@ from ._notice_motion import (
 )
 from ._shadow import paint_elevated_shadow
 from ._type_style import icon_for_type
+from .alert import _FeedbackCloseButton
 
 #: v6 Message 折叠堆叠的每层缩放衰减（antd v6 新增 stack 形态；
 #: Notification 沿用 antd 的 0.06，Message 按审计建议取近似 0.05）。
@@ -251,9 +251,12 @@ class Message(OverlayComponent):
             "content": Text(text=msg.content, font_size=theme_manager.current_theme.font_size_base, wrap=True),
         }
         if msg.closable:
-            parts["close"] = Close(
+            # 关闭件：视觉 = Close 图标（主题 font_size_base），命中外扩 ≥24、
+            # 可聚焦 + 焦点环 + Enter/Space 关闭（复用 _FeedbackCloseButton）。
+            parts["close"] = _FeedbackCloseButton(
                 size=theme_manager.current_theme.font_size_base,
                 color=theme_manager.current_theme.text_tertiary,
+                owner=self,
                 on_click=lambda event, item=msg: self._handle_close_click(item),
             )
         msg.parts = parts

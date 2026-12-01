@@ -4,7 +4,7 @@ Tabs 选项卡组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
@@ -14,6 +14,8 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import FocusableMixin
+from .._hit_area import HIT_MIN_SIZE, expand_hit_rect
 from .._metrics import tabs_metrics
 from .._semantic_colors import make_variants, resolve_color
 from ..attributes import reactive_attr
@@ -21,8 +23,8 @@ from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, TabPosition, TabType
 from ..motion import MotionValue, animation_manager_of, lerp_color, motion_curve, motion_duration
 
-# 关闭按钮命中区外扩（视觉图标 12 → 点击区 16），仅用于命中判定，不参与布局
-_CLOSE_HIT_PAD = 2.0
+# 关闭按钮命中区：视觉图标以中心外扩到 HIT_MIN_SIZE（AGENTS §18：视觉与命中分离，
+# 外扩只影响命中，不参与布局 / 不挤压标题文字）
 
 # ink bar 绘制期过渡矩形（局部坐标 x, y, w, h）
 _INDICATOR_RECT = Tuple[float, float, float, float]
@@ -141,12 +143,16 @@ class _TabTitle(Component):
         return (self.width - self._padding_x - size, (self.height - size) / 2, size, size)
 
     def _close_rect(self) -> Optional[Tuple[float, float, float, float]]:
-        """关闭按钮命中矩形：视觉图标外扩少量，便于点击。"""
+        """关闭按钮命中矩形：视觉图标以中心外扩到 24×24（AGENTS §18）。
+
+        只用于命中 / 悬停反馈，绘制仍用 :meth:`_close_icon_rect` 的视觉尺寸，
+        不参与布局、不挤压标题文字。
+        """
         icon = self._close_icon_rect()
         if icon is None:
             return None
         x, y, w, h = icon
-        return (x - _CLOSE_HIT_PAD, y - _CLOSE_HIT_PAD, w + 2 * _CLOSE_HIT_PAD, h + 2 * _CLOSE_HIT_PAD)
+        return expand_hit_rect(x, y, w, h, HIT_MIN_SIZE)
 
     def _handle_mouse_move(self, event):
         rect = self._close_rect()
@@ -332,7 +338,7 @@ class _TabAddButton(Component):
         context.draw_line(cx, cy - half, cx, cy + half, color, 1.5)
 
 
-class Tabs(Component):
+class Tabs(FocusableMixin, Component):
     """
     选项卡组件
 
@@ -354,6 +360,10 @@ class Tabs(Component):
     _items: List[TabItem]
     _type: TabType
     _tab_bar_extra_content: Optional[Component]
+    #: 键盘焦点所在标题索引（roving focus；-1 表示未同步，F-NAV-05）
+    _focus_index: int
+    #: 标题布局快照：索引 → (x, y, width, height)（layout 后写入，render / 焦点环只读）
+    _title_rects: Dict[int, Tuple[float, float, float, float]]
 
     @property
     def type(self) -> TabType:
@@ -608,11 +618,13 @@ class Tabs(Component):
         self._type = TabType.LINE
         self._items = items or []
         self._tab_titles: List[_TabTitle] = []
-        self._title_rects: dict = {}
+        self._title_rects = {}
         self._content_rect: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
         self._on_edit = on_edit
         self._tab_bar_extra_content: Optional[Component] = None
         self._add_button: Optional[_TabAddButton] = None
+        # 键盘焦点标题索引（roving focus；首次获得焦点时对齐到激活项）
+        self._focus_index = -1
         # ink bar 动效（antd 签名动效）：绘制期 Tween(x,w)/(y,h)，0.3s theme.duration_slow。
         # 起点/目标在 layout 后按新 _title_rects 计算；首帧直接落位；动画帧禁止 request_layout。
         self._ink_display: Optional[_INDICATOR_RECT] = None
@@ -642,6 +654,116 @@ class Tabs(Component):
                 self.add_child(item.children)
         self._update_child_visibility()
         self.tab_bar_extra_content = tab_bar_extra_content
+
+        # 焦点：注册 FocusManager + 焦点环（FocusableMixin）；方向键在标题间切换，
+        # Enter / Space 激活当前标题（F-NAV-05）。
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.FOCUS_IN, self._on_focus_in)
+        self.on(EventType.FOCUS_OUT, self._on_focus_out)
+
+    # ==================== 焦点 / 键盘 ====================
+
+    def _focusable_indices(self) -> List[int]:
+        """可聚焦（未禁用）的标题索引，按声明顺序。"""
+        return [index for index, item in enumerate(self._items) if not item.disabled]
+
+    def _sync_focus_index(self) -> None:
+        """把焦点索引对齐到可用标题：无效时回落到激活项，其次首个可用项。"""
+        allowed = self._focusable_indices()
+        if self._focus_index in allowed:
+            return
+        active = self._active_index_of()
+        self._focus_index = active if active in allowed else (allowed[0] if allowed else -1)
+
+    def _on_focus_in(self, event=None) -> None:
+        self._sync_focus_index()
+        self.request_repaint()
+
+    def _on_focus_out(self, event=None) -> None:
+        self.request_repaint()
+
+    def _title_index_at(self, x: float, y: float) -> int:
+        """局部坐标 → 标题索引（未命中返回 -1，负坐标不做 int 截断）。"""
+        for index, (tx, ty, tw, th) in self._title_rects.items():
+            if tx <= x < tx + tw and ty <= y < ty + th:
+                return index
+        return -1
+
+    def _handle_mouse_down(self, event) -> None:
+        """点击标题时请求焦点并同步键盘焦点索引（鼠标 + 键盘共用焦点环）。"""
+        if self.disabled or event is None or not hasattr(event, "local_x"):
+            return
+        index = self._title_index_at(event.local_x, event.local_y)
+        if index < 0 or not (0 <= index < len(self._items)):
+            return
+        if not self._items[index].disabled:
+            self._focus_index = index
+        self.request_focus()
+        self.request_repaint()
+
+    def _move_focus(self, step: int) -> bool:
+        """在可聚焦标题间循环移动（跳过禁用项）。"""
+        allowed = self._focusable_indices()
+        if not allowed:
+            return False
+        self._sync_focus_index()
+        if self._focus_index not in allowed:
+            self._focus_index = allowed[0]
+        else:
+            position = allowed.index(self._focus_index)
+            self._focus_index = allowed[(position + step) % len(allowed)]
+        self.request_repaint()
+        return True
+
+    def _activate_focused(self) -> None:
+        """Enter / Space：激活当前焦点标题（复用鼠标点击的切换语义）。"""
+        self._sync_focus_index()
+        if not (0 <= self._focus_index < len(self._items)):
+            return
+        if self._items[self._focus_index].disabled:
+            return
+        self._on_tab_click(self._focus_index)
+        self.request_repaint()
+
+    def _handle_key_down(self, event) -> None:
+        """键盘导航：方向键切换焦点并激活（WAI-ARIA tabs 自动激活语义），
+        Enter / Space 激活当前焦点标题（手动激活模式 / 重复确认均幂等）。"""
+        if event.target is not self or self.disabled or not self.is_focused():
+            return
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        name = key.key_name
+        handled = True
+        if name in ("ArrowLeft", "ArrowUp"):
+            self._move_focus(-1)
+            self._activate_focused()
+        elif name in ("ArrowRight", "ArrowDown"):
+            self._move_focus(1)
+            self._activate_focused()
+        elif name in ("Enter", "Space"):
+            self._activate_focused()
+        else:
+            handled = False
+        if handled:
+            event.stop_propagation()
+
+    def _paint_focus_ring_at_title(self, context) -> None:
+        """在当前焦点标题处绘制统一焦点环（仅聚焦时，绘制期属性）。"""
+        if self.disabled or not self.is_focused():
+            return
+        self._sync_focus_index()
+        rect = self._title_rects.get(self._focus_index)
+        if rect is None:
+            return
+        x, y, w, h = rect
+        self.paint_focus_ring(
+            context,
+            Rect(x, y, w, h),
+            radius=theme_manager.current_theme.border_radius_sm,
+        )
 
     def on_mount(self):
         """挂载时注册主题监听：主题切换时重建 tab 标题（标题组件快照了主题字号）。"""
@@ -988,15 +1110,17 @@ class Tabs(Component):
             if active_child:
                 active_child.paint(context)
 
+        # focus-visible：焦点环最后绘制，避免被内容区底色覆盖（绘制期属性，不触发布局）
+        self._paint_focus_ring_at_title(context)
+
     def find_component_at(self, x, y):
         """标题按实际矩形命中；内容区 / extra 递归查找。"""
         if not self.contains_point(x, y):
             return None
 
-        for idx, (tx, ty, tw, th) in getattr(self, "_title_rects", {}).items():
-            if tx <= x < tx + tw and ty <= y < ty + th:
-                if 0 <= idx < len(self._tab_titles):
-                    return self._tab_titles[idx]
+        title_index = self._title_index_at(x, y)
+        if 0 <= title_index < len(self._tab_titles):
+            return self._tab_titles[title_index]
         if self._add_button is not None and self._add_button.visible:
             bx, by = self._add_button.offset_x, self._add_button.offset_y
             if self._add_button.find_component_at(x - bx, y - by) is not None:

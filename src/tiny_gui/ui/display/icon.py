@@ -11,12 +11,14 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
+from .._hit_area import contains_hit, expand_hit_rect
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from .svg import Svg
 
 
-class Icon(Component):
+class Icon(FocusableMixin, Component):
     """
     图标组件
 
@@ -25,6 +27,9 @@ class Icon(Component):
     - 支持 SVG 图标（通过 Svg 子组件或 svg 参数快捷方式）
     - 支持自定义颜色和大小
     - SVG 渲染委托给 Svg 子组件
+    - 可点击图标（``on_click``）可聚焦、绘制统一焦点环，Enter / Space 等价点击；
+      hover / 按下切换 ``primary`` / ``primary_hover`` 颜色，命中区外扩到 ≥24×24（视觉不变）；
+      ``disabled`` 时不显示手型光标、不响应点击 / 键盘
 
     用法：
         # 文本图标（默认颜色使用主题 text，对齐 antd colorText）
@@ -68,8 +73,9 @@ class Icon(Component):
         self._svg_widget: Optional[Svg] = None
         self._color = None
 
-        # 纯内部状态（无 property）
+        # 纯内部状态（无 property）：交互态参与绘制（hover / active 颜色），disabled 时不记录
         self._pressed = False
+        self._hovered = False
 
         # property 参数走 setter
         self.text = text
@@ -89,6 +95,10 @@ class Icon(Component):
             self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
             self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
+        # 焦点：clickable 图标注册 FocusManager + 焦点态重绘；Enter / Space 等价点击
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+
     # ==================== 内部辅助 ====================
 
     def _get_svg_widget(self) -> Optional[Svg]:
@@ -99,31 +109,97 @@ class Icon(Component):
             if isinstance(child, Svg):
                 return child
         return None
+
+    # ==================== 可点击态：焦点 / 键盘 / 命中 / 交互色 ====================
+
+    def _is_clickable(self) -> bool:
+        """是否绑定点击回调（只有可点击图标参与焦点 / 扩展命中 / 交互色）。"""
+        return self.on_click is not None
+
+    def _hit_expanded(self) -> bool:
+        """是否启用 ≥24×24 命中外扩（仅可点击且启用的图标）。"""
+        return self._is_clickable() and self.enabled
+
+    def _expanded_hit_rect(self) -> Tuple[float, float, float, float]:
+        """局部命中矩形：视觉矩形以中心外扩到 ≥24×24（视觉 / 布局不变）。"""
+        return expand_hit_rect(0.0, 0.0, self.width, self.height)
+
+    def _register_focus(self) -> None:
+        """挂载时注册 FocusManager：装饰性图标不进入 Tab 顺序。"""
+        if not self._is_clickable():
+            return
+        super()._register_focus()
+
+    def _handle_key_down(self, event) -> None:
+        """键盘激活：Enter / Space 与鼠标点击等价（禁用 / 不可点击不响应）。"""
+        if not self._hit_expanded() or not hasattr(event, "key"):
+            return
+        key_name = event.key.key_name.lower()
+        if key_name in ("enter", "space"):
+            dispatch_click(self)
+            event.stop_propagation()
+
+    def _interaction_color(self) -> Optional[Color]:
+        """交互态覆盖色（None = 不覆盖，跟随基础色）。
+
+        仅可点击且启用的图标：hover 用 ``primary``、按下用 ``primary_hover``
+        （GUIDE_design §4.7）；用户显式 ``color=`` 时不做交互覆盖。
+        """
+        if self._color is not None or not self._hit_expanded():
+            return None
+        theme = theme_manager.current_theme
+        if self._pressed:
+            return theme.primary_hover
+        if self._hovered:
+            return theme.primary
+        return None
+
+    def _render_text_color(self) -> Color:
+        """文本图标最终绘制色（交互覆盖优先，否则基础色）。"""
+        tint = self._interaction_color()
+        return tint if tint is not None else self.effective_color
+
+    def _sync_svg_interaction_color(self) -> None:
+        """把交互覆盖色同步给 Svg 子组件（仅状态变化时写，避免逐帧脏标记）。"""
+        widget = self._get_svg_widget()
+        if widget is None:
+            return
+        tint = self._interaction_color()
+        wanted = tint if tint is not None else self._color
+        if widget.color != wanted:
+            widget.color = wanted
+
     # ==================== 事件处理 ====================
 
     def _handle_mouse_enter(self, event):
+        if not self.enabled:
+            # disabled：不显示手型光标、不记录悬停态
+            self._hovered = False
+            self._pressed = False
+            self.set_cursor(CursorType.ARROW)
+            return
+        self._hovered = True
         self.set_cursor(CursorType.HAND)
         self.request_repaint()
 
     def _handle_mouse_leave(self, event):
+        self._hovered = False
         self._pressed = False
         self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if hasattr(event, "mouse") and event.mouse:
-            if self.hit_test(event.mouse.x, event.mouse.y):
-                self._pressed = True
-                self.request_repaint()
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
+            return
+        if self.hit_test(event.mouse.x, event.mouse.y):
+            self._pressed = True
+            self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if hasattr(event, "mouse") and event.mouse:
-            if self.hit_test(event.mouse.x, event.mouse.y) and self._pressed:
-                self._pressed = False
-                self.request_repaint()
-            elif self._pressed:
-                self._pressed = False
-                self.request_repaint()
+        if not self._pressed or not hasattr(event, "mouse") or not event.mouse:
+            return
+        self._pressed = False
+        self.request_repaint()
 
     # ==================== 属性 ====================
 
@@ -248,12 +324,21 @@ class Icon(Component):
 
     def render(self, context: IGraphicsContext):
         if self._text:
-            self._render_text_icon(context, self.effective_color)
+            self._render_text_icon(context, self._render_text_color())
         else:
-            # 渲染 Svg 子组件
+            # 渲染 Svg 子组件（交互态颜色同步给 Svg；相等时零写入）
+            self._sync_svg_interaction_color()
             for child in self._children:
                 if isinstance(child, Svg):
                     child.paint(context)
+
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            Rect(0, 0, self.width, self.height),
+            radius=theme_manager.current_theme.border_radius_sm,
+            border_width=1.0,
+        )
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
         font_size = int(self.size)
@@ -285,8 +370,25 @@ class Icon(Component):
 
     # ==================== 命中测试 ====================
 
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        """命中：可点击图标的命中区外扩到 ≥24×24（视觉 / 布局不变，AGENTS §18）。"""
+        if not self._visible:
+            return None
+        if not self._hit_expanded():
+            return super().find_component_at(x, y)
+        if not contains_hit(self._expanded_hit_rect(), x, y):
+            return None
+        return self
+
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self._visible:
             return False
         abs_x, abs_y = self.get_absolute_position()
+        if self._hit_expanded():
+            hx, hy, hw, hh = self._expanded_hit_rect()
+            return contains_hit((abs_x + hx, abs_y + hy, hw, hh), window_mouse_x, window_mouse_y)
         return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)

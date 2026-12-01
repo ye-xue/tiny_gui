@@ -11,6 +11,8 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import FocusableMixin
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import radio_metrics
 from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
@@ -227,6 +229,28 @@ class RadioGroup(Column):
         if self._on_change is not None:
             self._on_change(radio_value)
 
+    def _move_selection(self, focused: "Radio", step: int) -> None:
+        """方向键在组内移动选中项：跳过禁用项，焦点与选中同步移动（antd 语义）。
+
+        键事件只派发到焦点组件（FocusManager 直投，不冒泡），因此方向键处理
+        入口在 :class:`Radio`，组级选择语义仍由 RadioGroup 统一维护。
+        """
+        radios = [child for child in self._children if isinstance(child, Radio)]
+        if not radios:
+            return
+        try:
+            index = radios.index(focused)
+        except ValueError:
+            index = 0
+        count = len(radios)
+        for offset in range(1, count + 1):
+            target = radios[(index + step * offset) % count]
+            if not target.enabled:
+                continue
+            target.request_focus()
+            target._select()
+            return
+
     def add_child(self, child):
         super().add_child(child)
         if isinstance(child, Radio):
@@ -240,7 +264,7 @@ class RadioGroup(Column):
                 child.checked = child.value == self._group_value
 
 
-class Radio(Component):
+class Radio(FocusableMixin, Component):
     """
     单选按钮组件
 
@@ -352,6 +376,9 @@ class Radio(Component):
         """
         super().__init__(disabled=disabled, **kwargs)
 
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin，on_mount 注册）
+        self._init_focusable()
+
         # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
@@ -389,6 +416,8 @@ class Radio(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+        # 键盘激活：Space 选中；RadioGroup 内方向键移动选中项（antd 语义）
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
 
     def _effective_button(self) -> bool:
         """按钮式外观：RadioButton 自身或 RadioGroup.option_type="button"。"""
@@ -479,20 +508,42 @@ class Radio(Component):
 
     def _handle_mouse_down(self, event):
         if self.enabled:
+            self.request_focus()
             self._pressed = True
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
         if self.enabled and self._pressed:
             self._pressed = False
-            if not self.checked:
-                self.checked = True
-                parent = self.parent
-                if isinstance(parent, RadioGroup):
-                    parent._on_radio_select(self.value)
-                if self._on_change is not None:
-                    self._on_change(True)
+            self._select()
             self.request_repaint()
+
+    def _select(self) -> None:
+        """选中自身并通知 RadioGroup / on_change（鼠标点击与键盘共用）。"""
+        if not self.checked:
+            self.checked = True
+            parent = self.parent
+            if isinstance(parent, RadioGroup):
+                parent._on_radio_select(self.value)
+            if self._on_change is not None:
+                self._on_change(True)
+
+    def _handle_key_down(self, event):
+        """键盘激活：Space 选中；RadioGroup 内方向键移动选中项（antd 语义）。"""
+        if not self.enabled or event.target is not self:
+            return
+        key = getattr(event, "key", None)
+        name = key.key_name if key is not None else ""
+        if name == "Space":
+            self._select()
+            event.stop_propagation()
+            return
+        if name in ("ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"):
+            parent = self.parent
+            if isinstance(parent, RadioGroup):
+                step = 1 if name in ("ArrowRight", "ArrowDown") else -1
+                parent._move_selection(self, step)
+                event.stop_propagation()
 
     def _label_width(self, fs: int) -> float:
         if not self.text:
@@ -569,6 +620,13 @@ class Radio(Component):
                 font,
                 text_color,
             )
+            # focus-visible：统一焦点环（按钮式外观同样绘制；未聚焦零绘制）
+            self.paint_focus_ring(
+                context,
+                Rect(0, 0, self.width, self.height),
+                radius=theme.border_radius_sm,
+                border_width=1.0,
+            )
             return
 
         dot = self.effective_dot_size
@@ -644,16 +702,36 @@ class Radio(Component):
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self.text, label_rect, font, text_color)
 
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            Rect(0, 0, self.width, self.height),
+            radius=theme.border_radius_sm,
+            border_width=1.0,
+        )
+
     def on_unmount(self):
         """卸载时停止圆点 / 边框过渡动画。"""
         dispose_motion_values(self)
         super().on_unmount()
 
+    def find_component_at(self, x: float, y: float):
+        """命中：热区外扩到最小 24×24（视觉 / 布局不变，AGENTS §18）。"""
+        if not self.visible:
+            return None
+        if contains_hit(expand_hit_rect(0.0, 0.0, self.width, self.height), x, y):
+            return self
+        return None
+
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
+        return contains_hit(
+            expand_hit_rect(0.0, 0.0, self.width, self.height),
+            window_mouse_x - abs_x,
+            window_mouse_y - abs_y,
+        )
 
 
 class RadioButton(Radio):

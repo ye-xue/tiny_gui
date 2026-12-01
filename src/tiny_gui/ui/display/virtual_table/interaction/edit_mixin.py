@@ -1,12 +1,14 @@
 """编辑器 + 撤销重做 mixin for VirtualTable"""
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, cast
 
 from .....core import Font, Rect
+from .....core.events import EventType
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
-from ....core import BoxConstraints
+from ...._focus_ring import register_focusable
+from ....core import BoxConstraints, Component
 from ..column import TableColumn
 
 if TYPE_CHECKING:
@@ -22,6 +24,37 @@ class VirtualTableEditMixin:
     _edit_error: Optional[str]
     _editing_cell: Optional[Tuple[int, int]]
     _focused_cell: Optional[Tuple[int, int]]
+
+    # ===== 焦点可达（F-TB-06） =====
+
+    def on_mount(self: "VirtualTableHost") -> None:
+        """挂载时注册 FocusManager（Tab 可聚焦表格），并安装焦点进入初始化。
+
+        F-TB-06：此前 Table 从不注册 FocusManager，只能依赖「无焦点时的树遍历」
+        接受键盘事件；一旦焦点在其他组件上（或用户按 Tab 遍历）表格即键盘不可达。
+        这里走 ``on_mount``（不是 ``__init__``：构造期 ``get_root_window()`` 恒 None）。
+        """
+        # 显式调用 Component 钩子而非 super()：本 mixin 的 self 标注为宿主
+        # Protocol（mixin 类型检查约定），untyped mixin 内 super() 链无法通过
+        # mypy；MRO 上本 mixin 与 Component 之间没有其它定义 on_mount 的 mixin，
+        # 行为等价（Table.on_mount 已负责 super() 转发）。
+        Component.on_mount(cast(Any, self))
+        register_focusable(cast(Any, self))
+        if not getattr(self, "_table_focus_listener_installed", False):
+            setattr(self, "_table_focus_listener_installed", True)
+            host = cast(Any, self)
+            host.on(EventType.FOCUS_IN, host._handle_table_focus_in)
+
+    def _handle_table_focus_in(self: "VirtualTableHost", event=None) -> None:
+        """获得焦点时若无焦点单元格，则初始化到 (0, 0) 使方向键立即可用。"""
+        if self._editing_cell is not None or self._focused_cell is not None:
+            return
+        if not getattr(self, "_keyboard_navigation_enabled", True):
+            return
+        if not self._columns or self._get_total_row_count() <= 0:
+            return
+        self._focused_cell = (0, 0)
+        self.request_repaint()
 
     @property
     def on_cell_edit(self: "VirtualTableHost") -> Optional[Callable]:

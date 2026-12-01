@@ -11,6 +11,8 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import slider_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
@@ -24,7 +26,7 @@ _RING_SPREAD = 4.0
 _RING_ALPHA = 26
 
 
-class Slider(Component):
+class Slider(FocusableMixin, Component):
     """
     滑块组件
 
@@ -206,6 +208,9 @@ class Slider(Component):
         """
         super().__init__(**kwargs)
 
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin，on_mount 注册）
+        self._init_focusable()
+
         # 纯内部状态（无 property）
         self._dragging = False
         self._hovered = False
@@ -248,11 +253,17 @@ class Slider(Component):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+        # 键盘激活：←/→ 按 step 调整值（antd Slider 语义）
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
 
     def _clamp_value(self, val: float) -> float:
-        """按 min 起点量化到 step，并在出口钳制到 [min, max]。"""
+        """按 min 起点量化到 step，并在出口钳制到 [min, max]。
+
+        量化用 floor + 极小 epsilon：键盘按步长累加（如 0.5 + 0.1）时浮点
+        表示会略小于网格点（0.5999…），纯 floor 会原地不动（0.1 步长回归）。
+        """
         value = max(self._min, min(self._max, float(val)))
-        steps = math.floor((value - self._min) / self._step)
+        steps = math.floor((value - self._min) / self._step + 1e-9)
         return max(self._min, min(self._max, self._min + steps * self._step))
 
     def _clamp_pair(self, pair) -> Tuple[float, float]:
@@ -303,22 +314,20 @@ class Slider(Component):
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：值文本 + hover/drag 光圈均在布局矩形外绘制（局部坐标）。
+        """绘制边界：值文本 + hover/drag 光圈 + 焦点环均在布局矩形外绘制。
 
-        分层渲染按该边界归因脏区：漏掉值文本会导致拖动时文本不重绘；漏掉光圈
-        会在悬停 / 拖拽首末帧留下残影。光圈只影响绘制，不扩大命中区域
-        （``hit_test`` / ``find_component_at`` 仍按布局矩形守卫，AGENTS §18）。
+        分层渲染按该边界归因脏区：漏掉值文本会导致拖动时文本不重绘；漏掉光圈 /
+        焦点环会在悬停 / 聚焦首末帧留下残影。外扩只影响绘制，不扩大命中区域
+        （``hit_test`` / ``find_component_at`` 仍按外扩命中矩形守卫，AGENTS §18）。
         """
-        ring = self._ring_spread()
+        grow = max(self._ring_spread(), float(FOCUS_RING_SPREAD))
         if self.show_value:
             rect = self._get_value_text_rect()
             width = max(self.width, rect.x + rect.width)
             height = max(self.height, rect.y + rect.height)
-        elif ring > 0.0:
-            width, height = self.width, self.height
         else:
-            return super().paint_bounds()
-        return (-ring, -ring, width + 2.0 * ring, height + 2.0 * ring)
+            width, height = self.width, self.height
+        return (-grow, -grow, width + 2.0 * grow, height + 2.0 * grow)
 
     def _get_track_rect(self) -> Rect:
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
@@ -370,6 +379,7 @@ class Slider(Component):
     def _handle_mouse_down(self, event):
         if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
+        self.request_focus()
 
         local_x = event.local_x
 
@@ -431,6 +441,38 @@ class Slider(Component):
             if window is not None:
                 window.focus_manager.release_mouse_capture(self)
             self.request_repaint()
+
+    def _handle_key_down(self, event):
+        """键盘激活：←/→ 按 step 调整值（禁用不响应；事件不外溢）。"""
+        if not self.enabled or event.target is not self:
+            return
+        key = getattr(event, "key", None)
+        name = key.key_name if key is not None else ""
+        if name == "ArrowLeft":
+            self._step_value(-self._step)
+            event.stop_propagation()
+        elif name == "ArrowRight":
+            self._step_value(self._step)
+            event.stop_propagation()
+
+    def _step_value(self, delta: float) -> None:
+        """按步长调整值并触发 on_change（range 模式调整活动滑块，保持 low ≤ high）。"""
+        if self._range and isinstance(self._value, tuple):
+            low, high = self._value
+            if self._active_thumb == 0:
+                new_low = min(self._clamp_value(low + delta), high)
+                new_value: Union[float, Tuple[float, float]] = (new_low, high)
+            else:
+                new_high = max(self._clamp_value(high + delta), low)
+                new_value = (low, new_high)
+        else:
+            new_value = self._clamp_value(self._single() + delta)
+        if new_value == self._value:
+            return
+        self._value = new_value
+        if self._on_change is not None:
+            self._on_change(self._value)
+        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         h = self.effective_thumb_size + 10 + self._marks_height()
@@ -541,9 +583,25 @@ class Slider(Component):
             font = Font(size=font_size, weight=400)
             context.draw_text(val_text, self._get_value_text_rect(), font, theme.text)
 
+        # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        self.paint_focus_ring(
+            context,
+            Rect(0, 0, self.width, self.height),
+            radius=theme.border_radius_sm,
+            border_width=1.0,
+        )
+
     def on_unmount(self):
         dispose_motion_values(self)
         super().on_unmount()
+
+    def find_component_at(self, x: float, y: float):
+        """命中：热区外扩到最小 24×24（视觉 / 布局不变，AGENTS §18）。"""
+        if not self.visible:
+            return None
+        if contains_hit(expand_hit_rect(0.0, 0.0, self.width, self.height), x, y):
+            return self
+        return None
 
     def _single(self) -> float:
         value = self._value
@@ -556,4 +614,8 @@ class Slider(Component):
         if not self.enabled and not self._dragging:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
+        return contains_hit(
+            expand_hit_rect(0.0, 0.0, self.width, self.height),
+            window_mouse_x - abs_x,
+            window_mouse_y - abs_y,
+        )

@@ -11,6 +11,8 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._focus_ring import FocusableMixin, paint_focus_ring
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import drawer_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -19,7 +21,7 @@ from ..overlay.component import _AnimatedOverlayBase
 from ._shadow import paint_shadow_group, shadow_group_bounds
 
 
-class Drawer(_AnimatedOverlayBase):
+class Drawer(FocusableMixin, _AnimatedOverlayBase):
     """
     抽屉面板组件
 
@@ -28,7 +30,8 @@ class Drawer(_AnimatedOverlayBase):
     - 支持遮罩层
     - 支持标题 / 右上角附加内容 / 底部页脚
     - 支持 size（default / large / 自定义像素）
-    - 支持关闭按钮（closable）
+    - 支持关闭按钮（closable）：命中 ≥24×24、可聚焦（FocusManager 注册 + 统一
+      焦点环）、Enter / Space 关闭（F-FB-05）
     - 点击遮罩关闭
     - 滑入/滑出过渡动画（无动画环境时直接跳变）
 
@@ -111,6 +114,7 @@ class Drawer(_AnimatedOverlayBase):
         if self._closable == value:
             return
         self._closable = value
+        self._sync_close_focus_registration()
         self.request_layout()
         self.request_repaint()
 
@@ -254,7 +258,29 @@ class Drawer(_AnimatedOverlayBase):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin）；关闭件即焦点目标
+        self._init_focusable()
+        # 焦点事件按组件直接投递（AT_TARGET 阶段），补目标阶段监听以真正触发重绘
+        self.on([EventType.FOCUS_IN, EventType.FOCUS_OUT], self._on_focus_ring_changed)
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.open = open
+
+    def on_mount(self):
+        super().on_mount()
+        self._sync_close_focus_registration()
+
+    def _sync_close_focus_registration(self) -> None:
+        """按关闭件存在性同步 FocusManager 注册（closable=False 不占 Tab 焦点停靠点）。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        if self._closable:
+            self._register_focus()
+        else:
+            self._unregister_focus()
+
+    def _on_hide(self):
+        self._close_hovered = False
+        super()._on_hide()
 
     def _on_animation_settled(self, is_open: bool):
         if self._after_open_change is not None:
@@ -312,27 +338,29 @@ class Drawer(_AnimatedOverlayBase):
         return (panel_x + anim_dx, panel_y + anim_dy, panel_w, panel_h)
 
     def _close_button_rect(self) -> Tuple[float, float, float]:
-        """关闭按钮矩形 (x, y, size)，本地坐标。"""
+        """关闭按钮**视觉**矩形 (x, y, size)，本地坐标（不含滑入偏移）。"""
         metrics = drawer_metrics()
         padding_h = float(metrics["padding_h"])
         close_size = float(metrics["close_size"])
         header_height = float(metrics["header_height"])
         panel_x, panel_y, panel_w, _ = self._panel_bounds_local()
-        # 命中热区比视觉图标外扩 4px（不参与布局）
-        size = close_size + 4
         cx = panel_x + panel_w - padding_h - close_size / 2
         cy = panel_y + header_height / 2
-        return (cx - size / 2, cy - size / 2, size)
+        return (cx - close_size / 2, cy - close_size / 2, close_size)
+
+    def _close_button_hit_rect(self) -> Tuple[float, float, float, float]:
+        """关闭按钮命中矩形：视觉矩形外扩到 ≥24×24（不参与布局，AGENTS §18）。"""
+        x, y, size = self._close_button_rect()
+        return expand_hit_rect(x, y, size, size)
 
     def _hit_close(self, local_x: float, local_y: float) -> bool:
-        if not self._closable:
+        if not self._closable or self.disabled:
             return False
         # 关闭按钮随面板绘制期平移：命中点先逆变换回布局坐标（视觉 / 命中同源）
         anim_dx, anim_dy = self._anim_offset
-        x, y, size = self._close_button_rect()
         local_x -= anim_dx
         local_y -= anim_dy
-        return x <= local_x <= x + size and y <= local_y <= y + size
+        return contains_hit(self._close_button_hit_rect(), local_x, local_y)
 
     def _handle_mouse_down(self, event):
         if not self.visible or not hasattr(event, "mouse") or not event.mouse:
@@ -362,12 +390,15 @@ class Drawer(_AnimatedOverlayBase):
     def _handle_mouse_move(self, event):
         if not self.visible or not hasattr(event, "mouse") or not event.mouse:
             return
+        was_hovered = self._close_hovered
         hovered = self._hit_close(event.local_x, event.local_y)
-        if hovered != self._close_hovered:
+        if hovered != was_hovered:
             self._close_hovered = hovered
             self.request_repaint()
         if hovered:
             self.set_cursor(CursorType.HAND)
+        elif was_hovered:
+            self.set_cursor(CursorType.ARROW)
 
     def _handle_mouse_leave(self, event):
         if self._close_hovered:
@@ -375,7 +406,20 @@ class Drawer(_AnimatedOverlayBase):
             self.request_repaint()
         self.set_cursor(CursorType.ARROW)
 
+    def _handle_key_down(self, event):
+        """关闭件聚焦时 Enter / Space 关闭（复用 _request_close；禁用不响应）。"""
+        if not self.visible or self.disabled or not self._closable:
+            return
+        key = getattr(event, "key", None)
+        if key is None or event.target is not self or not self.is_focused():
+            return
+        if key.key_name in ("Enter", "Space"):
+            self._request_close(event)
+            event.stop_propagation()
+
     def _request_close(self, event=None):
+        if self.disabled:
+            return
         if self._on_close is not None:
             self._on_close(event)
         if event is not None and event.is_handled:
@@ -456,12 +500,21 @@ class Drawer(_AnimatedOverlayBase):
             context.draw_text(self.title, title_rect, Font(size=font_size, weight=600), t.text)
 
         if self._closable:
-            cx = px + pw - padding_h - close_size / 2
-            cy = py + header_height / 2
+            close_x, close_y, close_size = self._close_button_rect()
+            cx = close_x + close_size / 2
+            cy = close_y + close_size / 2
             color = t.text_secondary if self._close_hovered else t.text_placeholder
             half = close_size / 2 - 2
             context.draw_line(cx - half, cy - half, cx + half, cy + half, color, 1.5)
             context.draw_line(cx + half, cy - half, cx - half, cy + half, color, 1.5)
+            # 关闭件 focus-visible：统一焦点环（仅聚焦；绘制期属性，不触发布局）
+            if not self.disabled and self.is_focused():
+                paint_focus_ring(
+                    context,
+                    Rect(close_x, close_y, close_size, close_size),
+                    radius=float(t.border_radius_sm),
+                    border_width=1.0,
+                )
 
         context.draw_line(
             px, py + header_height, px + pw, py + header_height,

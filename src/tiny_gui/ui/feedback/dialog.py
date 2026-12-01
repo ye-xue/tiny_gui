@@ -15,10 +15,12 @@ from ...core.events import EventType
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import modal_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
+from ..display.icon import Icon
 from ..display.icons import Close
 from ..enums import ButtonColor, MainAxisAlignment, MainAxisSize, ModalType
 from ..overlay.component import _AnimatedOverlayBase
@@ -43,6 +45,8 @@ class Modal(_AnimatedOverlayBase):
     - 支持多种类型（info/success/warning/error/confirm）
     - 支持自定义标题、内容、底部按钮、child 子树
     - 点击遮罩（可配置）与 ESC 关闭
+    - 关闭件（closable）：命中 ≥24×24、可聚焦（可点击 Icon 注册 FocusManager +
+      统一焦点环）、Enter / Space 等价点击关闭件（F-FB-05）
     - 声明式开关 ``open=``（Signal getter 自动订阅）
     """
 
@@ -146,13 +150,18 @@ class Modal(_AnimatedOverlayBase):
 
         self._modal_container = None
         self._modal_body = None
+        # 关闭件（Close 图标；closable=False 时为 None）：焦点 / 命中 / hover 状态
+        self._close_button: Optional[Icon] = None
+        self._close_hovered = False
+        self._close_pressed = False
 
         # property 参数走 setter（visible 由 _AnimatedOverlayBase 提供）
         self._visible = False
         self.keyboard = keyboard
 
         self._build_modal_content()
-        # ESC 与遮罩点击（单组件模型：Modal 自身即 modal 层条目）
+        # ESC 与遮罩点击（单组件模型：Modal 自身即 modal 层条目）；
+        # 关闭件的焦点 / 命中 / Enter-Space 由可点击 Icon 的统一能力承担（F-FB-05）
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self._dialog_ready = True
@@ -370,12 +379,20 @@ class Modal(_AnimatedOverlayBase):
 
         header = Row(children=header_children, spacing=0)
 
+        self._close_button = None
         if self._closable:
             close_btn = Close(
                 size=metrics["close_size"],
                 color=theme_manager.current_theme.text_tertiary,
                 on_click=self._handle_close,
             )
+            # hover / 按下反馈（Icon 自身只处理光标；颜色状态由 Modal 统一驱动）
+            close_btn.on(EventType.MOUSE_ENTER, self._handle_close_mouse_enter)
+            close_btn.on(EventType.MOUSE_LEAVE, self._handle_close_mouse_leave)
+            close_btn.on(EventType.MOUSE_DOWN, self._handle_close_mouse_down)
+            close_btn.on(EventType.MOUSE_UP, self._handle_close_mouse_up)
+            self._close_button = close_btn
+            self._sync_close_button_color()
             header = Row(
                 children=[header, close_btn],
                 main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
@@ -553,10 +570,77 @@ class Modal(_AnimatedOverlayBase):
             self.hide()
 
     def _handle_close(self, event=None):
+        if self.disabled:
+            return
         self._handle_cancel(event)
 
     def _handle_mask_click(self, event=None):
         self._handle_cancel(event)
+
+    # ==================== 关闭件（命中 / hover / 按下反馈） ====================
+
+    def _close_button_rect_local(self) -> Optional[Tuple[float, float, float, float]]:
+        """关闭件视觉矩形：Modal 布局坐标系 ``(x, y, w, h)``（不含外扩）。
+
+        关闭件是面板子树的叶子（Container → Column → Row → Icon），沿 ``parent``
+        累加 offset 得到布局坐标；入场 zoom 变换下与子组件绘制同源（AGENTS §18）。
+        """
+        button = self._close_button
+        if button is None or not button.visible or button.width <= 0 or button.height <= 0:
+            return None
+        x, y = 0.0, 0.0
+        node: Optional[Component] = button
+        while node is not None and node is not self:
+            x += node.offset_x
+            y += node.offset_y
+            node = node.parent
+        if node is not self:
+            return None
+        return (x, y, float(button.width), float(button.height))
+
+    def _close_button_hit_rect(self) -> Optional[Tuple[float, float, float, float]]:
+        """关闭件命中矩形（面板容器局部坐标）：视觉矩形外扩到 ≥24×24。"""
+        container = self._modal_container
+        rect = self._close_button_rect_local()
+        if container is None or rect is None:
+            return None
+        x, y, width, height = rect
+        return expand_hit_rect(x - container.offset_x, y - container.offset_y, width, height)
+
+    def _close_button_color(self):
+        """关闭件颜色：按下 > 悬停 > 常态（只读当前主题 token）。"""
+        theme = theme_manager.current_theme
+        if self._close_pressed:
+            return theme.text
+        if self._close_hovered:
+            return theme.text_secondary
+        return theme.text_tertiary
+
+    def _sync_close_button_color(self) -> None:
+        button = self._close_button
+        if button is not None:
+            button.color = self._close_button_color()
+
+    def _handle_close_mouse_enter(self, event=None):
+        if self.disabled:
+            return
+        self._close_hovered = True
+        self._sync_close_button_color()
+
+    def _handle_close_mouse_leave(self, event=None):
+        self._close_hovered = False
+        self._close_pressed = False
+        self._sync_close_button_color()
+
+    def _handle_close_mouse_down(self, event=None):
+        if self.disabled:
+            return
+        self._close_pressed = True
+        self._sync_close_button_color()
+
+    def _handle_close_mouse_up(self, event=None):
+        self._close_pressed = False
+        self._sync_close_button_color()
 
     def _handle_mouse_down(self, event):
         """遮罩点击：面板内不消费（事件沿逻辑树冒泡）；遮罩消费并按配置关闭。"""
@@ -575,10 +659,12 @@ class Modal(_AnimatedOverlayBase):
         # 隐藏后仍持有焦点的 Modal 不得吞掉 ESC 并误调 on_cancel（P1）
         if not self.visible:
             return
-        if self.keyboard and hasattr(event, "key") and event.key:
-            if event.key.key_name == "Escape":
-                self._handle_cancel(event)
-                event.stop_propagation()
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        if self.keyboard and key.key_name == "Escape":
+            self._handle_cancel(event)
+            event.stop_propagation()
 
     # ==================== 布局 / 绘制 / 命中 ====================
 
@@ -667,12 +753,15 @@ class Modal(_AnimatedOverlayBase):
             y = cy + (y - cy) / zoom
         local_x = x - container.offset_x
         local_y = y - container.offset_y
-        if self._is_inline():
-            return container.find_component_at(local_x, local_y)
-        if point_in_panel(container, x, y):
-            return container.find_component_at(local_x, local_y)
-        # 遮罩命中：返回 Modal 自身，让遮罩点击/外点关闭由本组件处理
-        return self
+        if not self._is_inline() and not point_in_panel(container, x, y):
+            # 遮罩命中：返回 Modal 自身，让遮罩点击/外点关闭由本组件处理
+            return self
+        # 关闭件命中区外扩到 ≥24×24（视觉 / 布局不变，AGENTS §18）；
+        # 与可点击 Icon 的统一外扩命中共存（先到者解析到同一关闭件目标）
+        close_hit = self._close_button_hit_rect()
+        if close_hit is not None and not self.disabled and contains_hit(close_hit, local_x, local_y):
+            return self._close_button
+        return container.find_component_at(local_x, local_y)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         return False

@@ -17,6 +17,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import menu_metrics
 from ..core import BoxConstraints, Component
@@ -36,7 +37,7 @@ _OVERFLOW_KEY = "__menu_overflow__"
 _InlineMotion = Tuple[AnimationController, Animation, Callable[[], None]]
 
 
-class Menu(Component):
+class Menu(FocusableMixin, Component):
     """
     菜单组件（对齐 antd Menu items API 的核心子集）
 
@@ -112,6 +113,8 @@ class Menu(Component):
     _pending_open_item: Optional[MenuItem]
     _inline_motions: Dict[str, _InlineMotion]
     _inline_closing: Set[str]
+    #: 键盘焦点所在菜单项 key（roving focus；None 表示未同步）
+    _focus_key: Optional[str]
 
     @property
     def mode(self) -> MenuMode:
@@ -441,6 +444,8 @@ class Menu(Component):
 
         # 纯内部状态（无 property）
         self._hovered_key = None
+        # 键盘焦点菜单项 key（roving focus；首次聚焦时对齐选中 / 首个可用项）
+        self._focus_key = None
         self._on_select = on_select
         self._on_deselect = on_deselect
         self._on_click = on_click
@@ -502,6 +507,205 @@ class Menu(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+        # 焦点：注册 FocusManager + 焦点环（FocusableMixin）；水平条 / inline 行键盘可达
+        # （F-NAV-06）；弹层内的键盘导航仍由 MenuPanelController 负责，不在此重复实现。
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_focus_key_down)
+        self.on(EventType.FOCUS_IN, self._on_focus_in)
+        self.on(EventType.FOCUS_OUT, self._on_focus_out)
+
+    # ==================== 焦点 / 键盘（F-NAV-06） ====================
+
+    def _nav_focus_entries(self) -> List[Tuple[MenuItem, float, float, float, float]]:
+        """键盘焦点导航顺序：``(item, x, y, width, height)``（跳过禁用项 / 分割线）。"""
+        entries: List[Tuple[MenuItem, float, float, float, float]] = []
+        if self.mode == MenuMode.HORIZONTAL:
+            item_h = self._get_item_height()
+            for item, bx, bw in self._bar_layout_current():
+                if item.disabled or self._is_divider_item(item):
+                    continue
+                entries.append((item, bx, 0.0, bw, item_h))
+            return entries
+        rows, _blocks, _total = self._layout_inline_rows()
+        for item, depth, row_y, _stack in rows:
+            if item.disabled or self._is_divider_item(item):
+                continue
+            entries.append((item, 0.0, row_y, self.width, self._row_height(item, depth)))
+        return entries
+
+    def _sync_focus_key(self) -> None:
+        """对齐焦点项：无效时优先选中项，其次首个可用项。"""
+        entries = self._nav_focus_entries()
+        if not entries:
+            self._focus_key = None
+            return
+        keys = [item.key for item, _x, _y, _w, _h in entries]
+        if self._focus_key in keys:
+            return
+        for key in self._selected_keys:
+            if key in keys:
+                self._focus_key = key
+                return
+        self._focus_key = keys[0]
+
+    def _focus_entry(self) -> Optional[Tuple[MenuItem, float, float, float, float]]:
+        """当前焦点项及其视觉矩形（未聚焦 / 无可用项时返回 None）。"""
+        self._sync_focus_key()
+        for entry in self._nav_focus_entries():
+            if entry[0].key == self._focus_key:
+                return entry
+        return None
+
+    def _on_focus_in(self, event=None) -> None:
+        self._sync_focus_key()
+        self.request_repaint()
+
+    def _on_focus_out(self, event=None) -> None:
+        self.request_repaint()
+
+    def _move_focus(self, step: int) -> None:
+        """在当前可见项中循环移动键盘焦点。"""
+        entries = self._nav_focus_entries()
+        if not entries:
+            return
+        keys = [item.key for item, _x, _y, _w, _h in entries]
+        self._sync_focus_key()
+        if self._focus_key in keys:
+            position = keys.index(self._focus_key)
+            self._focus_key = keys[(position + step) % len(keys)]
+        else:
+            self._focus_key = keys[0] if step > 0 else keys[-1]
+        self.request_repaint()
+
+    def _parent_key_of(self, target: MenuItem) -> Optional[str]:
+        """查找菜单项父级 key（顶级项返回 None）。"""
+        def walk(items: List[MenuItem]) -> Optional[str]:
+            for item in items:
+                for child in item.children or []:
+                    if child is target:
+                        return item.key
+                    found = walk([child])
+                    if found is not None:
+                        return found
+            return None
+
+        return walk(self._items)
+
+    def _focus_first_child(self, item: MenuItem) -> None:
+        """把键盘焦点移到第一个可用子项。"""
+        for child in item.children or []:
+            if not child.disabled and not self._is_divider_item(child):
+                self._focus_key = child.key
+                self.request_repaint()
+                return
+
+    def _focus_open_popup(self, item: MenuItem) -> None:
+        """打开子菜单浮层并把面板高亮定位到首项（键盘进入弹层导航）。"""
+        self._fire_on_title_click(item)
+        self._open_popup(item)
+        controller = self._overlay
+        if controller is not None and controller.root_panel is not None:
+            controller.focus_first(controller.root_panel)
+        self.request_repaint()
+
+    def _focus_expand(self, item: MenuItem) -> None:
+        """→：inline 展开（展开后进入子项）/ 浮层模式打开子菜单。"""
+        if not item.children:
+            return
+        if self.mode == MenuMode.INLINE and not self._inline_collapsed:
+            if item.key not in self._open_keys:
+                self._toggle_open_key(item.key)
+            self._focus_first_child(item)
+            return
+        self._focus_open_popup(item)
+
+    def _focus_collapse(self, item: MenuItem) -> None:
+        """←：inline 收起已展开子菜单 / 焦点回到父项。"""
+        if self.mode == MenuMode.INLINE and not self._inline_collapsed:
+            if item.children and item.key in self._open_keys:
+                self._toggle_open_key(item.key)
+                return
+        parent_key = self._parent_key_of(item)
+        if parent_key is not None:
+            self._focus_key = parent_key
+            self.request_repaint()
+
+    def _focus_activate(self, item: MenuItem) -> None:
+        """Enter / Space：叶子项选中；子菜单项展开 / 打开浮层。"""
+        self._focus_key = item.key
+        if item.children:
+            if self.mode == MenuMode.INLINE and not self._inline_collapsed:
+                self._toggle_open_key(item.key)
+                self._focus_first_child(item)
+            else:
+                self._focus_open_popup(item)
+            return
+        self._select_leaf(item.key)
+
+    def _handle_focus_key_down(self, event) -> None:
+        """菜单栏 / inline 行键盘导航：↑↓ 移动、←→ 展开收起、Enter/Space 激活。"""
+        if event.target is not self or self.disabled or not self.is_focused():
+            return
+        if self._popup_open:
+            # 弹层打开期间键盘导航由 MenuPanelController（OverlayHost 捕获阶段）负责
+            return
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        name = key.key_name
+        entries = self._nav_focus_entries()
+        if not entries:
+            return
+        self._sync_focus_key()
+        item = entries[0][0]
+        for candidate in entries:
+            if candidate[0].key == self._focus_key:
+                item = candidate[0]
+                break
+        handled = True
+        if self.mode == MenuMode.HORIZONTAL:
+            if name in ("ArrowLeft", "ArrowUp"):
+                self._move_focus(-1)
+            elif name in ("ArrowRight", "ArrowDown"):
+                self._move_focus(1)
+            elif name in ("Enter", "Space"):
+                self._focus_activate(item)
+            else:
+                handled = False
+        else:
+            if name == "ArrowUp":
+                self._move_focus(-1)
+            elif name == "ArrowDown":
+                self._move_focus(1)
+            elif name == "ArrowRight":
+                self._focus_expand(item)
+            elif name == "ArrowLeft":
+                self._focus_collapse(item)
+            elif name in ("Enter", "Space"):
+                self._focus_activate(item)
+            else:
+                handled = False
+        if handled:
+            event.stop_propagation()
+
+    def _paint_focus_ring(self, context: IGraphicsContext) -> None:
+        """焦点菜单项绘制统一焦点环（绘制期属性，仅聚焦时）。"""
+        if self.disabled or not self.is_focused():
+            return
+        entry = self._focus_entry()
+        if entry is None:
+            return
+        _item, x, y, w, h = entry
+        self.paint_focus_ring(
+            context,
+            Rect(x, y, w, h),
+            radius=theme_manager.current_theme.border_radius_sm,
+        )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环外扩（AGENTS §18，视觉外扩不扩大命中）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _auto_register_convenience_callbacks(self) -> None:
         """Menu.on_click 是"菜单项点击"业务回调（info 载荷），不接入基类便捷事件转发。
@@ -915,6 +1119,18 @@ class Menu(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
+        # 鼠标点击同步键盘焦点索引（水平条 / inline 行共用 roving focus），并请求焦点
+        if getattr(event, "target", self) is self:
+            clicked: Optional[MenuItem]
+            if self.mode == MenuMode.HORIZONTAL:
+                clicked = self._bar_item_at_local(event.local_x)
+            else:
+                clicked, _depth = self._find_item_at_y(event.local_y)
+            if clicked is not None and not clicked.disabled and not self._is_divider_item(clicked):
+                self._focus_key = clicked.key
+            self.request_focus()
+            self.request_repaint()
+
         if self._uses_popup_submenus():
             if self.mode == MenuMode.HORIZONTAL:
                 item = self._bar_item_at_local(event.local_x)
@@ -1058,6 +1274,8 @@ class Menu(Component):
             self._render_horizontal(context)
         else:
             self._render_vertical(context)
+        # focus-visible：焦点环最后绘制（绘制期属性，不触发布局）
+        self._paint_focus_ring(context)
 
     # ==================== 水平模式（浮层子菜单） ====================
 

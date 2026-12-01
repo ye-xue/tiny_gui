@@ -19,6 +19,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._component_tokens import console_colors
+from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._metrics import console_metrics
 from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
@@ -361,7 +362,7 @@ def _estimate_segment_count(
     return max(1, total)
 
 
-class Console(Component):
+class Console(FocusableMixin, Component):
     """控制台组件
 
     模拟控制台的文字输出区域，支持：
@@ -486,9 +487,15 @@ class Console(Component):
             self.on(EventType.KEY_DOWN, self._on_key_down)
             self.on(EventType.CONTEXT_MENU, self._on_context_menu)
 
-        window = self.get_root_window()
-        if window is not None:
-            window.focus_manager.register(self)
+        # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin）。
+        # 旧实现放在 __init__ 调 get_root_window()（构造期恒 None）→ 死代码，
+        # 注册从未生效（F-CON-02）；现由 FocusableMixin.on_mount 在挂载时注册、
+        # on_unmount 注销，聚焦时绘制统一焦点环。
+        self._init_focusable()
+        # FocusableMixin 的 FOCUS_IN / FOCUS_OUT 监听注册在捕获阶段，而 FocusManager
+        # 直接以 AT_TARGET 派发焦点事件；这里用目标阶段监听保证焦点态重绘（F-CON-02）。
+        self.on(EventType.FOCUS_IN, self._on_focus_repaint)
+        self.on(EventType.FOCUS_OUT, self._on_focus_repaint)
 
     @property
     def lines(self) -> List[ConsoleLine]:
@@ -678,6 +685,14 @@ class Console(Component):
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)
         super().on_unmount()
+
+    def _on_focus_repaint(self, event=None) -> None:
+        """焦点变化：只重绘（焦点环是绘制期属性，不触发布局）。"""
+        self.request_repaint()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环外扩（AGENTS §18，视觉外扩不扩大命中）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _on_theme_changed(self, theme_name: str):
         self._sync_scrollbar_colors()
@@ -1344,6 +1359,10 @@ class Console(Component):
                 border_width=border_width,
                 radius=radius,
             )
+
+        # focus-visible：统一焦点环（2px 10% primary 外环 + 1px primary 边框；
+        # 未聚焦时零绘制）。绘制期属性，不触发布局（F-CON-02）。
+        self.paint_focus_ring(context, bg_rect, radius=radius, border_width=1.0)
 
     def _render_selection(self, context: IGraphicsContext):
         flat_text = self._get_flat_text()

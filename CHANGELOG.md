@@ -58,6 +58,29 @@
 - 说明：焦点环与命中外扩的**逐组件接入**（Button/Tag/表单控件/导航/浮层关闭件等）
   与键盘协议留待后续批次。
 
+### P1-A 逐组件焦点 / 键盘 / 命中接入（2026-12-01，第二批）
+
+- **焦点基础设施修复**：`FocusableMixin` 的 FOCUS_IN/OUT 订阅改为目标阶段
+  （F-FOCUS-01：FocusManager 以 AT_TARGET 派发，捕获阶段永不触发）；新增
+  `dispatch_click()`（键盘激活等价点击，回调仍收原生 Event）；新增焦点环
+  `paint_focus_ring` / `focus_ring_bounds` / `register_focusable` 统一出口。
+- **Button**（参考接入）：可聚焦 + 焦点环；Enter/Space 等价点击。
+- **展示/反馈**：Tag（closable/checkable 焦点+Enter/Space+关闭件 10→24 命中）、
+  Icon（clickable 焦点/键盘/hover-active/disabled/命中 16→24、死 `_pressed` 复活）、
+  Alert/Message/Notification 关闭件（14–20→24 命中 + 焦点 + Enter/Space）、
+  Modal/Drawer/PerfOverlay 关闭件（14/16/20→24 命中 + 焦点 + hover + 键盘）。
+- **导航/树/表格**：Tabs（方向键 roving focus + Enter/Space + 关闭件 12→24）、
+  Pagination（方向键/PageUp/PageDown/Enter）、Steps（方向键/Home/End）、
+  Breadcrumb（链接可聚焦 + Enter + hover 主色 + 命中高 14→24）、
+  Menu（水平条/inline 键盘可达 + 焦点环）、Tree（↑↓/←→/Enter/Space + 焦点行 +
+  箭头/勾选 20→24）、Table（焦点格改统一焦点环，去掉 2px 实心色块；on_mount 注册）、
+  Console（焦点注册死代码修复 + 焦点环）。
+- **选择控件（部分）**：Checkbox / Radio / Switch / Slider 焦点环 + 键盘
+  （Space 切换、←/→ 调值）+ 命中 16–22→24；Checkbox/Radio/Switch/Slider 的
+  paint_bounds 纳入焦点环外扩。
+- 测试：新增 10 个测试文件 180+ 用例；更新受焦点/命中/字重变化影响的既有断言
+  （modal 焦点陷阱允许弹层内部新增焦点停靠点、Slider paint_bounds 含焦点环外扩）。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

@@ -83,7 +83,7 @@ def test_focusable_mixin_registers_and_paints_ring_only_when_focused(headless_ru
     window = Window(title="T", width=200, height=120, child=box)
     headless_runner(window)
 
-    assert box in window.focus_manager._focusable_components or window.focus_manager._focusable_components
+    assert box in window.focus_manager._focusable_components
 
     ctx = MagicMock()
     box.render(ctx)
@@ -92,12 +92,33 @@ def test_focusable_mixin_registers_and_paints_ring_only_when_focused(headless_ru
     window.focus_manager.request_focus(box)
     ctx = MagicMock()
     box.render(ctx)
+    # 2px 外环填充 + 1px 实色边框
     assert ctx.draw_rectangle.call_count == 2
 
     window.focus_manager.clear_focus()
     ctx = MagicMock()
     box.render(ctx)
     assert ctx.draw_rectangle.call_count == 0
+
+
+def test_focus_change_triggers_repaint_on_target_phase(headless_runner):
+    """F-FOCUS-01 回归：FocusManager 以 AT_TARGET 派发，焦点回调必须能触发重绘。"""
+    box = _FocusBox()
+    window = Window(title="T", width=200, height=120, child=box)
+    headless_runner(window)
+
+    calls = []
+    original = box.request_repaint
+
+    def _spy():
+        calls.append(1)
+        return original()
+
+    box.request_repaint = _spy  # type: ignore[method-assign]
+    window.focus_manager.request_focus(box)
+    window.focus_manager.clear_focus()
+
+    assert len(calls) >= 2
 
 
 # ==================== 命中区 ====================
