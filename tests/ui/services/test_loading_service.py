@@ -3,7 +3,8 @@
 - 引用计数：多次 ``show()`` 需同样次数 ``hide()``；
 - ``"loading"`` 层（默认在 modal 之下，可调整宿主层顺序）；
 - 默认阻塞命中/焦点（条目 barrier）；``blocking=False`` 时放行穿透；
-- 遮罩 alpha 直接取主题 ``bg_mask.a``（0–255），非阻塞时按 0.7 变轻；
+- 遮罩 alpha 默认直接取主题 ``bg_mask.a``（0–255，阻塞 / 非阻塞同源，F-INFRA-05）；
+  显式 ``overlay_opacity`` 覆盖仍生效；
 - 窗口关闭自动清理。
 """
 
@@ -189,7 +190,8 @@ class TestSurface:
         view.render(ctx)
         assert _mask_alpha(ctx, 400, 300) == int(theme_manager.current_theme.bg_mask.a)
 
-    def test_non_blocking_mask_is_lighter(self, headless_runner):
+    def test_non_blocking_mask_uses_theme_token(self, headless_runner):
+        """非阻塞遮罩与阻塞同源：直接取主题 bg_mask 自带 alpha（F-INFRA-05）。"""
         win, runner = _make_window(headless_runner)
         win.loading.show(blocking=False)
         runner.pump_frame()
@@ -199,7 +201,24 @@ class TestSurface:
         ctx = MagicMock()
         view.render(ctx)
         bg_mask = theme_manager.current_theme.bg_mask
-        assert _mask_alpha(ctx, 400, 300) == int(bg_mask.a * 0.7)
+        assert _mask_alpha(ctx, 400, 300) == int(bg_mask.a)
+
+    def test_explicit_overlay_opacity_override(self, headless_runner):
+        """显式 overlay_opacity 仍生效（None = 不覆盖主题 bg_mask 原值）。"""
+        win, runner = _make_window(headless_runner)
+        win.loading.show(blocking=False, overlay_opacity=0.5)
+        runner.pump_frame()
+
+        view = win.loading.view
+        view.width, view.height = 400, 300
+        ctx = MagicMock()
+        view.render(ctx)
+        assert _mask_alpha(ctx, 400, 300) == int(round(0.5 * 255))
+        assert view.overlay_opacity == 0.5
+
+        win.loading.show()  # 后续 show 不显式覆盖 → 回到 bg_mask 原值
+        runner.pump_frame()
+        assert view.overlay_opacity is None
 
     def test_text_is_laid_out_and_visible(self, headless_runner):
         win, runner = _make_window(headless_runner)

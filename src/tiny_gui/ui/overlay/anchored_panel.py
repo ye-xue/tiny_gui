@@ -27,6 +27,7 @@ from typing import Callable, Optional, Tuple, Union
 
 from ...core import Curve
 from ...core.animation import Curves
+from .._metrics import overlay_metrics
 from ..core import Component
 from ._motion import VISIBLE_POSE, OverlayMotion, OverlayPose
 from .component import OverlayComponent
@@ -45,7 +46,18 @@ class AnchoredPanel(OverlayComponent):
 
     #: 入场起点 / 退场终点 pose（antd slide-up：scaleY 0.8 + fade + 下移 8px）。
     #: 缩放原点由基类 ``render`` 施加在面板顶边中点（slide-up 语义）。
-    hidden_pose: OverlayPose = OverlayPose(opacity=0.0, scale=0.8, dy=8.0)
+    #: 几何读 ``overlay_metrics()``（F-INFRA-10；默认值与迁移前一致）；
+    #: 子类可用类属性覆盖本 property。
+    @property
+    def hidden_pose(self) -> OverlayPose:
+        """隐藏态 pose：动效几何从 ``ui/_metrics.py`` 读取（默认 0.8 / 8px）。"""
+        metrics = overlay_metrics()
+        return OverlayPose(
+            opacity=0.0,
+            scale=float(metrics["hidden_scale_ratio"]) / 100.0,
+            dy=float(metrics["hidden_offset_y"]),
+        )
+
     #: 动效时长 token（``"base"`` = 0.2s；审计 §4.2）。
     motion_duration_token: Union[str, float, int] = "base"
     #: 入场曲线（antd slide enter = easeOutQuint）。
@@ -60,14 +72,29 @@ class AnchoredPanel(OverlayComponent):
         anchor: Optional[Component] = None,
         anchor_rect_provider: Optional[Callable[[], Optional[Tuple[float, float, float, float]]]] = None,
         preferred_side: Union[OverlaySide, str] = OverlaySide.BOTTOM,
-        gap: float = 4.0,
-        margin: float = 4.0,
+        gap: Optional[float] = None,
+        margin: Optional[float] = None,
         match_anchor_width: bool = False,
         cross_axis_align: str = "start",
         dismiss_on_outside_click: bool = True,
         consume_outside_press: bool = False,
         **kwargs,
     ):
+        """构造锚定面板。
+
+        Args:
+            owner: 声明所有者（生命周期归属与 release 目标）。
+            anchor / anchor_rect_provider: 锚点组件或窗口坐标提供者（二选一）。
+            preferred_side: 首选方向（空间不足时按 flip 规则翻转）。
+            gap: 沿放置方向与锚点的间距（逻辑像素）；None（默认）读
+                ``overlay_metrics()["gap"]``（4px 网格 spacing，默认 4）。
+            margin: 与窗口边缘的最小距离；None（默认）读
+                ``overlay_metrics()["margin"]``（默认 4）。
+            match_anchor_width: 面板是否与锚点等宽。
+            cross_axis_align: 交叉轴对齐（``start`` / ``center`` / ``end``）。
+            dismiss_on_outside_click: 点击面板外是否关闭。
+            consume_outside_press: 外点关闭后是否消费该次按压。
+        """
         if anchor is None and anchor_rect_provider is None:
             raise ValueError("AnchoredPanel requires anchor or anchor_rect_provider")
         # 显隐动效设施必须先于 super().__init__：基类 kwargs 循环可能经
@@ -84,19 +111,46 @@ class AnchoredPanel(OverlayComponent):
         self._release_pending = False
         super().__init__(**kwargs)
         self._owner = owner
+        # 放置间距：实例参数优先，None 时读 overlay metrics（F-INFRA-09；
+        # 默认值 4 与迁移前的构造器字面量一致，显式传值行为不变）。
+        self._gap_override: Optional[float] = None if gap is None else float(gap)
+        self._margin_override: Optional[float] = None if margin is None else float(margin)
+        metrics = overlay_metrics()
+        self._effective_gap = (
+            float(metrics["gap"]) if self._gap_override is None else self._gap_override
+        )
+        self._effective_margin = (
+            float(metrics["margin"]) if self._margin_override is None else self._margin_override
+        )
         side = OverlaySide.coerce(preferred_side)
-        offset = (float(gap), 0.0) if side in (OverlaySide.LEFT, OverlaySide.RIGHT) else (0.0, float(gap))
+        offset = (
+            (self._effective_gap, 0.0)
+            if side in (OverlaySide.LEFT, OverlaySide.RIGHT)
+            else (0.0, self._effective_gap)
+        )
         self.overlay_placement = OverlayPlacement(
             anchor=anchor,
             anchor_rect_provider=anchor_rect_provider,
             preferred_side=side,
             offset=offset,
-            margin=float(margin),
+            margin=self._effective_margin,
             match_anchor_width=match_anchor_width,
             cross_axis_align=cross_axis_align,
         )
         self.overlay_dismiss_on_outside_click = dismiss_on_outside_click
         self.overlay_consume_outside_press = consume_outside_press
+
+    # ==================== 放置间距 ====================
+
+    @property
+    def gap(self) -> float:
+        """生效的锚定间距（显式 ``gap=`` 优先，否则读 ``overlay_metrics()["gap"]``）。"""
+        return self._effective_gap
+
+    @property
+    def margin(self) -> float:
+        """生效的窗口边缘最小距离（显式 ``margin=`` 优先，否则读 overlay metrics）。"""
+        return self._effective_margin
 
     # ==================== 动效设施 ====================
 

@@ -275,6 +275,23 @@
 - 测试：新增 10 个测试文件 150+ 用例；按新语义最小更新既有断言（Card loading、
   Steps 圆点 32、Breadcrumb 分隔符 token）。
 
+### 基础设施 P2/P3 收尾（2026-12-02）
+
+- **Loading 服务**（F-INFRA-05/06）：非阻塞遮罩移除 0.7 自造系数，默认直接用
+  `theme.bg_mask` 自带 alpha；新增 `overlay_opacity: Optional[float]`（None=不覆盖，
+  0–1 显式覆盖）并经 `LoadingService.show()` 透传；`loading` schema 补 compact
+  （spinner 32→28、gap 8→4）。
+- **浮层字面量**（F-INFRA-07/08/09/10）：命令销毁延迟改为
+  `motion_duration("slow")*1000 + 50` 启动期解析（reduced/off 仅 50ms）；
+  `_AnimatedOverlayBase` 兜底时长改主题原始 token 链；新增 `overlay` metrics
+  （`gap`/`margin`/`hidden_scale_ratio`/`hidden_offset_y`，默认 4/4/0.8/8 不变），
+  `AnchoredPanel` 的 `gap`/`margin` 默认读 metrics（显式优先），`hidden_pose` 几何入 metrics。
+- **RouterView 焦点**（F-INFRA-11）：页面切换前若焦点在旧页面内先清空；新页面挂载后
+  按 `focus_order()` 移入首个可聚焦组件（无可聚焦件保持清空）；页面外/无焦点场景行为不变。
+- **App reduced-motion**（F-INFRA-12）：`App.pump_once()` 每泵步刷新系统 reduced-motion
+  偏好（程序化 `set_motion_tier` 仍优先）。
+- 测试：新增 3 个测试文件 26 用例；Loading 服务非阻塞遮罩断言按新语义最小更新。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

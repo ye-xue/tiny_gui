@@ -241,6 +241,10 @@ class App:
         self._assert_ui_thread("pump_once")
         if self._shutdown_done:
             return False
+        # 嵌入路径没有 ``run()`` 的启动钩子：每次泵步先刷新系统「减少动态效果」
+        # 偏好缓存，系统设置变化后 ``should_animate()`` 跟随（F-INFRA-12）。
+        # 优先级不变：程序化 ``set_motion_tier()`` > 环境变量 > 主题 > 系统。
+        refresh_system_motion_preference()
         message_loop = self._ensure_message_loop()
         self._event_loop.set_platform_message_loop(message_loop)
         should_continue = bool(message_loop.pump())

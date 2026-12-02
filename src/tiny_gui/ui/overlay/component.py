@@ -37,7 +37,7 @@
 ``ui.overlay.placement``，**不得导入 ``ui.feedback``**。
 """
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Tuple
 
 from ...core.animation import (
     AnimationController,
@@ -55,8 +55,22 @@ if TYPE_CHECKING:
     from ..window import Window
 
 # 命令式浮层服务（window.dialog / window.modal 等）关闭后的延迟销毁间隔（毫秒）：
-# 需覆盖 Modal 0.25s 淡出动画 + 帧缓冲，避免卸载截断退出动画
+# = 退出动画时长（``slow`` 档）+ 帧缓冲，避免卸载截断退出动画。
+# 帧缓冲固定 50ms；动画时长在**启动期**经 ``command_destroy_delay_ms()`` 按当前
+# 动效档位动态换算（主题时长 token / reduced·off 档位即时生效），不在导入期冻结。
+# ``COMMAND_DESTROY_DELAY_MS`` 仅表示默认主题 + full 档位下的基线值（0.3s + 50ms），
+# 供文档与既有调用方引用；实际调度以 ``command_destroy_delay_ms()`` 为准。
+COMMAND_DESTROY_BUFFER_MS = 50
 COMMAND_DESTROY_DELAY_MS = 350
+
+
+def command_destroy_delay_ms() -> int:
+    """命令式浮层延迟销毁间隔（毫秒）：slow 档退场动画时长 + 帧缓冲。
+
+    ``reduced`` / ``off`` 档位退场同步落终值，只保留帧缓冲；在
+    ``schedule_overlay_destroy`` 启动定时器时动态解析（F-INFRA-07）。
+    """
+    return int(motion_duration("slow") * 1000) + COMMAND_DESTROY_BUFFER_MS
 
 
 def destroy_component_from_window(component: Component) -> None:
@@ -95,7 +109,7 @@ def schedule_overlay_destroy(window: "Window", component: Component) -> None:
     timer_manager = getattr(window, "timer_manager", None)
     if timer_manager is not None:
         timer_manager.set_timer(
-            lambda: destroy_component_from_window(component), COMMAND_DESTROY_DELAY_MS
+            lambda: destroy_component_from_window(component), command_destroy_delay_ms()
         )
     else:
         destroy_component_from_window(component)
@@ -338,12 +352,24 @@ class _AnimatedOverlayBase(OverlayComponent):
 
     # ==================== 动画参数 ====================
 
+    #: 主题时长 token 缺失 / 非法时的兜底最邻近档（按优先序）
+    _ANIM_FALLBACK_TOKENS: Tuple[str, ...] = ("base", "slow", "fast", "slower")
+
     def _theme_anim_duration(self) -> float:
-        """主题时长 token 原始值（不含动效策略；用于占位与终值落位）。"""
-        duration = getattr(theme_manager.current_theme, f"duration_{self._anim_duration_token}", None)
-        if isinstance(duration, (int, float)) and not isinstance(duration, bool):
-            return max(0.0, float(duration))
-        return 0.2
+        """主题时长 token 原始值（不含动效策略；用于占位与终值落位）。
+
+        未知 / 非数值 token 时按最近档（``base`` → ``slow`` → ``fast`` →
+        ``slower``）的主题原始值兜底；不再使用字面量 0.2s（F-INFRA-08）。
+        走原始 token（而非 ``motion_duration`` 策略出口）以保持 reduced / off
+        档位下 controller 占位时长非零——终值落位依赖 ``elapsed == duration``。
+        """
+        theme = theme_manager.current_theme
+        tokens: Tuple[str, ...] = (self._anim_duration_token, *self._ANIM_FALLBACK_TOKENS)
+        for token in tokens:
+            duration = getattr(theme, f"duration_{token}", None)
+            if isinstance(duration, (int, float)) and not isinstance(duration, bool):
+                return max(0.0, float(duration))
+        return 0.0
 
     def _resolve_anim_duration(self) -> float:
         """本次动画时长（秒）：显式值优先，否则读 token 并经动效策略解析。"""

@@ -218,6 +218,9 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     "scrollbar": ("size", "min_thumb_size"),
     "loading": ("spinner_size", "gap"),
+    # 浮层基座（AnchoredPanel）：锚定放置间距 + 显隐动效隐藏态几何。
+    # ``hidden_scale_ratio`` 为百分比整数（80 = 0.8，与 Table 的 ratio 键同口径）。
+    "overlay": ("gap", "margin", "hidden_scale_ratio", "hidden_offset_y"),
     "carousel": ("arrow_size", "dot_size_active", "dot_size_inactive", "dot_gap", "indicator_offset"),
     "grid_view": ("spacing", "run_spacing"),
     "empty": ("icon_size",),
@@ -523,6 +526,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Badge": "badge",
     "Scrollbar": "scrollbar",
     "Loading": "loading",
+    "AnchoredPanel": "overlay",
     "Carousel": "carousel",
     "GridView": "grid_view",
     "Empty": "empty",
@@ -962,6 +966,17 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "scrollbar": {medium: {"size": 8, "min_thumb_size": 20}},
         "loading": {medium: {"spinner_size": 32, "gap": 8}},
+        # 浮层基座（AnchoredPanel）：锚定放置间距走 4px 网格 spacing token（原构造器
+        # 字面量 gap/margin=4.0）；hidden_pose 隐藏态几何 = 缩放 80% + 下移 8px
+        #（原 anchored_panel 类属性字面量，默认视觉不变；compact 不参与收缩）。
+        "overlay": {
+            medium: {
+                "gap": theme.spacing_xxs,
+                "margin": theme.spacing_xxs,
+                "hidden_scale_ratio": 80,
+                "hidden_offset_y": 8,
+            }
+        },
         "carousel": {
             medium: {
                 "arrow_size": 24,
@@ -1388,6 +1403,11 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     tables["icon"] = {
         medium: {**tables["icon"][medium], "size": theme.font_size_base + 2}
     }
+    # Loading 服务：compact 下全屏 loading 的 spinner / 标语间距收缩
+    #（32 → 28、8 → 4，均为 4px 网格；非 compact 基线不变）
+    tables["loading"] = {
+        medium: {**tables["loading"][medium], "spinner_size": 28, "gap": 4}
+    }
     # GridView：compact 间距收缩到 8（仍为 4px 网格）
     tables["grid_view"] = {
         medium: {**tables["grid_view"][medium], "spacing": 8, "run_spacing": 8}
@@ -1809,8 +1829,21 @@ def scrollbar_metrics() -> Dict[str, int]:
 
 
 def loading_metrics() -> Dict[str, int]:
-    """全窗 Loading 默认：``spinner_size`` / ``gap``（无 size 档位）。"""
+    """全窗 Loading 默认：``spinner_size`` / ``gap``（无 size 档位；compact 主题下
+    收缩为 28 / 4，非 compact 基线 32 / 8 不变）。"""
     return _table("loading", "Loading")[_MEDIUM]
+
+
+def overlay_metrics() -> Dict[str, int]:
+    """浮层基座（AnchoredPanel）默认：锚定放置间距 ``gap`` / ``margin``（4px 网格，
+    默认 4）与显隐动效隐藏态几何 ``hidden_scale_ratio``（百分比，80 = 0.8）/
+    ``hidden_offset_y``（下移 8px）。
+
+    无 size 档位；组件级覆盖键为 ``AnchoredPanel``。放置间距默认值原为构造器
+    字面量 4.0，隐藏态几何原为 ``AnchoredPanel.hidden_pose`` 类属性字面量，
+    迁移后默认视觉不变（F-INFRA-09 / F-INFRA-10）。
+    """
+    return _table("overlay", "AnchoredPanel")[_MEDIUM]
 
 
 def carousel_metrics() -> Dict[str, int]:
@@ -2000,6 +2033,7 @@ __all__ = [
     "badge_metrics",
     "scrollbar_metrics",
     "loading_metrics",
+    "overlay_metrics",
     "carousel_metrics",
     "empty_metrics",
     "icon_metrics",

@@ -176,6 +176,60 @@ class RouterView(Component):
         self._sync_record()
         self.request_layout()
 
+    # ---- 焦点处理（F-INFRA-11） ----
+    #
+    # 路由切换会卸载旧页面：历史实现只在卸载链路里被动清空焦点（``_detach_from_window``），
+    # 键盘用户随之失去焦点。这里在替换前后主动处理：
+    # - 切换前焦点在旧页面内 → 先清空（不依赖卸载副作用）；
+    # - 新页面挂载后 → 把焦点移到新页面第一个可聚焦组件（树序 = Tab 序）；
+    # - 新页面无可聚焦件 / 切换前焦点不在旧页面内 → 保持既有行为不变。
+
+    def _focus_manager(self):
+        """当前窗口的 ``FocusManager``（未挂载 / 无窗口时 None）。"""
+        window = self.get_root_window()
+        return getattr(window, "focus_manager", None) if window is not None else None
+
+    @staticmethod
+    def _is_in_subtree(component, root) -> bool:
+        """``component`` 是否位于 ``root`` 子树内（沿逻辑父链，含浮层声明归属）。"""
+        if component is None or root is None:
+            return False
+        node = component
+        while node is not None:
+            if node is root:
+                return True
+            node = getattr(node, "logical_parent", None)
+        return False
+
+    def _focus_is_inside(self, root) -> bool:
+        """当前焦点是否位于 ``root`` 子树内。"""
+        manager = self._focus_manager()
+        if manager is None or root is None:
+            return False
+        return self._is_in_subtree(manager.get_focused(), root)
+
+    def _release_focus_from(self, root) -> bool:
+        """焦点在 ``root`` 子树内时主动清空；返回是否发生了清空。"""
+        if not self._focus_is_inside(root):
+            return False
+        manager = self._focus_manager()
+        if manager is not None:
+            manager.clear_focus()
+        return True
+
+    def _focus_first_in(self, root) -> bool:
+        """把焦点移到 ``root`` 子树内第一个可聚焦组件（无候选时保持清空）。"""
+        manager = self._focus_manager()
+        if manager is None or root is None:
+            return False
+        for component in manager.focus_order():
+            if not self._is_in_subtree(component, root):
+                continue
+            manager.request_focus(component)
+            if manager.get_focused() is component:
+                return True
+        return False
+
     def _sync_record(self):
         """
         同步当前深度对应的匹配记录。如果已变化，重建内部组件。
@@ -215,6 +269,8 @@ class RouterView(Component):
     def _clear_component_internal(self):
         """清除当前组件（内部方法，不触发 request_layout）"""
         old = self.current_component
+        # 焦点主动处理（F-INFRA-11）：焦点在旧页面内时先清空，不依赖卸载副作用。
+        self._release_focus_from(old)
         self.current_component = None
         self.current_route = None
         if old is not None and isinstance(old, Component):
@@ -226,8 +282,10 @@ class RouterView(Component):
                 old.unmount()
 
     def _rebuild_component_internal(self, record: RouteRecord):
-        """根据匹配记录重建内部组件（内部方法，不触发 request_layout）"""
+        """根据匹配记录重建内部组件（内部方法，不触发 request_layout）。"""
         old_component = self.current_component
+        # 切换前先记录焦点是否落在被替换的旧页面内，并主动清空（F-INFRA-11）。
+        focus_was_inside = self._release_focus_from(old_component)
 
         component_class = record.config.component if record.config else None
         if component_class:
@@ -258,6 +316,11 @@ class RouterView(Component):
         new_component = self.current_component
         if isinstance(new_component, Component) and new_component not in self._children:
             self.add_child(new_component)
+
+        # 焦点恢复（F-INFRA-11）：切换前焦点在旧页面内 → 新页面挂载后移到第一个
+        # 可聚焦组件；新页面无可聚焦件则保持清空。无焦点 / 焦点在页面外不改变行为。
+        if focus_was_inside:
+            self._focus_first_in(new_component)
 
     def _get_merged_params(self):
         """

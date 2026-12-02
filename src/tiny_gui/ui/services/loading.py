@@ -14,7 +14,7 @@
 
 from typing import TYPE_CHECKING, Optional
 
-from ...core import Rect
+from ...core import Color, Rect
 from ...theme import theme_manager
 from .._metrics import loading_metrics
 from ..core import BoxConstraints, Component
@@ -28,14 +28,24 @@ class _LoadingView(Component):
     """全窗 loading 视图：半透明遮罩 + 居中 Spin + 可选文本。
 
     主题色/字号在 render/layout 时动态读取（切主题无需重建）。
+    遮罩默认直接使用主题 ``bg_mask`` 自带 alpha（阻塞 / 非阻塞一致，F-INFRA-05）；
+    ``overlay_opacity`` 可显式覆盖（0–1，None = 不覆盖）。
     """
 
-    def __init__(self, text: Optional[str] = None, blocking: bool = True, **kwargs):
+    def __init__(
+        self,
+        text: Optional[str] = None,
+        blocking: bool = True,
+        overlay_opacity: Optional[float] = None,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         from ..display import Text
         from ..feedback.loading import Spin
 
         self._blocking = bool(blocking)
+        # 遮罩不透明度覆盖值（None = 直接使用 bg_mask 自带 alpha；见 _mask_color）
+        self._overlay_opacity: Optional[float] = None
         metrics = loading_metrics()
         self._spinner_size = float(metrics["spinner_size"])
         self._gap = float(metrics["gap"])
@@ -46,6 +56,7 @@ class _LoadingView(Component):
         self.add_child(self._spinner)
         self.add_child(self._label)
         self.set_text(text)
+        self.overlay_opacity = overlay_opacity
         self.visible = False
 
     @property
@@ -72,6 +83,32 @@ class _LoadingView(Component):
         self._label.text = value
         self._label.visible = bool(value)
         self.request_layout()
+
+    # ==================== 遮罩不透明度 ====================
+
+    @property
+    def overlay_opacity(self) -> Optional[float]:
+        """遮罩不透明度覆盖值（0–1）；None（默认）= 不覆盖主题 ``bg_mask``。"""
+        return self._overlay_opacity
+
+    @overlay_opacity.setter
+    def overlay_opacity(self, value: Optional[float]):
+        override = None if value is None else max(0.0, min(1.0, float(value)))
+        if self._overlay_opacity == override:
+            return
+        self._overlay_opacity = override
+        self.request_repaint()
+
+    def _mask_color(self) -> Color:
+        """遮罩颜色：默认使用主题 ``bg_mask`` 原值（显式覆盖时只改 alpha）。
+
+        阻塞 / 非阻塞共用同一来源，不再派生自造系数（F-INFRA-05）；显式
+        ``overlay_opacity`` 仍按 0–1 覆盖 alpha（与 Spin 的 F-LO-02 同语义）。
+        """
+        mask = theme_manager.current_theme.bg_mask
+        if self._overlay_opacity is None:
+            return mask
+        return mask.with_alpha(int(round(self._overlay_opacity * 255)))
 
     # ==================== 布局 / 绘制 / 命中 ====================
 
@@ -113,11 +150,8 @@ class _LoadingView(Component):
         return (self.width, self.height)
 
     def render(self, context: "IGraphicsContext"):
-        theme = theme_manager.current_theme
-        mask = theme.bg_mask
-        alpha = int(mask.a * (1.0 if self._blocking else 0.7))  # bg_mask.a 已是 0–255
         context.draw_rectangle(
-            Rect(0, 0, self.width, self.height), fill_color=mask.with_alpha(alpha)
+            Rect(0, 0, self.width, self.height), fill_color=self._mask_color()
         )
         for child in self._children:
             if child.visible:
@@ -154,10 +188,18 @@ class LoadingService(OverlayService):
 
     # ==================== API ====================
 
-    def show(self, text: Optional[str] = None, *, blocking: bool = True) -> "LoadingService":
+    def show(
+        self,
+        text: Optional[str] = None,
+        *,
+        blocking: bool = True,
+        overlay_opacity: Optional[float] = None,
+    ) -> "LoadingService":
         """显示 loading（引用计数 +1）；每次按 ``text`` 更新标语（``None`` = 无标语）。
 
         ``blocking`` 默认 True（遮罩拦截命中/焦点）；``False`` 时仅视觉提示。
+        ``overlay_opacity`` 遮罩不透明度覆盖值（0–1）；None（默认）不覆盖，直接
+        使用主题 ``bg_mask`` 自带 alpha（F-INFRA-05：阻塞 / 非阻塞同源）。
         """
         if self._disposed:
             raise RuntimeError("LoadingService is disposed; window is closing or closed")
@@ -165,6 +207,7 @@ class LoadingService(OverlayService):
         view = self._ensure_loading_view(blocking=blocking)
         view.set_text(text)
         view.blocking = blocking
+        view.overlay_opacity = overlay_opacity
         # 统一走宿主显示路径：adopt 校正 barrier、可见性、焦点/鼠标捕获与悬停
         self.adopt(view, layer=self.default_layer, barrier=blocking)
         # 显示即置顶：loading 视图始终盖在已显示的浮层之上
