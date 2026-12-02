@@ -19,11 +19,22 @@ from tiny_gui.core import Color
 from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Button, SizedBox, Table, TableColumn, Window
-from tiny_gui.ui._empty_state import EMPTY_DESCRIPTION, EMPTY_IMAGE
+from tiny_gui.ui._empty_state import EMPTY_DESCRIPTION
+from tiny_gui.ui._metrics import empty_metrics
 from tiny_gui.ui.display.virtual_table.render.render_mixin import DEFAULT_EMPTY_NEXT_STEP
 from tiny_gui.ui.enums import TableCellType
 
 # ==================== 辅助 ====================
+
+
+def _empty_graphic_count(ctx) -> int:
+    """空态共享矢量插画的盒体矩形数（``fill_quaternary`` + ``border_secondary``）。"""
+    theme = theme_manager.current_theme
+    return sum(
+        1
+        for call in ctx.find_calls("draw_rectangle")
+        if call["fill"] == theme.fill_quaternary and call["border"] == theme.border_secondary
+    )
 
 
 def _columns() -> List[TableColumn]:
@@ -349,7 +360,8 @@ def test_empty_state_default_has_description_and_next_step(headless_runner):
     texts = ctx.texts()
     assert EMPTY_DESCRIPTION in texts
     assert DEFAULT_EMPTY_NEXT_STEP in texts
-    assert EMPTY_IMAGE in texts
+    # 默认图形 = 共享矢量插画（与 Empty / draw_empty_state 同一实现）
+    assert _empty_graphic_count(ctx) == 1
     # 空态仍是绘制型：不占状态子视图（既有契约不变）
     assert table._state_view is None
 
@@ -365,8 +377,8 @@ def test_empty_state_dict_renders_icon_details_with_empty_tokens(headless_runner
     _runner, ctx, _window = _mount(headless_runner, table)
 
     icon_call = next(call for call in ctx.find_calls("draw_text") if call["text"] == "X")
-    assert icon_call["font"].size == theme.font_size_xxl
-    assert icon_call["color"] == theme.text_tertiary
+    assert icon_call["font"].size == empty_metrics()["icon_size"]
+    assert icon_call["color"] == theme.text_quaternary
 
     description_call = next(
         call for call in ctx.find_calls("draw_text") if call["text"] == "没有匹配结果"
@@ -441,7 +453,7 @@ def test_string_empty_tip_is_still_supported(headless_runner):
     _runner, ctx, _window = _mount(headless_runner, table)
 
     assert "筛选后没有数据" in ctx.texts()
-    assert EMPTY_IMAGE in ctx.texts()
+    assert _empty_graphic_count(ctx) == 1
     assert EMPTY_DESCRIPTION not in ctx.texts()
 
 

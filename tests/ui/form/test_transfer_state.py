@@ -1,15 +1,26 @@
-"""Transfer 双面板空态测试（审计 F-TR-01，GUIDE_design §3.4）。
+﻿"""Transfer 双面板空态测试（审计 F-TR-01，GUIDE_design §3.4）。
 
 覆盖共享基础设施 ``tiny_gui.ui._empty_state.draw_empty_state`` 在自绘双面板中的接入：
 两侧独立判定、自定义主 / 次文案与图形、``show_empty`` opt-out、运行期属性刷新，
 以及空态绘制受面板列表 body 裁剪约束（不覆盖表头 / 边框 / 滚动条）。
 """
 
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Transfer, Window
 from tiny_gui.ui._metrics import transfer_metrics
 from tiny_gui.ui.form.transfer import TransferItem
 
 _EMPTY_TEXT = "暂无数据"
+
+
+def _empty_graphic_count(ctx) -> int:
+    """两侧共享矢量空态插画的盒体矩形数（``fill_quaternary`` + ``border_secondary``）。"""
+    theme = theme_manager.current_theme
+    return sum(
+        1
+        for call in ctx.find_calls("draw_rectangle")
+        if call["fill"] == theme.fill_quaternary and call["border"] == theme.border_secondary
+    )
 
 
 def _items(*keys: str):
@@ -42,14 +53,14 @@ class TestTransferEmptyState:
         texts = ctx.texts()
         # 两侧各一份默认空态（主文案 + 默认图形）
         assert texts.count(_EMPTY_TEXT) == 2
-        assert texts.count("📭") == 2
+        assert _empty_graphic_count(ctx) == 2
 
     def test_no_empty_tip_when_both_sides_have_items(self, headless_runner):
         transfer = Transfer(data_source=_items("1", "2"), target_keys=["1"])
         _runner, ctx, _window = _mount(headless_runner, transfer)
         texts = ctx.texts()
         assert _EMPTY_TEXT not in texts
-        assert "📭" not in texts
+        assert _empty_graphic_count(ctx) == 0
         # 条目正常绘制：左侧「选项2」、右侧「选项1」
         assert "选项2" in texts
         assert "选项1" in texts
@@ -75,7 +86,7 @@ class TestTransferEmptyState:
         _runner, ctx, _window = _mount(headless_runner, transfer)
         texts = ctx.texts()
         assert texts.count("🔍") == 2
-        assert "📭" not in texts
+        assert _empty_graphic_count(ctx) == 0
 
     def test_empty_tip_icon_none_draws_no_image(self, headless_runner):
         transfer = Transfer(
@@ -86,7 +97,7 @@ class TestTransferEmptyState:
         _runner, ctx, _window = _mount(headless_runner, transfer)
         texts = ctx.texts()
         assert texts.count("没有数据") == 2
-        assert "📭" not in texts
+        assert _empty_graphic_count(ctx) == 0
 
     def test_string_empty_tip_overrides_default_text(self, headless_runner):
         transfer = Transfer(data_source=[], target_keys=[], empty_tip="空空如也")
@@ -100,7 +111,7 @@ class TestTransferEmptyState:
         _runner, ctx, _window = _mount(headless_runner, transfer)
         texts = ctx.texts()
         assert _EMPTY_TEXT not in texts
-        assert "📭" not in texts
+        assert _empty_graphic_count(ctx) == 0
         # 表头仍绘制（opt-out 只关闭空态，不影响面板本身）
         assert any(text.startswith("列表1") for text in texts)
         assert any(text.startswith("列表2") for text in texts)

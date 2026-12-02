@@ -1,34 +1,24 @@
 """空状态组件：图标 + 标题 + 描述 + 操作。"""
 
-from typing import List, Optional, Tuple, Union
+from typing import List, Optional, Tuple
 
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from .._empty_state import EMPTY_IMAGE
+from .._empty_state import EMPTY_GRAPHIC, EmptyImageSpec, draw_empty_graphic
 from .._metrics import empty_metrics
 from ..core import BoxConstraints, Component
 from ..layouts import Column
 from .icon import Icon
 from .text import Text
 
-# 构造器默认图形哨兵：仅未显式传 image 时用矢量插画替换历史 Emoji（F-DA-27）；
-# 显式传入的字符串（含 create_empty_view 传入的 EMPTY_IMAGE）仍按文本图标绘制。
-_DEFAULT_IMAGE_ARG = object()
-
-# 默认空态图形：主题 token 绘制的简化「空盒子」矢量插画（F-DA-27）。
-# 站点/尺寸全部在 layout / render 时动态读取主题与 empty_metrics，跨平台一致，
-# 颜色可随主题染色（不再用 Emoji 兜底）。
-_BOX_RATIO_X = 0.14
-_BOX_RATIO_Y = 0.22
-_BOX_RATIO_W = 0.72
-_BOX_RATIO_H = 0.56
-
 
 class _EmptyGraphic(Component):
     """Empty 默认图形（矢量插画，可主题染色）。
 
     ``size=None`` 时随 ``empty_metrics()["icon_size"]`` 动态取值（紧凑 / 组件覆盖生效）。
+    绘制几何与 ``ui._empty_state.draw_empty_graphic`` 同源（``draw_empty_state``
+    的自绘面板使用同一函数），不再维护第二套比例常量（附录 D「空态通道统一」）。
     """
 
     _size: Optional[float]
@@ -62,32 +52,7 @@ class _EmptyGraphic(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        t = theme_manager.current_theme
-        side = min(self.width, self.height)
-        if side <= 0:
-            return
-        # 盒体：主题填充 + 次级边框（信息层级：图形弱于标题 / 说明）
-        context.draw_rectangle(
-            Rect(side * _BOX_RATIO_X, side * _BOX_RATIO_Y, side * _BOX_RATIO_W, side * _BOX_RATIO_H),
-            fill_color=t.fill_quaternary,
-            border_color=t.border_secondary,
-            border_width=1,
-            radius=t.border_radius_sm,
-        )
-        # 盒口横线（text_quaternary 描边语义）
-        line_h = max(1.0, side * 0.05)
-        context.draw_rectangle(
-            Rect(side * 0.24, side * 0.56, side * 0.52, line_h),
-            fill_color=t.text_quaternary,
-            border_color=None,
-            radius=line_h / 2,
-        )
-        # 顶部小圆点（装饰，可主题染色）
-        dot = max(2.0, side * 0.10)
-        context.draw_ellipse(
-            Rect((side - dot) / 2, side * 0.10, dot, dot),
-            fill_color=t.text_quaternary,
-        )
+        draw_empty_graphic(context, Rect(0, 0, self.width, self.height))
 
 
 class Empty(Column):
@@ -104,19 +69,15 @@ class Empty(Column):
         self,
         description: str = "暂无数据",
         details: Optional[str] = None,
-        image: Optional[Union[str, Component]] = _DEFAULT_IMAGE_ARG,  # type: ignore[assignment]
+        image: EmptyImageSpec = EMPTY_GRAPHIC,
         children: Optional[List[Component]] = None,
         key=None,
         **kwargs,
     ):
         t = theme_manager.current_theme
-        # 未显式传 image：对外属性保持历史默认值 "📭"，内部标记使用矢量插画
-        if image is _DEFAULT_IMAGE_ARG:
-            self._image_is_default = True
-            self._image: Optional[Union[str, Component]] = EMPTY_IMAGE
-        else:
-            self._image_is_default = False
-            self._image = image
+        # 默认图形 = 共享矢量插画哨兵（与 draw_empty_state 同一实现）；
+        # 显式传字符串 / Component / None 时按调用方意图绘制。
+        self._image: EmptyImageSpec = image
         self._image_widget: Optional[Component] = None
         self._details = details
         self._description_widget = Text(
@@ -195,14 +156,14 @@ class Empty(Column):
         self.request_layout()
 
     @property
-    def image(self) -> Optional[Union[str, Component]]:
+    def image(self) -> EmptyImageSpec:
+        """空态图形：``EMPTY_GRAPHIC``（默认矢量插画）/ 字符串 / Component / None。"""
         return self._image
 
     @image.setter
-    def image(self, value: Optional[Union[str, Component]]):
-        if not self._image_is_default and self._image is value:
+    def image(self, value: EmptyImageSpec):
+        if self._image is value or self._image == value:
             return
-        self._image_is_default = False
         self._image = value
         old = self._image_widget
         self._rebuild_image_widget()
@@ -214,8 +175,8 @@ class Empty(Column):
 
     def _rebuild_image_widget(self) -> None:
         t = theme_manager.current_theme
-        if self._image_is_default:
-            # 默认图形：主题 token 绘制的矢量插画（不再用 Emoji，F-DA-27）
+        if self._image is EMPTY_GRAPHIC:
+            # 默认图形：与 draw_empty_state 共享的矢量插画（不再用 Emoji，F-DA-27）
             self._image_widget = _EmptyGraphic()
         elif self._image is None:
             self._image_widget = None

@@ -12,7 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
-from .._empty_state import EMPTY_DESCRIPTION, EMPTY_IMAGE, draw_empty_state
+from .._empty_state import EMPTY_DESCRIPTION, EMPTY_GRAPHIC, EmptyGraphicSpec, draw_empty_state
 from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import transfer_metrics
@@ -234,15 +234,16 @@ class Transfer(FocusableMixin, Component):
     def _get_right_items(self) -> List[TransferItem]:
         return [item for item in self._data if item.key in self._value]
 
-    def _empty_tip_content(self) -> Tuple[str, Optional[str], Optional[str]]:
+    def _empty_tip_content(self) -> Tuple[str, Optional[str], EmptyGraphicSpec]:
         """把 ``empty_tip`` 解析为 ``(主文案, 次级说明, 图形)``。
 
         绘制期读取（不缓存），运行期修改 ``empty_tip`` 下一帧即生效；图形为
-        ``None`` 表示不绘制（与 ``draw_empty_state`` 契约一致）。
+        ``None`` 表示不绘制，缺省用共享矢量插画 ``EMPTY_GRAPHIC``（与 ``Empty``
+        同一实现）。
         """
         tip = self._empty_tip
         if isinstance(tip, str):
-            return tip, None, EMPTY_IMAGE
+            return tip, None, EMPTY_GRAPHIC
         if isinstance(tip, dict):
             raw_text = tip.get("text", EMPTY_DESCRIPTION)
             text = raw_text if isinstance(raw_text, str) else EMPTY_DESCRIPTION
@@ -250,11 +251,11 @@ class Transfer(FocusableMixin, Component):
             details = raw_details if isinstance(raw_details, str) and raw_details else None
             if "icon" in tip:
                 raw_icon = tip.get("icon")
-                image = raw_icon if isinstance(raw_icon, str) and raw_icon else None
+                image: EmptyGraphicSpec = raw_icon if isinstance(raw_icon, str) and raw_icon else None
             else:
-                image = EMPTY_IMAGE
+                image = EMPTY_GRAPHIC
             return text, details, image
-        return EMPTY_DESCRIPTION, None, EMPTY_IMAGE
+        return EMPTY_DESCRIPTION, None, EMPTY_GRAPHIC
 
     def _panel_list_height(self) -> float:
         # 未布局前 height=0：钳到 0，避免 0 - 负数 得出虚假滚动上限

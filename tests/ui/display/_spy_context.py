@@ -50,6 +50,9 @@ class SpyContext:
     def draw_polygon(self, points, fill_color=None, border_color=None, border_width=1.0):
         self._record("draw_polygon", points=points, fill=fill_color, border=border_color, border_width=border_width)
 
+    def draw_image(self, image_data, rect, opacity: float = 1.0):
+        self._record("draw_image", image=image_data, rect=rect, opacity=opacity)
+
     # ===== 测量方法（返回固定值，避免依赖平台字体） =====
     def measure_text(self, text: str, font) -> Tuple[float, float]:
         # 简单估算：CJK 字符 2 倍宽，ASCII 字符 1 倍宽

@@ -7,9 +7,14 @@ from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._component_tokens import surface_colors
-from ...._empty_state import EMPTY_DESCRIPTION, EMPTY_IMAGE
+from ...._empty_state import (
+    EMPTY_DESCRIPTION,
+    EMPTY_GRAPHIC,
+    EmptyGraphicSpec,
+    draw_empty_graphic,
+)
 from ...._focus_ring import focus_ring_bounds, paint_focus_ring
-from ...._metrics import table_metrics
+from ...._metrics import empty_metrics, table_metrics
 from ....attributes import reactive_attr
 from ....core import BoxConstraints, Component
 from ....enums import (
@@ -32,22 +37,27 @@ if TYPE_CHECKING:
 DEFAULT_EMPTY_NEXT_STEP = "调整筛选条件或添加数据后可显示"
 
 
-def _parse_empty_tip_content(empty_tip: Any) -> Tuple[str, Optional[str], Optional[str]]:
+def _empty_icon_size() -> float:
+    """空态图形边长：与 ``Empty`` / ``draw_empty_state`` 同源于 ``empty_metrics()``。"""
+    return float(empty_metrics()["icon_size"])
+
+
+def _parse_empty_tip_content(empty_tip: Any) -> Tuple[str, Optional[str], EmptyGraphicSpec]:
     """把 ``empty_tip`` 解析为 ``(主文案, 次级说明, 图形)``（F-TB-16）。
 
     与 ``ui/_empty_state.create_empty_view`` 的「说明 + 下一步」语义对齐：
     ``None`` 用默认文案 + 默认下一步引导；``str`` 为主文案；``dict`` 支持
-    ``text`` / ``details`` / ``icon``（缺省 ``icon`` 用默认图形，显式
-    ``icon=None`` 不绘制图形，与 ``draw_empty_state`` 契约一致）。
-    绘制期读取，运行期修改 ``empty_tip`` 下一帧即生效。
+    ``text`` / ``details`` / ``icon``（缺省 ``icon`` 用共享矢量插画
+    ``EMPTY_GRAPHIC``，显式 ``icon=None`` 不绘制图形，与 ``draw_empty_state``
+    契约一致）。绘制期读取，运行期修改 ``empty_tip`` 下一帧即生效。
 
     Returns:
         ``(description, details, image)``；``image`` 为 ``None`` 表示不绘制图形。
     """
     if empty_tip is None:
-        return EMPTY_DESCRIPTION, DEFAULT_EMPTY_NEXT_STEP, EMPTY_IMAGE
+        return EMPTY_DESCRIPTION, DEFAULT_EMPTY_NEXT_STEP, EMPTY_GRAPHIC
     if isinstance(empty_tip, str):
-        return empty_tip, None, EMPTY_IMAGE
+        return empty_tip, None, EMPTY_GRAPHIC
     if isinstance(empty_tip, dict):
         raw_text = empty_tip.get("text", EMPTY_DESCRIPTION)
         description = raw_text if isinstance(raw_text, str) and raw_text else EMPTY_DESCRIPTION
@@ -55,11 +65,11 @@ def _parse_empty_tip_content(empty_tip: Any) -> Tuple[str, Optional[str], Option
         details = raw_details if isinstance(raw_details, str) and raw_details else None
         if "icon" in empty_tip:
             raw_icon = empty_tip.get("icon")
-            image = raw_icon if isinstance(raw_icon, str) and raw_icon else None
+            image: EmptyGraphicSpec = raw_icon if isinstance(raw_icon, str) and raw_icon else None
         else:
-            image = EMPTY_IMAGE
+            image = EMPTY_GRAPHIC
         return description, details, image
-    return EMPTY_DESCRIPTION, DEFAULT_EMPTY_NEXT_STEP, EMPTY_IMAGE
+    return EMPTY_DESCRIPTION, DEFAULT_EMPTY_NEXT_STEP, EMPTY_GRAPHIC
 
 
 def _empty_tip_extra(empty_tip: Any) -> Optional[Component]:
@@ -2197,8 +2207,8 @@ class VirtualTableRenderMixin:
     def _layout_empty_extra_view(self: Any) -> None:
         """按「图形 → 主文案 → 下一步说明 → 操作」序列居中对齐空态 extra 组件。
 
-        几何口径与 ``_render_empty_tip`` 共用主题令牌（``font_size_xxl`` /
-        ``font_size_lg`` / ``font_size_sm`` / ``spacing_xs``），保证文字与操作
+        几何口径与 ``_render_empty_tip`` 共用空态令牌（``empty_metrics()["icon_size"]``
+        / ``font_size_lg`` / ``font_size_sm`` / ``spacing_xs``），保证文字与操作
         按钮的视觉序列同源；所有绘制由 render 侧裁剪到 body 可视矩形内。
         """
         extra: Optional[Component] = getattr(self, "_empty_extra", None)
@@ -2211,7 +2221,7 @@ class VirtualTableRenderMixin:
         extra.layout(BoxConstraints.loose(max(1.0, body_w), max(1.0, body_h)))
         above = 0.0
         if image:
-            above += float(theme.font_size_xxl) + gap
+            above += _empty_icon_size() + gap
         above += float(theme.font_size_lg)
         if details:
             above += gap + float(theme.font_size_sm)
@@ -2231,9 +2241,10 @@ class VirtualTableRenderMixin:
           F-TB-16 要求默认非零绘制且有引导）；
         - ``empty_tip`` 为 str：主文案；dict：``text`` / ``icon`` / ``details`` /
           ``extra``（可传操作按钮；真实子组件，可点击）；
-        - 视觉令牌同 ``Empty``：图形 ``font_size_xxl``、主文案 ``font_size_lg`` /
-          ``text_secondary``、次级说明 ``font_size_sm`` / ``text_tertiary``、
-          间距 ``spacing_xs``（禁止硬编码）；
+        - 视觉令牌与 ``Empty`` / ``draw_empty_state`` 同源：默认图形为共享矢量
+          插画（``draw_empty_graphic``），自定义文本图标 ``empty_metrics()["icon_size"]``
+          / ``text_quaternary``；主文案 ``font_size_lg`` / ``text_secondary``；
+          次级说明 ``font_size_sm`` / ``text_tertiary``；间距 ``spacing_xs``；
         - 几何：按 ``_body_clip()`` 测量并居中，主文案 / 说明矩形钳制在 body
           宽度内，整体裁剪到表格可视矩形（修复固定 200px 文本盒越界）。
         """
@@ -2243,7 +2254,7 @@ class VirtualTableRenderMixin:
         description, details, image = _parse_empty_tip_content(getattr(self, "_empty_tip", None))
         theme = theme_manager.current_theme
         gap = float(theme.spacing_xs)
-        icon_size = float(theme.font_size_xxl)
+        icon_size = _empty_icon_size()
         description_size = float(theme.font_size_lg)
         details_size = float(theme.font_size_sm)
 
@@ -2278,14 +2289,17 @@ class VirtualTableRenderMixin:
         context.clip_rect(body_x, body_y, body_w, body_h)
         try:
             y = start_y
-            if image:
-                icon_font = Font(size=theme.font_size_xxl)
+            if image is EMPTY_GRAPHIC:
+                draw_empty_graphic(context, Rect(center_x - icon_size / 2.0, y, icon_size, icon_size))
+                y += icon_size + gap
+            elif isinstance(image, str) and image:
+                icon_font = Font(size=int(icon_size))
                 icon_w = min(self._measure_text_precise(image, icon_font), max_text_w)
                 context.draw_text(
                     image,
                     Rect(center_x - icon_w / 2.0, y, max(icon_w, 1.0), icon_size),
                     icon_font,
-                    theme.text_tertiary,
+                    theme.text_quaternary,
                 )
                 y += icon_size + gap
 

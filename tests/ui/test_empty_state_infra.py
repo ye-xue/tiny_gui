@@ -5,6 +5,10 @@
 - ``create_loading_view``：Spin 居中且不改变容器尺寸；
 - ``create_error_view``：Alert 错误通道 + 重试按钮可点击；
 - ``draw_empty_state``：绘制型空态居中、令牌跟随主题（字号 / 色板）。
+
+空态图形通道统一（审计附录 D 残余）：默认图形是共享矢量插画
+（``EMPTY_GRAPHIC`` → ``draw_empty_graphic``），``Empty`` 与 ``draw_empty_state``
+同一实现；``EMPTY_IMAGE`` 只在显式传字符串时作为文本图标绘制。
 """
 
 from unittest.mock import MagicMock
@@ -15,6 +19,7 @@ from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Component, Window
 from tiny_gui.ui._empty_state import (
     EMPTY_DESCRIPTION,
+    EMPTY_GRAPHIC,
     EMPTY_IMAGE,
     create_empty_view,
     create_error_view,
@@ -22,6 +27,16 @@ from tiny_gui.ui._empty_state import (
     draw_empty_state,
 )
 from tiny_gui.ui._metrics import empty_metrics
+
+
+def _empty_graphic_count(ctx) -> int:
+    """统计共享矢量空态插画的「盒体」矩形数量（fill_quaternary + border_secondary）。"""
+    theme = theme_manager.current_theme
+    return sum(
+        1
+        for call in ctx.find_calls("draw_rectangle")
+        if call["fill"] == theme.fill_quaternary and call["border"] == theme.border_secondary
+    )
 
 
 def _mount(headless_runner, child, width=400, height=300):
@@ -52,7 +67,24 @@ def test_empty_view_renders_description_details_and_image(headless_runner):
     texts = ctx.texts()
     assert "暂无图表数据" in texts
     assert "配置 data 后显示" in texts
-    assert EMPTY_IMAGE in texts
+    # 默认图形 = 共享矢量插画（不再是 Emoji 通道）
+    assert _empty_graphic_count(ctx) == 1
+    assert EMPTY_IMAGE not in texts
+
+
+def test_empty_view_accepts_explicit_text_graphic(headless_runner):
+    _runner, ctx, _window = _mount(
+        headless_runner,
+        create_empty_view(description="暂无图表数据", image=EMPTY_IMAGE),
+    )
+    assert EMPTY_IMAGE in ctx.texts()
+    assert _empty_graphic_count(ctx) == 0
+
+
+def test_empty_graphic_sentinel_matches_empty_component_default():
+    from tiny_gui.ui import Empty
+
+    assert Empty().image is EMPTY_GRAPHIC
 
 
 def test_empty_view_defaults_to_antd_empty_text(headless_runner):
@@ -164,6 +196,18 @@ def test_draw_empty_state_centers_and_reads_tokens():
     last_y = max(call.args[1].y for call in ctx.draw_text.call_args_list)
     assert first_y >= rect.y
     assert last_y <= rect.y + rect.height
+
+
+def test_draw_empty_state_default_uses_shared_vector_graphic():
+    """默认图形与 ``Empty`` 同源：绘制共享矢量插画，不画 Emoji 文本。"""
+    ctx = SpyContext()
+    draw_empty_state(ctx, Rect(0, 0, 300, 160), description=EMPTY_DESCRIPTION)
+    theme = theme_manager.current_theme
+    rects = [c for c in ctx.calls if c["method"] == "draw_rectangle"]
+    assert any(
+        r["fill"] == theme.fill_quaternary and r["border"] == theme.border_secondary for r in rects
+    )
+    assert [c["text"] for c in ctx.calls if c["method"] == "draw_text"] == [EMPTY_DESCRIPTION]
 
 
 def test_draw_empty_state_without_image_or_details():
