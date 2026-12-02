@@ -343,6 +343,8 @@ class TestNavigationMetrics:
             "expand_arrow_gap": 8,
             "bar_radius": 100,
             "data_bar_padding": 4,
+            # 色阶条件格式半透明底 alpha（附录 D 残余：渲染期字面量 80 → metrics）
+            "color_scale_alpha": 80,
             "icon_gap": 8,
             "icon_slot": 24,
             "tooltip_slack": 16,
@@ -427,7 +429,12 @@ class TestScalarMetrics:
         assert menu_metrics() == {"item_height": 40, "item_pad_x": 12, **MENU_EXTRA}
         assert scrollbar_metrics() == {"size": 8, "min_thumb_size": 20}
         assert tree_metrics() == {"indent": 24, **TREE_EXTRA}
-        assert badge_metrics() == {"count_size": 16, "dot_size": 6, "offset": 4}
+        assert badge_metrics() == {
+            "count_size": 16,
+            "dot_size": 6,
+            "offset": 4,
+            "text_width_ratio": 70,
+        }
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2
         assert transfer_metrics() == {"header_height": 36, "item_height": 28, **TRANSFER_EXTRA}
         assert modal_metrics() == {"width": 520, **MODAL_EXTRA}

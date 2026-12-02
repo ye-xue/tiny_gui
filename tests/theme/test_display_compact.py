@@ -49,7 +49,7 @@ _PROGRESS_BASELINE = {
     _MEDIUM: {"bar_height": 8, "circle_size": 120},
     _LARGE: {"bar_height": 12, "circle_size": 160},
 }
-_BADGE_BASELINE = {"count_size": 16, "dot_size": 6, "offset": 4}
+_BADGE_BASELINE = {"count_size": 16, "dot_size": 6, "offset": 4, "text_width_ratio": 70}
 _EMPTY_BASELINE = {"icon_size": 48, "padding": 16}
 _DIVIDER_BASELINE = {
     "margin_vertical": 24,
@@ -131,6 +131,9 @@ class TestNonCompactBaseline:
             "actions_gap": 16,
             "actions_padding": 8,
             "loading_size": 24,
+            # 回退首选尺寸（原组件内字面量 300×200，迁入 metrics 后基线不变）
+            "preferred_width": 300,
+            "preferred_height": 200,
         }
 
     def test_progress_baseline_unchanged(self, default_theme):
@@ -204,9 +207,11 @@ class TestCompactDisplayMetrics:
         assert metrics["count_size"] == 14
         assert metrics["dot_size"] == 4
         assert metrics["offset"] == 2
-        for key in _BADGE_BASELINE:
+        # text_width_ratio 是文本估算口径（与尺寸无关），不参与 compact 收缩
+        for key in ("count_size", "dot_size", "offset"):
             assert metrics[key] < _BADGE_BASELINE[key], key
             assert _is_2px_grid(metrics[key]), key
+        assert metrics["text_width_ratio"] == _BADGE_BASELINE["text_width_ratio"]
 
     def test_empty_compact_shrinks(self, compact_theme):
         metrics = empty_metrics()

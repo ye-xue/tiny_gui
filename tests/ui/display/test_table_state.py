@@ -4,7 +4,8 @@
 
 - 默认空态：``empty_tip=None`` 也绘制「暂无数据」（对齐 antd ``emptyText``）；
 - ``show_empty=False`` 保留 opt-out（零绘制）；
-- ``empty_tip`` dict 扩展 ``text`` / ``icon`` / ``details``，字号走主题令牌；
+- ``empty_tip`` dict 扩展 ``text`` / ``icon`` / ``details``，字号走主题令牌 /
+  ``empty_metrics()``（与 ``Empty`` 同一空态口径）；
 - ``loading=True``：状态子视图居中 Spin（``draw_arc``），表格尺寸不变，行保持绘制，
   但行点击 / hover / 滚轮被阻断；
 - ``error="..."``：Alert 标题 + 重试按钮；``bg_container`` 覆盖 body 遮住陈旧行，
@@ -22,6 +23,7 @@ from typing import List, Tuple
 from tiny_gui.core.events import EventType
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, SizedBox, Window
+from tiny_gui.ui._metrics import empty_metrics
 from tiny_gui.ui.display.virtual_table import Table, TableColumn
 
 
@@ -101,10 +103,11 @@ def test_empty_tip_dict_renders_icon_text_and_details_with_tokens(headless_runne
     details_call = next(
         call for call in ctx.find_calls("draw_text") if call["text"] == "调整筛选条件"
     )
-    assert icon_call["font"].size == theme.font_size_xxl
+    # 图标字号 / 颜色与 Empty、draw_empty_state 同源（审计附录 D 空态通道统一）
+    assert icon_call["font"].size == empty_metrics()["icon_size"]
     assert details_call["font"].size == theme.font_size_sm
     # 颜色取主题令牌，不硬编码
-    assert icon_call["color"] == theme.text_tertiary
+    assert icon_call["color"] == theme.text_quaternary
 
 
 # ==================== loading ====================

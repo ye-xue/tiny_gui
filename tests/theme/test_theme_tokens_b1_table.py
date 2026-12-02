@@ -9,7 +9,8 @@
   （↔视觉 4→8），组件覆盖 ``bar_radius=4`` 生效。
 - P1-5：列拖拽高亮 → ``theme.border_radius_xs``（``border_radius=14`` 时 10）。
 - P1-6：编辑错误文本字号 → ``theme.font_size_xs``（``font_size_base=17`` 时 13）。
-- P1-7：空态图标字号 → ``theme.font_size_xxl``（compact 下 22，不再是 24）。
+- P1-7：空态图标字号 → ``empty_metrics()["icon_size"]``（compact 下 40；与 ``Empty``
+  / ``draw_empty_state`` 同一口径，见审计附录 D「空态通道统一」）。
 - 保留 light↔dark 冒烟：``border_radius=14`` 两种主题下渲染均不报错且圆角跟随令牌。
 
 测试采用「组件直连 + SpyContext」方式捕获 ``draw_rectangle`` 的 ``radius``；
@@ -27,7 +28,7 @@ from unittest.mock import MagicMock
 from tests.ui.display._spy_context import SpyContext
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
 from tiny_gui.ui import BoxConstraints
-from tiny_gui.ui._metrics import table_metrics
+from tiny_gui.ui._metrics import empty_metrics, table_metrics
 from tiny_gui.ui.display.virtual_table import Table, TableColumn
 from tiny_gui.ui.enums import TableCellType
 
@@ -196,8 +197,11 @@ class TestTableFontTokens:
             assert len(error_calls) == 1
             assert error_calls[0].args[2].size == 13
 
-    def test_empty_tip_font_follows_xxl(self):
-        """compact 主题下空态图标字号收缩到 font_size_xxl（22，不再是 24）。"""
+    def test_empty_tip_font_follows_empty_metrics(self):
+        """compact 主题下空态图标字号收缩到 ``empty_metrics()["icon_size"]``（48 → 40）。
+
+        与 ``Empty`` / ``draw_empty_state`` 同一口径（审计附录 D 空态通道统一）。
+        """
         with _active_theme(compact=True) as theme:
             assert theme.font_size_xxl == 22
             table = _make_table()
@@ -206,7 +210,8 @@ class TestTableFontTokens:
             table._render_empty_tip(ctx)
             icon_calls = [call for call in ctx.draw_text.call_args_list if call.args[0] == "X"]
             assert len(icon_calls) == 1
-            assert icon_calls[0].args[2].size == theme.font_size_xxl
+            assert icon_calls[0].args[2].size == empty_metrics()["icon_size"]
+            assert icon_calls[0].args[2].size == 40
             assert icon_calls[0].args[2].size != 24
 
 
@@ -230,7 +235,7 @@ class TestRadiusThemeSwitch:
             font_ctx = MagicMock()
             table._render_empty_tip(font_ctx)
             icon_calls = [call for call in font_ctx.draw_text.call_args_list if call.args[0] == "X"]
-            assert icon_calls[0].args[2].size == dark.font_size_xxl
+            assert icon_calls[0].args[2].size == empty_metrics()["icon_size"]
 
         assert light.border_radius_sm == 12
         assert dark.border_radius_sm == 12
