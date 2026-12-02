@@ -1,4 +1,4 @@
-"""展示组件 P2 残余回归：Card / Progress / Badge / Avatar / Empty / Tag。
+﻿"""展示组件 P2 残余回归：Card / Progress / Badge / Avatar / Empty / Tag。
 
 覆盖审计项：
 - F-DA-20 Card loading 改为 Skeleton 占位（尺寸不变、内容不可点击 / hover）；
@@ -297,6 +297,33 @@ class TestAvatarFontAndPlaceholder:
         assert not _calls(ctx, "draw_image")
         assert "李" in ctx.texts()
 
+    def test_image_file_with_non_image_content_falls_back(self, tmp_path):
+        """已知图片扩展名 + 文件头不是图片（空文件 / 文本改后缀）→ 占位图形。"""
+        path = tmp_path / "fake.png"
+        path.write_text("not an image", encoding="utf-8")
+        avatar = Avatar(text="王", src=str(path))
+        avatar.layout(BoxConstraints.tight(32, 32))
+        ctx = _render(avatar)
+        assert not _calls(ctx, "draw_image")
+        assert "王" in ctx.texts()
+
+    def test_image_file_with_valid_header_is_drawn(self, tmp_path):
+        path = tmp_path / "ok.png"
+        path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
+        avatar = Avatar(src=str(path), shape="square")
+        avatar.layout(BoxConstraints.tight(32, 32))
+        ctx = _render(avatar)
+        assert _calls(ctx, "draw_image"), "文件头合法时应交给渲染器解码"
+
+    def test_unknown_suffix_existing_file_is_still_attempted(self, tmp_path):
+        """未知扩展名不做文件头白名单判定（不误杀渲染器支持的其它格式）。"""
+        path = tmp_path / "avatar.bin"
+        path.write_bytes(b"whatever")
+        avatar = Avatar(src=str(path), shape="square")
+        avatar.layout(BoxConstraints.tight(32, 32))
+        ctx = _render(avatar)
+        assert _calls(ctx, "draw_image")
+
 
 # ==================== F-DA-27 Empty 默认图形 ====================
 
@@ -406,3 +433,52 @@ class TestCardAffordance:
             assert any(rect["border"] == theme.border_disabled for rect in rects)
         finally:
             runner.teardown()
+
+
+# ==================== 附录 D 残余 · Card 首选尺寸 / Badge 文本估算 ====================
+
+
+class TestCardPreferredSizeMetrics:
+    def test_default_preferred_size_comes_from_metrics(self):
+        """Card 回退首选尺寸 300×200 迁到 ``card_metrics()``（不再写死在组件里）。"""
+        from tiny_gui.ui._metrics import card_metrics
+
+        metrics = card_metrics()
+        assert Card(title="标题").get_preferred_size() == (
+            float(metrics["preferred_width"]),
+            float(metrics["preferred_height"]),
+        )
+
+    def test_card_metrics_are_on_4px_grid(self):
+        from tiny_gui.ui._metrics import card_metrics
+
+        metrics = card_metrics()
+        assert metrics["preferred_width"] % 4 == 0
+        assert metrics["preferred_height"] % 4 == 0
+
+
+class TestBadgeTextEstimate:
+    def test_status_preferred_width_uses_shared_estimator(self):
+        """status 文案宽度走 ``estimate_text_width`` + metrics 比例（原 0.7 硬编码）。"""
+        from tiny_gui.core.text_utils import estimate_text_width
+        from tiny_gui.ui._metrics import badge_metrics
+
+        badge = Badge(status=BadgeStatus.SUCCESS)
+        theme = theme_manager.current_theme
+        metrics = badge_metrics()
+        text = badge._effective_status_text()
+        expected = metrics["dot_size"] + theme.spacing_xs + estimate_text_width(
+            text,
+            badge.effective_font_size,
+            cjk_ratio=metrics["text_width_ratio"] / 100.0,
+        )
+        assert badge.get_preferred_size()[0] == pytest.approx(expected)
+
+    def test_paint_bounds_covers_measured_text(self):
+        """render 记录实测宽度后，paint_bounds 的右边界不小于角标实际矩形。"""
+        badge = Badge(count=999, overflow_count=99)
+        badge.layout(BoxConstraints.tight(40, 40))
+        before = badge.paint_bounds()
+        badge._measured_text_width = 500.0
+        after = badge.paint_bounds()
+        assert after[0] + after[2] > before[0] + before[2]

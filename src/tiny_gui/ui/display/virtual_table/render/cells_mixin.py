@@ -197,10 +197,11 @@ class VirtualTableCellsMixin:
         max_color = theme_manager.current_theme.primary if raw_max is None else Color.from_hex(raw_max)
 
         # 线性插值
+        alpha = int(table_metrics()["color_scale_alpha"])
         r = int(min_color.r + (max_color.r - min_color.r) * ratio)
         g = int(min_color.g + (max_color.g - min_color.g) * ratio)
         b = int(min_color.b + (max_color.b - min_color.b) * ratio)
-        interpolated = Color(r, g, b, 80)  # 半透明背景
+        interpolated = Color(r, g, b, alpha)  # 半透明背景（alpha 走 metrics）
 
         cell_rect = Rect(cx, row_y, col_width, cell_height)
         context.draw_rectangle(cell_rect, fill_color=interpolated)

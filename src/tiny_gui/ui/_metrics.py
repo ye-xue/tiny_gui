@@ -131,6 +131,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "actions_gap",
         "actions_padding",
         "loading_size",
+        "preferred_width",
+        "preferred_height",
     ),
     "divider": (
         "margin_vertical",
@@ -258,7 +260,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "text_pad_x",
         "arrow_right_margin",
     ),
-    "badge": ("count_size", "dot_size", "offset"),
+    "badge": ("count_size", "dot_size", "offset", "text_width_ratio"),
     "transfer": (
         "header_height",
         "item_height",
@@ -401,6 +403,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "expand_arrow_gap",
         "bar_radius",
         "data_bar_padding",
+        # 色阶条件格式的半透明底 alpha（0-255，渲染期不写字面量）
+        "color_scale_alpha",
         "icon_gap",
         "icon_slot",
         "tooltip_slack",
@@ -672,6 +676,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "actions_gap": 16,
                 "actions_padding": 8,
                 "loading_size": 24,
+                # 内容驱动测量时的回退首选尺寸（原 ``get_preferred_size`` 字面量 300×200，
+                # 4px 网格；显式 ``preferred_width`` / ``preferred_height`` 仍优先）
+                "preferred_width": 300,
+                "preferred_height": 200,
             }
         },
         # Divider：默认值全部由主题 Alias 派生（非 compact 基线零变化）；
@@ -1079,6 +1087,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "dot_size": _BADGE_DOT_SIZE,
                 # 角标中心相对右上角的偏移基准（实际 inset = offset // 2）
                 "offset": theme.spacing_xxs,
+                # status 短文案宽度估算比例（百分比；无渲染上下文时的降级口径，
+                # 与 ``core.text_utils.estimate_text_width`` 的 CJK 全角规则叠加）
+                "text_width_ratio": 70,
             }
         },
         "transfer": {
@@ -1231,6 +1242,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
+                # 色阶单元格半透明底 alpha（0-255；原 render 字面量 80）
+                "color_scale_alpha": 80,
                 "icon_gap": 8,
                 "icon_slot": 24,
                 "tooltip_slack": 16,
@@ -1259,6 +1272,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
+                # 色阶单元格半透明底 alpha（0-255；原 render 字面量 80）
+                "color_scale_alpha": 80,
                 "icon_gap": 8,
                 "icon_slot": 24,
                 "tooltip_slack": 16,
@@ -1287,6 +1302,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
+                # 色阶单元格半透明底 alpha（0-255；原 render 字面量 80）
+                "color_scale_alpha": 80,
                 "icon_gap": 8,
                 "icon_slot": 24,
                 "tooltip_slack": 16,
@@ -1808,8 +1825,10 @@ def chart_metrics() -> Dict[str, int]:
 
 def card_metrics() -> Dict[str, int]:
     """Card 默认内边距与内部间距（``padding`` / ``header_padding`` / ``header_gap`` /
-    ``content_gap`` / ``actions_gap`` / ``actions_padding`` / ``loading_size``；无 size 档位；
-    compact 主题下 padding / header_padding 16 → 12、actions_padding / content_gap 8 → 4）。"""
+    ``content_gap`` / ``actions_gap`` / ``actions_padding`` / ``loading_size`` /
+    ``preferred_width`` / ``preferred_height``（内容驱动测量时的回退首选尺寸）；
+    无 size 档位；compact 主题下 padding / header_padding 16 → 12、
+    actions_padding / content_gap 8 → 4）。"""
     return _table("card", "Card")[_MEDIUM]
 
 
@@ -1951,8 +1970,9 @@ def tree_metrics() -> Dict[str, int]:
 
 def badge_metrics() -> Dict[str, int]:
     """Badge 默认：``count_size``（count 角标最小高度）/ ``dot_size``（圆点直径）/
-    ``offset``（角标中心偏移基准，实际 inset = offset // 2；无 size 档位；
-    compact 主题下 16 / 6 / 4 → 14 / 4 / 2，保持 2px 网格）。"""
+    ``offset``（角标中心偏移基准，实际 inset = offset // 2）/
+    ``text_width_ratio``（status 文案宽度估算比例，百分比）；无 size 档位；
+    compact 主题下 16 / 6 / 4 → 14 / 4 / 2，保持 2px 网格。"""
     return _table("badge", "Badge")[_MEDIUM]
 
 

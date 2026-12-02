@@ -515,7 +515,9 @@ class Card(Component):
         return h
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (300, 200)
+        """回退首选尺寸（内容驱动测量用）：走 ``card_metrics()``，不再写死 300×200。"""
+        metrics = card_metrics()
+        return (float(metrics["preferred_width"]), float(metrics["preferred_height"]))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:

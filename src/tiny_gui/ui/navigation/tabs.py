@@ -304,17 +304,19 @@ class _TabAddButton(Component):
         super().__init__()
         self._tabs_ref = tabs_ref
         self._hovered = False
-        self.cursor = "hand"
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_CLICK, self._handle_click)
 
     def _handle_mouse_enter(self, event):
         self._hovered = True
+        # 光标走平台 API（原 ``self.cursor = "hand"`` 是死属性，不生效）
+        self.set_cursor(CursorType.HAND)
         self.request_repaint()
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
+        self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
     def _handle_click(self, event=None):

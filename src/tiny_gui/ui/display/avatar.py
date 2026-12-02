@@ -20,6 +20,49 @@ from ..enums import AvatarShape, ComponentSize
 _NON_FILE_PREFIXES = ("data:", "http://", "https://")
 # 字节流图片的魔数前缀（无法解码时回退占位图形，F-DA-25）
 _IMAGE_MAGIC_PREFIXES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF8", b"BM", b"RIFF")
+# 额外格式魔数：TIFF、ICO / CUR、PSD（其它可解码格式若扩展名未知则交给渲染器判断）
+_IMAGE_MAGIC_EXTRA = (b"II*\x00", b"MM\x00*", b"\x00\x00\x01\x00", b"\x00\x00\x02\x00", b"8BPS")
+# 带已知图片扩展名时校验文件头（解码失败无法从 draw_image 回传，见 ``_src_usable``）；
+# 扩展名不在表内的格式只要文件存在即尝试绘制，避免误杀渲染器支持的其它格式。
+_HEADER_CHECKED_SUFFIXES = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".jpe",
+        ".gif",
+        ".bmp",
+        ".webp",
+        ".tif",
+        ".tiff",
+        ".ico",
+        ".cur",
+        ".svg",
+        ".avif",
+        ".heic",
+        ".heif",
+    }
+)
+# 读取文件头的字节数（AVIF / HEIF 的 ftyp 在 offset 4，SVG 需要跳过 BOM）
+_IMAGE_HEADER_BYTES = 16
+
+
+def _looks_like_image_header(header: bytes, suffix: str) -> bool:
+    """文件头是否像可解码图片（只做廉价判定，不代替真正的解码）。"""
+    if not header:
+        return False
+    if header.startswith(_IMAGE_MAGIC_PREFIXES):
+        return True
+    if header.startswith(_IMAGE_MAGIC_EXTRA):
+        return True
+    # MP4 系容器（AVIF / HEIF）：offset 4 起为 ``ftyp``
+    if len(header) >= 12 and header[4:8] == b"ftyp":
+        return True
+    # 文本型矢量图（SVG）：跳过 UTF-8 BOM 与空白后以 ``<`` 开头
+    text = header.lstrip(b"\xef\xbb\xbf").lstrip()
+    if suffix == ".svg" and text.startswith(b"<"):
+        return True
+    return False
 
 
 class Avatar(Component):
@@ -28,7 +71,8 @@ class Avatar(Component):
 
     特性：
     - 支持文字头像（自动取首字）
-    - 支持图片头像
+    - 支持图片头像（路径 / 字节流 / data URI / URL）
+    - 图片不可用（路径不存在、文件头不是图片）时回退主题色底 + 文字或人形占位
     - 支持圆形/方形
     - 支持自定义颜色
     - 支持通过 size 参数控制尺寸
@@ -174,8 +218,14 @@ class Avatar(Component):
     def _src_usable(self) -> bool:
         """src 是否可用于绘制（无 src / 路径不存在 / 字节内容不是已知图片 → False）。
 
-        图片加载失败无法从 ``draw_image`` 获知（渲染器内部静默回退），这里在渲染前
-        做一次廉价校验（结果按 src 值缓存），失败时绘制主题色占位图形（F-DA-25）。
+        ``draw_image`` 的解码结果无法回传（渲染器接口无错误通道，ADR 0003 暂缓），
+        所以这里在渲染前做一次廉价校验并把结果按 src 值缓存：
+        - 字节流：检查魔数前缀；
+        - 文件路径：已知图片扩展名时同时检查文件头（错路径 / 空文件 / 文本改后缀
+          都会落到占位图形）；未知扩展名只要求文件存在，交给渲染器判断；
+        - data URI / http(s) URL：交给渲染器加载，不做本地校验。
+
+        超出以上判定的损坏文件仍按 best-effort 处理（渲染器内部静默失败）。
         """
         src = self.src
         if src is None:
@@ -186,8 +236,14 @@ class Avatar(Component):
         if isinstance(src, bytes):
             usable = any(src.startswith(prefix) for prefix in _IMAGE_MAGIC_PREFIXES)
         elif not src.startswith(_NON_FILE_PREFIXES):
+            suffix = os.path.splitext(src)[1].lower()
             try:
-                usable = os.path.isfile(src)
+                if suffix in _HEADER_CHECKED_SUFFIXES:
+                    with open(src, "rb") as handle:
+                        header = handle.read(_IMAGE_HEADER_BYTES)
+                    usable = _looks_like_image_header(header, suffix)
+                else:
+                    usable = os.path.isfile(src)
             except OSError:
                 usable = False
         self._src_check_key = src

@@ -148,6 +148,24 @@ class TestTabsType:
         finally:
             runner.teardown()
 
+    def test_editable_card_add_button_sets_hand_cursor(self):
+        """P3：``+`` 按钮旧实现写死 ``self.cursor = "hand"`` 死属性，悬停无手型。"""
+        from tiny_gui.platform.window import CursorType
+
+        tabs = Tabs(items=_items(), type="editable-card")
+        _, runner = _mount(tabs)
+        try:
+            button = tabs._add_button
+            assert button is not None
+            abs_x, abs_y = button.get_absolute_position()
+            runner.move_mouse(int(abs_x + button.width / 2), int(abs_y + button.height / 2))
+            assert runner.headless_window.cursor == CursorType.HAND
+            # 移出按钮：恢复箭头
+            runner.move_mouse(1, int(tabs.height) - 1)
+            assert runner.headless_window.cursor != CursorType.HAND
+        finally:
+            runner.teardown()
+
 
 class TestTabsPositions:
     def test_bottom_position_layout(self):

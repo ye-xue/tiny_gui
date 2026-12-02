@@ -20,9 +20,11 @@ from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Button, SizedBox, Table, TableColumn, Window
 from tiny_gui.ui._empty_state import EMPTY_DESCRIPTION
-from tiny_gui.ui._metrics import empty_metrics
+from tiny_gui.ui._metrics import empty_metrics, table_metrics
 from tiny_gui.ui.display.virtual_table.render.render_mixin import DEFAULT_EMPTY_NEXT_STEP
 from tiny_gui.ui.enums import TableCellType
+
+from ._spy_context import SpyContext
 
 # ==================== 辅助 ====================
 
@@ -510,3 +512,25 @@ def test_show_empty_false_removes_extra_action(headless_runner):
     assert "新建" not in ctx.texts()
     assert table._empty_extra is None
     assert extra not in table._children
+
+
+# ==================== 附录 D 残余 · 色阶 alpha 走 metrics ====================
+
+
+def test_color_scale_alpha_comes_from_metrics():
+    """``_render_color_scale`` 的半透明底 alpha 不再写死 80，读 ``table_metrics()``。"""
+    table = Table(columns=_columns(), data_source=[])
+    table.layout(BoxConstraints(0, 500, 0, 400))
+    ctx = SpyContext()
+    table._render_color_scale(
+        ctx,
+        50.0,
+        0.0,
+        table._header_height,
+        100.0,
+        float(table_metrics()["row_height"]),
+        {"type": "color_scale", "min": 0, "max": 100},
+    )
+    rects = [call for call in ctx.calls if call["method"] == "draw_rectangle"]
+    assert rects, "色阶应绘制单元格底色"
+    assert rects[-1]["fill"].a == table_metrics()["color_scale_alpha"]

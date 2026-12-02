@@ -7,6 +7,7 @@ from typing import Callable, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.animation import Animatable, AnimationController, CurvedAnimation, Curves, Tween
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
 from .._metrics import badge_metrics
@@ -171,6 +172,8 @@ class Badge(Component, Animatable):
         self._zoom_visible: Optional[bool] = None
         self._last_visible_dot = False
         self._last_visible_text = ""
+        # 最近一次 render 的文本实测宽度（paint_bounds 无上下文时用它兜底估算）
+        self._measured_text_width = 0.0
         self._zoom_ctrl = AnimationController(0.0)
         self._zoom_curved = CurvedAnimation(self._zoom_ctrl, Curves.ease_out_back)
         self._zoom_ctrl.add_listener(self._on_zoom_frame)
@@ -416,7 +419,9 @@ class Badge(Component, Animatable):
             dot_size = float(badge_metrics()["dot_size"])
             gap = float(theme.spacing_xs)
             text = self._effective_status_text()
-            text_w = len(text) * font_size * 0.7 if text else 0.0
+            # 无渲染上下文的降级测量：走共享估算器（CJK 全角 + 其余按 metrics 比例）
+            ratio = badge_metrics()["text_width_ratio"] / 100.0
+            text_w = estimate_text_width(text, font_size, cjk_ratio=ratio) if text else 0.0
             width = dot_size + (gap + text_w if text else 0.0)
             height = max(float(font_size), dot_size) + self._badge_padding * 2
             return (float(width), float(height))
@@ -447,9 +452,10 @@ class Badge(Component, Animatable):
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：布局矩形 ∪ 数字角标矩形 ∪ processing 呼吸环外扩。
 
-        角标宽高由文本测量决定；此处用 `字符数 × 字号` 作为保守上界，避免
-        在 render 之外调用 context.measure_text（视口剔除必须零渲染上下文依赖）。
-        zoom 动画回弹峰值 / 呼吸环放大都按命名常量外扩，避免剔除截断。
+        角标宽高由文本测量决定；此处无法取得渲染上下文（视口剔除必须零渲染依赖），
+        用共享估算器 ``estimate_text_width(cjk_ratio=1.0)`` 取保守上界
+        （CJK 全角、其余按字号满宽，不小于常规字形实测宽度），并用最近一次 render
+        的实测宽度兜底。zoom 动画回弹峰值 / 呼吸环放大都按命名常量外扩，避免剔除截断。
         """
         if self._status is BadgeStatus.PROCESSING:
             # 呼吸环：以状态点圆心为心，最大半径 = dot_size * 2.4 / 2
@@ -472,7 +478,8 @@ class Badge(Component, Animatable):
         inset = self._badge_inset
         base_h = max(float(font_size + pad * 2), float(badge_metrics()["count_size"]))
         badge_h = base_h * _BADGE_ZOOM_MAX_SCALE
-        badge_w = float(max(len(text) * font_size + pad * 2, base_h)) * _BADGE_ZOOM_MAX_SCALE
+        text_w = max(estimate_text_width(text, font_size, cjk_ratio=1.0), self._measured_text_width)
+        badge_w = float(max(text_w + pad * 2, base_h)) * _BADGE_ZOOM_MAX_SCALE
         # 角标矩形：cx = w - badge_w/2 → [w - badge_w/2, w + badge_w/2]
         #           cy = inset → [inset - badge_h/2, inset + badge_h/2]（dot / count 统一基准）
         x0 = min(0.0, self.width - badge_w / 2)
@@ -585,6 +592,8 @@ class Badge(Component, Animatable):
                 if hasattr(context, "measure_text")
                 else (len(text) * 7, font_size)
             )
+            # 记录实测宽度：paint_bounds（零渲染上下文）用它兜底，避免剔除截断
+            self._measured_text_width = float(tw)
             badge_h = max(th + pad, font_size + pad, float(badge_metrics()["count_size"]))
             badge_w = max(tw + pad * 2, badge_h)
 
