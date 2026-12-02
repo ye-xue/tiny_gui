@@ -305,9 +305,11 @@ class TestFormMetrics:
 
 class TestDisplayMetrics:
     def test_progress(self):
-        assert progress_metrics(SMALL) == {"bar_height": 6, "circle_size": 80}
-        assert progress_metrics(DEFAULT) == {"bar_height": 8, "circle_size": 120}
-        assert progress_metrics(LARGE) == {"bar_height": 12, "circle_size": 160}
+        # compact 补档（F-DA-28）：新增文案间距 info_gap / 最小高度内边距 info_pad
+        extra = {"info_gap": 8, "info_pad": 4}
+        assert progress_metrics(SMALL) == {"bar_height": 6, "circle_size": 80, **extra}
+        assert progress_metrics(DEFAULT) == {"bar_height": 8, "circle_size": 120, **extra}
+        assert progress_metrics(LARGE) == {"bar_height": 12, "circle_size": 160, **extra}
 
     def test_avatar(self):
         assert avatar_metrics(SMALL) == {"size": 24}
@@ -425,7 +427,7 @@ class TestScalarMetrics:
         assert menu_metrics() == {"item_height": 40, "item_pad_x": 12, **MENU_EXTRA}
         assert scrollbar_metrics() == {"size": 8, "min_thumb_size": 20}
         assert tree_metrics() == {"indent": 24, **TREE_EXTRA}
-        assert badge_metrics() == {"dot_size": 6}
+        assert badge_metrics() == {"count_size": 16, "dot_size": 6, "offset": 4}
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2
         assert transfer_metrics() == {"header_height": 36, "item_height": 28, **TRANSFER_EXTRA}
         assert modal_metrics() == {"width": 520, **MODAL_EXTRA}

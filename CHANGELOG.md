@@ -292,6 +292,22 @@
   偏好（程序化 `set_motion_tier` 仍优先）。
 - 测试：新增 3 个测试文件 26 用例；Loading 服务非阻塞遮罩断言按新语义最小更新。
 
+### 展示组件 compact 补档（2026-12-02）
+
+- 审计 F-DA-28：Avatar / Card / Progress / Badge / Empty / Divider 增加 compact 收缩档
+  （`_apply_compact_tables` + schema 登记）：
+  - Avatar 24/32/40 → 20/28/36（字号继续随 `font_size_base/sm/lg`）；
+  - Card padding/header_padding 16→12、actions_padding/content_gap 8→4；
+  - Progress bar_height 6/8/12 → 4/6/10、circle_size -8、新增 `info_gap`/`info_pad`；
+  - Badge 新增 `count_size` 16→14、`offset` 4→2、dot_size 6→4；
+  - Empty 新增 `padding` 16→12（icon_size 48→40 沿用既有映射）；
+  - Divider 新增 `divider` schema（margin_vertical 24→20、title_padding 16→12、
+    dash 5/3→4/2、线宽不变）。
+- 组件侧仅做 metrics 消费改造（Avatar/Card 已全量读 metrics，无需改代码）；非 compact
+  基线零视觉变化；新增 `divider_metrics()` 出口与别名。
+- 测试：新增 `tests/theme/test_display_compact.py` 28 用例；3 处精确 dict/key 集合断言
+  按新 schema 最小补键（不改行为）。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

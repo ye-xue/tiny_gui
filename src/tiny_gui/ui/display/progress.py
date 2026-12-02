@@ -321,7 +321,7 @@ class Progress(Component):
             return 0.0
         if self.type in (ProgressType.CIRCLE, ProgressType.DASHBOARD):
             return 0.0
-        gap = theme_manager.current_theme.spacing_xs
+        gap = progress_metrics(self.size)["info_gap"]
         return float(estimate_text_width(self._info_text(), self.effective_font_size) + gap)
 
     @property
@@ -337,7 +337,7 @@ class Progress(Component):
             w = 200 + self._info_width
             h = self.effective_bar_height
             if self.show_info:
-                h = max(h, self.effective_font_size + 4)
+                h = max(h, self.effective_font_size + progress_metrics(self.size)["info_pad"])
             return (w, h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -412,7 +412,7 @@ class Progress(Component):
                 if hasattr(context, "measure_text")
                 else (len(pct_text) * 8, self.effective_font_size)
             )
-            gap = theme_manager.current_theme.spacing_xs
+            gap = progress_metrics(self.size)["info_gap"]
             text_x = self._track_width + gap
             text_y = (self.height - th) / 2
             # 文案已由首选宽度预留；实测算量略大于估算时左移贴齐右边界，

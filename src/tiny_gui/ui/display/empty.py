@@ -147,7 +147,7 @@ class Empty(Column):
         super().__init__(
             children=parts,
             spacing=t.spacing_xs,
-            padding=t.spacing_md,
+            padding=empty_metrics()["padding"],
             main_axis_align="center",
             main_axis_size="max",
             cross_axis_align="center",
@@ -231,7 +231,8 @@ class Empty(Column):
     def _apply_theme(self):
         t = theme_manager.current_theme
         self.spacing = t.spacing_xs
-        self.padding = t.spacing_md
+        # 容器内边距走 empty_metrics（compact 主题 16 → 12；组件覆盖同样生效）
+        self.padding = empty_metrics()["padding"]
         if isinstance(self._image_widget, _EmptyGraphic):
             # 默认矢量图形：尺寸走 empty_metrics（切主题 / components 覆盖时重读）
             self._image_widget.size = float(empty_metrics()["icon_size"])

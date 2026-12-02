@@ -414,9 +414,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"star_size": 24, "gap": 12},
         },
         "progress": {
-            SMALL: {"bar_height": 6, "circle_size": 80},
-            DEFAULT: {"bar_height": 8, "circle_size": 120},
-            LARGE: {"bar_height": 12, "circle_size": 160},
+            SMALL: {"bar_height": 6, "circle_size": 80, "info_gap": 8, "info_pad": 4},
+            DEFAULT: {"bar_height": 8, "circle_size": 120, "info_gap": 8, "info_pad": 4},
+            LARGE: {"bar_height": 12, "circle_size": 160, "info_gap": 8, "info_pad": 4},
         },
         "avatar": {
             SMALL: {"size": 24},

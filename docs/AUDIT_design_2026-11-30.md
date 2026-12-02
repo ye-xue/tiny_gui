@@ -740,7 +740,11 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 | P2 收尾 | 遗留项批次 | Chart 表面圆角 8 + 图例 swatch 独立圆角、Effects Background/Border/Shadow 圆角、Console 复制反馈/等宽/滚动条热区、Table 三角热区/排序字号、Pagination 空数据/禁用色/小档字号、Steps hover、Table 树缩进/箭头间距 4px 网格、GUIDE_overlay 焦点归属与 ModalMask 文档 |
 | P2 残余 | 收尾第二批 | Picker 面板 Tab 焦点作用域（`OverlayHost.set_focus_scope` 非 barrier 协议）、Chart compact 度量表、Scrollbar 轨道/滑块圆角同源、Table 进度条字号 + 条高独立 metrics、三角/排序指示器几何 metrics 化、Effects 使用边界文档 |
 | 用户确认项 | 2026-12-02 批次 | Chart 分类色与语义色分离（`chart_colors` HSV 色相派生）、暗色表面跟随（`_surface_color` = background_color / bg_layout）、Steps 无 `on_change` 点击闸门、Container 表面角色（默认圆角 + 可选 shadow）、ListView 行高/分割线/hover（opt-in）、GridView gutter/内边距/自动减列、Scrollbar/Splitter compact 档、D2D/Headless Path 圆角钳制 |
+| P2/P3 残余三 | `17e94119` | Table（表面 token/容器表面/条件格式/冻结 Tooltip/空态）、展示组件（Card Skeleton/Progress/Badge/Avatar/Empty/Tag）、Console「跳到最新」、Shortcuts 冲突诊断、导航（Steps 三态与几何/Breadcrumb/Tabs/compact）、Chart 系列形状标记、GridView 取整、ForEach 新增行高亮 |
+| 基础设施残余 | `4f98619b` | Loading 遮罩默认 bg_mask + overlay_opacity、loading compact、浮层销毁延迟/兜底时长/overlay metrics（gap/margin/hidden_pose）、RouterView 焦点迁移、App reduced-motion 刷新 |
+| 展示 compact 补档 | 本批 | Avatar/Card/Progress/Badge/Empty/Divider compact 档（schema + 消费改造 + 28 用例） |
 
-- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 10078+ passed / 72 skipped（审计基线 9231 passed）。
-- 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认；本附录「用户确认项」的 4 项视觉/行为修复由用户于 2026-12-02 明确确认执行。决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
-- 已知后续项（非阻塞）：Steps 键盘（方向键/Enter/Space）在无 `on_change` 时仍可切换（本次仅确认「点击」闸门）；Container 对齐 setter 相等守卫（F-PRIM-20）；GridView 分数几何 `int()` 截断（F-PRIM-18）；Chart 可访问性（颜色是唯一系列区分，F-CHART-18）；ListView 行视觉为 opt-in、GridView `cell_padding` 默认 0；Wrapper/控制流「高亮新增行」；Effects/Border 文档边界等 P2/P3 细项。
+- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` 10273+ passed / 72 skipped（审计基线 9231 passed）。
+- 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认；本附录「用户确认项」的 4 项视觉/行为修复与「全部继续」指令由用户于 2026-12-02 明确确认执行。决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
+- 已全部落地的残余：F-CON-08/10、F-INFRA-04/05/06/07/08/09/10/11/12、F-PRIM-18/20/22、F-TB-11/12/13/14/16/22、F-DA-20/21/22/23/24/25/27/28/29、F-NAV-20/21/22/25/26、F-CHART-18。
+- 仍保留的已知项（低优先/需外部条件）：`_empty_state` 与 Empty 组件三条空态通道未统一（`EMPTY_IMAGE` emoji 仍用于 Chart/Table/Transfer 等，建议后续统一）；图片解码失败在渲染层不可观测（Avatar 占位为 best-effort）；Card `get_preferred_size()` 硬编码 (300,200) 与 Badge 文字宽度估算（F-DA-16 相邻）；`_render_color_scale` 半透明 alpha 字面量；F-INFRA-13+ 之外的新 P3 观察（如 Tabs `_TabAddButton` 死光标属性）；真实 Windows 后端交互/像素级视觉走查需人工环境。

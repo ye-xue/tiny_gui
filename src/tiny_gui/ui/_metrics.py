@@ -132,6 +132,17 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "actions_padding",
         "loading_size",
     ),
+    "divider": (
+        "margin_vertical",
+        "margin_vertical_with_title",
+        "margin_vertical_small",
+        "margin_vertical_medium",
+        "margin_horizontal",
+        "title_padding",
+        "line_width",
+        "dash_on",
+        "dash_off",
+    ),
     "timeline": ("dot_radius", "left_margin", "content_gap", "item_gap", "line_width", "row_gap", "min_height"),
     "steps": (
         "step_height",
@@ -153,7 +164,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "switch": ("width", "height", "thumb_size", "font_size", "label_gap"),
     "slider": ("thumb_size", "track_height", "value_gap", "value_text_width"),
     "rate": ("star_size", "gap"),
-    "progress": ("bar_height", "circle_size"),
+    "progress": ("bar_height", "circle_size", "info_gap", "info_pad"),
     "avatar": ("size",),
     "pagination": (
         "btn_size",
@@ -223,7 +234,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "overlay": ("gap", "margin", "hidden_scale_ratio", "hidden_offset_y"),
     "carousel": ("arrow_size", "dot_size_active", "dot_size_inactive", "dot_gap", "indicator_offset"),
     "grid_view": ("spacing", "run_spacing"),
-    "empty": ("icon_size",),
+    "empty": ("icon_size", "padding"),
     "icon": ("size",),
     "upload": (
         "drop_height",
@@ -247,7 +258,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "text_pad_x",
         "arrow_right_margin",
     ),
-    "badge": ("dot_size",),
+    "badge": ("count_size", "dot_size", "offset"),
     "transfer": (
         "header_height",
         "item_height",
@@ -473,6 +484,9 @@ _CONTEXT_MENU_PADDING_X = 12
 _CONTEXT_MENU_MIN_WIDTH = 160
 _TREE_INDENT = 24
 _BADGE_DOT_SIZE = 6
+# Divider 虚线节拍（on / off 像素）：线宽 1px 不变，虚线节拍随 compact 小幅收缩
+_DIVIDER_DASH_ON = 5
+_DIVIDER_DASH_OFF = 3
 _TRANSFER_HEADER_HEIGHT = 36
 _TRANSFER_ITEM_HEIGHT = 28
 _MODAL_WIDTH = 520
@@ -501,6 +515,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Alert": "alert",
     "Chart": "chart",
     "Card": "card",
+    "Divider": "divider",
     "Timeline": "timeline",
     "Steps": "steps",
     "Select": "select",
@@ -657,6 +672,21 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "actions_gap": 16,
                 "actions_padding": 8,
                 "loading_size": 24,
+            }
+        },
+        # Divider：默认值全部由主题 Alias 派生（非 compact 基线零变化）；
+        # ``title_padding`` 为非 plain 标题的 1em 留白，plain 仍按标题字号取 1em。
+        "divider": {
+            medium: {
+                "margin_vertical": theme.spacing_lg,
+                "margin_vertical_with_title": theme.spacing_md,
+                "margin_vertical_small": theme.spacing_xs,
+                "margin_vertical_medium": theme.spacing_md,
+                "margin_horizontal": theme.spacing_xs,
+                "title_padding": theme.font_size_lg,
+                "line_width": 1,
+                "dash_on": _DIVIDER_DASH_ON,
+                "dash_off": _DIVIDER_DASH_OFF,
             }
         },
         "timeline": {
@@ -831,9 +861,24 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {"star_size": _RATE_SIZE[large]["star"], "gap": _RATE_SIZE[large]["gap"]},
         },
         "progress": {
-            small: {"bar_height": _PROGRESS_SIZE[small]["bar"], "circle_size": _PROGRESS_SIZE[small]["circle"]},
-            medium: {"bar_height": _PROGRESS_SIZE[medium]["bar"], "circle_size": _PROGRESS_SIZE[medium]["circle"]},
-            large: {"bar_height": _PROGRESS_SIZE[large]["bar"], "circle_size": _PROGRESS_SIZE[large]["circle"]},
+            small: {
+                "bar_height": _PROGRESS_SIZE[small]["bar"],
+                "circle_size": _PROGRESS_SIZE[small]["circle"],
+                "info_gap": theme.spacing_xs,
+                "info_pad": 4,
+            },
+            medium: {
+                "bar_height": _PROGRESS_SIZE[medium]["bar"],
+                "circle_size": _PROGRESS_SIZE[medium]["circle"],
+                "info_gap": theme.spacing_xs,
+                "info_pad": 4,
+            },
+            large: {
+                "bar_height": _PROGRESS_SIZE[large]["bar"],
+                "circle_size": _PROGRESS_SIZE[large]["circle"],
+                "info_gap": theme.spacing_xs,
+                "info_pad": 4,
+            },
         },
         "avatar": {
             small: {"size": _AVATAR_SIZE[small]},
@@ -988,7 +1033,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         # 布局网格间距：4px 网格默认 12（compact 由 _apply_compact_tables 收缩）
         "grid_view": {medium: {"spacing": 12, "run_spacing": 12}},
-        "empty": {medium: {"icon_size": 48}},
+        "empty": {medium: {"icon_size": 48, "padding": theme.spacing_md}},
         # 图标默认尺寸：未显式 size 时按主题基准字号派生（默认 14 + 2 = 16，compact 12 + 2 = 14）
         "icon": {medium: {"size": theme.font_size_base + 2}},
         "upload": {
@@ -1027,7 +1072,15 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "arrow_right_margin": 20,
             }
         },
-        "badge": {medium: {"dot_size": _BADGE_DOT_SIZE}},
+        "badge": {
+            medium: {
+                # count 角标最小高度（默认 = 小字号 + 内边距，保持 2px 网格）
+                "count_size": theme.font_size_sm + theme.spacing_xxs,
+                "dot_size": _BADGE_DOT_SIZE,
+                # 角标中心相对右上角的偏移基准（实际 inset = offset // 2）
+                "offset": theme.spacing_xxs,
+            }
+        },
         "transfer": {
             medium: {
                 "header_height": _TRANSFER_HEADER_HEIGHT,
@@ -1397,8 +1450,75 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "line_height": theme.line_height_sm,
         }
     }
-    # Empty：图标随 compact 收缩（48 → 40，保持 4px 网格）
-    tables["empty"] = {medium: {**tables["empty"][medium], "icon_size": 40}}
+    # Empty：图标随 compact 收缩（48 → 40，保持 4px 网格），容器内边距 16 → 12
+    tables["empty"] = {medium: {**tables["empty"][medium], "icon_size": 40, "padding": 12}}
+    # 展示组件 compact 补档（F-DA-28）：Avatar / Card / Progress / Badge / Divider。
+    # 收缩值保持 2px / 4px 网格；非 compact 基线零变化。
+    # Avatar：三档尺寸 24/32/40 → 20/28/36（-4，下限 20）；字号继续随主题字号阶梯派生。
+    tables["avatar"] = {
+        small: {**tables["avatar"][small], "size": 20},
+        medium: {**tables["avatar"][medium], "size": 28},
+        large: {**tables["avatar"][large], "size": 36},
+    }
+    # Card：内容 / 标题内边距 16 → 12、操作区内边距与内容间距 8 → 4（4px 网格）。
+    tables["card"] = {
+        medium: {
+            **tables["card"][medium],
+            "padding": 12,
+            "header_padding": 12,
+            "actions_padding": 4,
+            "content_gap": 4,
+        }
+    }
+    # Progress：条高 -2（≥4）、圆环 -8；文案间距 8 → 6（≥4，最小高度内边距保持 4）。
+    tables["progress"] = {
+        small: {
+            **tables["progress"][small],
+            "bar_height": 4,
+            "circle_size": 72,
+            "info_gap": 6,
+            "info_pad": 4,
+        },
+        medium: {
+            **tables["progress"][medium],
+            "bar_height": 6,
+            "circle_size": 112,
+            "info_gap": 6,
+            "info_pad": 4,
+        },
+        large: {
+            **tables["progress"][large],
+            "bar_height": 10,
+            "circle_size": 152,
+            "info_gap": 6,
+            "info_pad": 4,
+        },
+    }
+    # Badge：count 最小高度 16 → 14、圆点 6 → 4、偏移基准 4 → 2（均为 2px 网格）。
+    tables["badge"] = {
+        medium: {
+            **tables["badge"][medium],
+            "count_size": 14,
+            "dot_size": 4,
+            "offset": 2,
+        }
+    }
+    # Divider：上下间距 24/16 → 20/12、标题留白 16 → 12（4px 网格）；
+    # 1px 线宽不变，虚线节拍 5/3 → 4/2（2px 节拍）。
+    tables["divider"] = {
+        medium: {
+            **tables["divider"][medium],
+            "margin_vertical": 20,
+            "margin_vertical_with_title": 12,
+            "margin_vertical_small": 8,
+            "margin_vertical_medium": 12,
+            "margin_horizontal": 8,
+            "title_padding": 12,
+            "line_width": 1,
+            "dash_on": 4,
+            "dash_off": 2,
+        }
+    }
     # Icon：默认尺寸跟随基准字号派生（compact 基准 12 → 14）
     tables["icon"] = {
         medium: {**tables["icon"][medium], "size": theme.font_size_base + 2}
@@ -1688,8 +1808,19 @@ def chart_metrics() -> Dict[str, int]:
 
 def card_metrics() -> Dict[str, int]:
     """Card 默认内边距与内部间距（``padding`` / ``header_padding`` / ``header_gap`` /
-    ``content_gap`` / ``actions_gap`` / ``actions_padding`` / ``loading_size``；无 size 档位）。"""
+    ``content_gap`` / ``actions_gap`` / ``actions_padding`` / ``loading_size``；无 size 档位；
+    compact 主题下 padding / header_padding 16 → 12、actions_padding / content_gap 8 → 4）。"""
     return _table("card", "Card")[_MEDIUM]
+
+
+def divider_metrics() -> Dict[str, int]:
+    """Divider 默认：上下间距 ``margin_vertical``（无标题 24）/ ``margin_vertical_with_title``
+    （有标题 16）/ ``margin_vertical_small`` / ``margin_vertical_medium``（size 档位覆盖）、
+    左右间距 ``margin_horizontal``、标题留白 ``title_padding``（非 plain 标题 1em）、
+    ``line_width``（1px）与虚线段节拍 ``dash_on`` / ``dash_off``（无 size 档位）。
+
+    compact 主题下间距 / 标题留白按 4px 网格收缩，1px 线宽不变，虚线节拍 5/3 → 4/2。"""
+    return _table("divider", "Divider")[_MEDIUM]
 
 
 def timeline_metrics() -> Dict[str, int]:
@@ -1762,12 +1893,13 @@ def rate_metrics(size: ComponentSize) -> Dict[str, int]:
 
 
 def progress_metrics(size: ComponentSize) -> Dict[str, int]:
-    """Progress 三档：``bar_height`` / ``circle_size``。"""
+    """Progress 三档：``bar_height`` / ``circle_size`` / 文案间距 ``info_gap`` /
+    文案最小高度内边距 ``info_pad``（compact 主题下条高 -2（≥4）、圆环 -8、间距 8 → 6）。"""
     return _table("progress", "Progress")[size]
 
 
 def avatar_metrics(size: ComponentSize) -> Dict[str, int]:
-    """Avatar 三档：``size``。"""
+    """Avatar 三档：``size``（compact 主题下三档 -4：20 / 28 / 36，字号继续随主题字号阶梯派生）。"""
     return _table("avatar", "Avatar")[size]
 
 
@@ -1818,7 +1950,9 @@ def tree_metrics() -> Dict[str, int]:
 
 
 def badge_metrics() -> Dict[str, int]:
-    """Badge 默认：``dot_size``（无 size 档位）。"""
+    """Badge 默认：``count_size``（count 角标最小高度）/ ``dot_size``（圆点直径）/
+    ``offset``（角标中心偏移基准，实际 inset = offset // 2；无 size 档位；
+    compact 主题下 16 / 6 / 4 → 14 / 4 / 2，保持 2px 网格）。"""
     return _table("badge", "Badge")[_MEDIUM]
 
 
@@ -1852,7 +1986,8 @@ def carousel_metrics() -> Dict[str, int]:
 
 
 def empty_metrics() -> Dict[str, int]:
-    """Empty 默认：``icon_size``（无 size 档位；compact 收缩到 40）。"""
+    """Empty 默认：``icon_size`` / 容器内边距 ``padding``（无 size 档位；
+    compact 主题下 48 / 16 → 40 / 12，保持 4px 网格）。"""
     return _table("empty", "Empty")[_MEDIUM]
 
 
@@ -2010,6 +2145,7 @@ __all__ = [
     "alert_metrics",
     "chart_metrics",
     "card_metrics",
+    "divider_metrics",
     "timeline_metrics",
     "steps_metrics",
     "select_metrics",

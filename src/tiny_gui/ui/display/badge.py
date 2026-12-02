@@ -238,13 +238,13 @@ class Badge(Component, Animatable):
 
     @property
     def _badge_padding(self) -> int:
-        """角标内边距 = ``theme.spacing_xxs``（默认 4）。"""
+        """角标内边距 = ``theme.spacing_xxs``（默认 4；count 最小高度见 metrics ``count_size``）。"""
         return int(theme_manager.current_theme.spacing_xxs)
 
     @property
     def _badge_inset(self) -> int:
-        """角标中心相对右上角的偏移 = ``spacing_xxs / 2``（默认 2，dot 与 count 共用）。"""
-        return max(1, self._badge_padding // 2)
+        """角标中心相对右上角的偏移 = ``badge_metrics()["offset"] // 2``（默认 2，dot 与 count 共用）。"""
+        return max(1, int(badge_metrics()["offset"]) // 2)
 
     def _effective_status_text(self) -> str:
         """status 模式的有效文案（用户文本优先；无文本时按 status 给默认短文案）。"""
@@ -470,8 +470,9 @@ class Badge(Component, Animatable):
         font_size = self.effective_font_size
         pad = self._badge_padding
         inset = self._badge_inset
-        badge_h = float(font_size + pad * 2) * _BADGE_ZOOM_MAX_SCALE
-        badge_w = float(max(len(text) * font_size + pad * 2, font_size + pad * 2)) * _BADGE_ZOOM_MAX_SCALE
+        base_h = max(float(font_size + pad * 2), float(badge_metrics()["count_size"]))
+        badge_h = base_h * _BADGE_ZOOM_MAX_SCALE
+        badge_w = float(max(len(text) * font_size + pad * 2, base_h)) * _BADGE_ZOOM_MAX_SCALE
         # 角标矩形：cx = w - badge_w/2 → [w - badge_w/2, w + badge_w/2]
         #           cy = inset → [inset - badge_h/2, inset + badge_h/2]（dot / count 统一基准）
         x0 = min(0.0, self.width - badge_w / 2)
@@ -584,7 +585,7 @@ class Badge(Component, Animatable):
                 if hasattr(context, "measure_text")
                 else (len(text) * 7, font_size)
             )
-            badge_h = max(th + pad, font_size + pad)
+            badge_h = max(th + pad, font_size + pad, float(badge_metrics()["count_size"]))
             badge_w = max(tw + pad * 2, badge_h)
 
             cx = self.width - badge_w / 2

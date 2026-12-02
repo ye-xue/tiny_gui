@@ -6,10 +6,11 @@ Divider 组件 - 约束驱动布局（Flutter 风格），外观与默认间距�
 - 有限交叉轴约束：垂直分割线撑满可用高度；无限约束：使用首选占位尺寸
 
 Ant Design 6 对齐项：
-- 线色 colorSplit（theme.border_secondary），线宽 lineWidth
+- 线色 colorSplit（theme.border_secondary），线宽 lineWidth（1px，compact 不变）
+- 间距 / 标题留白 / 虚线段节拍走 ``ui/_metrics.py`` 的 divider schema（compact 收缩）
 - 水平间距：无标题 24 / 有标题 16；size=small/medium 覆盖为 8/16（large 同默认）
-- 有标题：heading 样式（font_size_lg / 500）；plain 用正文样式（font_size_base / 400）
-- 标题两侧留白 1em（title_padding 默认跟随标题字号）
+- 有标题：heading 样式（font_size_lg / 600）；plain 用正文样式（font_size_base / 400）
+- 标题两侧留白：非 plain 用 metrics ``title_padding``（默认 1em）；plain 跟随标题字号
 - title_placement=start/end：标题侧短线占 5%（antd orientationMargin 默认）
 - 垂直间距：margin_inline 8
 """
@@ -21,13 +22,12 @@ from ...core.logger import logger
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._metrics import divider_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, DividerOrientation, DividerTitlePlacement, DividerVariant
 
 _TITLE_RAIL_RATIO = 0.05  # antd orientationMargin 默认值：标题侧短线占可用宽度的 5%
-_DASH_ON = 5
-_DASH_OFF = 3
 
 
 class Divider(Component):
@@ -150,9 +150,10 @@ class Divider(Component):
 
     @property
     def line_width(self) -> int:
+        """线宽（默认读 divider metrics 的 1px，compact 不变）。"""
         if self._line_width is not None:
             return self._line_width
-        return 1
+        return int(divider_metrics()["line_width"])
 
     @line_width.setter
     def line_width(self, value: int):
@@ -163,15 +164,15 @@ class Divider(Component):
 
     @property
     def margin_vertical(self) -> int:
-        """上下间距 - 对齐 antd：无标题 24 / 有标题 16；size 档位覆盖"""
+        """上下间距 - 对齐 antd：无标题 24 / 有标题 16；size 档位覆盖（compact 由 metrics 收缩）"""
         if self._margin_vertical is not None:
             return self._margin_vertical
-        theme = theme_manager.current_theme
+        metrics = divider_metrics()
         if self._size is ComponentSize.SMALL:
-            return theme.spacing_xs
+            return int(metrics["margin_vertical_small"])
         if self._size is ComponentSize.MEDIUM:
-            return theme.spacing_md
-        return theme.spacing_md if self.title else theme.spacing_lg
+            return int(metrics["margin_vertical_medium"])
+        return int(metrics["margin_vertical_with_title"] if self.title else metrics["margin_vertical"])
 
     @margin_vertical.setter
     def margin_vertical(self, value: int):
@@ -182,10 +183,10 @@ class Divider(Component):
 
     @property
     def margin_horizontal(self) -> int:
-        """左右间距 - 对齐 antd verticalMarginInline（8px）"""
+        """左右间距 - 对齐 antd verticalMarginInline（8px，compact 由 metrics 派生）"""
         if self._margin_horizontal is not None:
             return self._margin_horizontal
-        return theme_manager.current_theme.spacing_xs
+        return int(divider_metrics()["margin_horizontal"])
 
     @margin_horizontal.setter
     def margin_horizontal(self, value: int):
@@ -196,10 +197,12 @@ class Divider(Component):
 
     @property
     def title_padding(self) -> int:
-        """标题与线条之间的留白 - 对齐 antd textPaddingInline（1em）"""
+        """标题与线条之间的留白 - 非 plain 读 metrics（默认 1em）；plain 跟随标题字号"""
         if self._text_padding is not None:
             return self._text_padding
-        return self._title_font_size
+        if self._plain:
+            return self._title_font_size
+        return int(divider_metrics()["title_padding"])
 
     @title_padding.setter
     def title_padding(self, value: int):
@@ -427,10 +430,11 @@ class Divider(Component):
         self._draw_segmented_line(context, int(x_center), start, int(x_center), end, color, on, off)
 
     def _segment_pattern(self) -> Tuple[int, int]:
-        """虚线段长 / 间隔（dotted 用方点）"""
+        """虚线段长 / 间隔（dotted 用方点；dash 节拍读 metrics，compact 收缩）"""
         if self.variant is DividerVariant.DOTTED:
             return max(1, self.line_width), max(2, self.line_width * 2)
-        return _DASH_ON, _DASH_OFF
+        metrics = divider_metrics()
+        return int(metrics["dash_on"]), int(metrics["dash_off"])
 
     def _draw_segmented_line(
         self, context: IGraphicsContext, x1: int, y1: int, x2: int, y2: int, color: Color, on: int, off: int
