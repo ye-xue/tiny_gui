@@ -247,6 +247,34 @@
   Color = 圆角表面/挖空表面色）；`Path.add_rect` 接口文档注明后端圆角钳制契约；
   AGENTS §13.2 增补 `set_focus_scope` 焦点作用域 API 与 §13.3 焦点归属补充。
 
+### P2/P3 残余（2026-12-02，第三批：Table / 展示组件 / Console / 导航 / Chart 可访问性）
+
+- **Table**（F-TB-11/12/13/14/16）：汇总行/进度轨道改 `fill_secondary`、图片占位
+  `bg_container`；新增 `background_color` + `border_radius`（圆角表面，默认不绘制）；
+  条件格式默认色改 primary（data_bar=primary、color_scale=primary 色板两端，语义色仅显式配置）；
+  冻结列 Tooltip 锚点与绘制同源（并修正右冻结列命中优先级 F-TB-22）；空态补「说明 + 下一步 +
+  extra」并裁剪到可视矩形。
+- **展示组件**（F-DA-20/21/22/23/24/25/27/29）：Card loading 改 Skeleton 占位（尺寸不变、
+  内容不可交互）；Progress `font_size` 重排 + indeterminate `stop()` 兜底；Badge 状态文案通道、
+  自定义色对比度、processing 动效 token、几何/描边环 token；Avatar 字号按尺寸缩放 +
+  无图占位；Empty 默认图形改可主题染色矢量插画；Tag/Card 手型光标与 disabled 视觉。
+- **Console / Shortcuts**（F-CON-08/10、F-INFRA-04）：Console 表面圆角确认走
+  `border_radius_lg`（补回归）；新增「跳到最新」按钮（上滚暂停时显示，≥24 命中、焦点环、
+  Enter/Space，点击回底并恢复自动滚动）；Shortcuts 新增 `conflicts()` 诊断 API 与注册期
+  `logger.warning` 冲突列表。
+- **导航**（F-NAV-20/21/22/25/26）：Steps 两位数不裁剪、图标槽入 metrics、圆点 28→32、
+  finished/active/waiting 三态视觉区分；Breadcrumb 链接/分隔符 token、行高 token、
+  长路径折叠 `...` 可展开、命中 ≥24；Tabs disabled 光标 ARROW、card 未选中 `fill_tertiary`、
+  line 模式去除条带；pagination/steps/breadcrumb/dropdown 补 compact 档。
+- **Chart 可访问性**（F-CHART-18）：新增 `series_symbols=True`——折线/雷达/散点按系列使用
+  circle/square/triangle/diamond 形状标记（单系列视觉不变），图例色块形状同步；
+  `series_symbols=False` 回退纯圆点。
+- **GridView / ForEach**（F-PRIM-18/22）：GridView 负偏移取整用 `floor`（命中与视觉同源）；
+  `ForEach` 新增 opt-in `highlight_new` + `highlight_duration`（新增行 `primary_bg` 渐隐，
+  reduced/off 直接终值，key 复用不重复）。
+- 测试：新增 10 个测试文件 150+ 用例；按新语义最小更新既有断言（Card loading、
+  Steps 圆点 32、Breadcrumb 分隔符 token）。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

@@ -9,6 +9,7 @@
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union, cast
 
+from ....core import Color
 from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
@@ -87,6 +88,8 @@ class Table(
         row_builder: Optional[Callable[[int], Dict]] = None,
         stripe: bool = False,
         bordered: bool = False,
+        background_color: Optional[Color] = None,
+        border_radius: Optional[float] = None,
         row_height: Optional[float] = None,
         header_height: Optional[float] = None,
         default_column_width: float = 120,
@@ -142,6 +145,10 @@ class Table(
             row_builder: 行数据构建器，接收索引返回字典
             stripe: 是否显示斑马纹（tiny_gui 扩展，非 AntD 参数）
             bordered: 是否显示边框与列分割线（AntD ``bordered``，默认 False）
+            background_color: 容器表面底色（None = 不绘制，视觉零变化；显式
+                Color 时在行内容之前绘制圆角表面，不改变布局 / 命中）
+            border_radius: 容器表面圆角（None = 主题 ``border_radius_lg``；
+                显式 0 为直角）
             row_height: 行高（None 按 size 档位：small 32 / medium 40 / large 48）
             header_height: 表头高度（None 按 size 档位：small 36 / medium 44 / large 52）
             size: 表格密度档位（small / medium / large）
@@ -283,6 +290,8 @@ class Table(
         self._on_retry = None
         self._state_view = None
         self._state_view_key = None
+        # 空态 extra 操作子组件（F-TB-16；空态主体仍是绘制型）
+        self._empty_extra: Optional[Component] = None
         self._tooltip_enabled = tooltip_enabled
         self._manual_widths: Dict[str, float] = {}  # 手动调整后的列宽 {col_key: width}
         self._resize_col_idx: Optional[int] = None  # 正在拖拽调整的列索引
@@ -373,6 +382,9 @@ class Table(
 
         self.stripe = stripe
         self.bordered = bordered
+        # 容器表面（F-TB-12）：默认 None = 不绘制；只影响重绘。
+        self.background_color = background_color
+        self.border_radius = border_radius
         self.row_selection = cast(Any, row_selection)
         self.row_series_number = cast(Any, row_series_number)
         preset = table_metrics(self._size)
@@ -453,6 +465,31 @@ class Table(
         self._drag_pending_col = None
         self._edit_error = None
         self.request_repaint()
+
+    # ==================== 命中测试：空态 extra 操作组件 ====================
+
+    def find_component_at(self, x: float, y: float):
+        """命中测试：既有表格命中之后补空态 ``extra`` 操作组件下探（F-TB-16）。
+
+        空态主体是绘制型（不占 ``_state_view``），只有 dict
+        ``empty_tip["extra"]`` 是真实子组件；若不在此下探，操作按钮只能被
+        绘制而收不到点击 / hover。区域守卫与 ``_body_clip`` 绘制裁剪同源。
+        """
+        result = super().find_component_at(x, y)
+        if result is not self:
+            return result
+        extra = getattr(self, "_empty_extra", None)
+        if extra is None or not getattr(extra, "visible", False):
+            return result
+        if getattr(extra, "width", 0) <= 0 or getattr(extra, "height", 0) <= 0:
+            return result
+        body = self._body_clip()
+        if extra.offset_y + extra.height <= body[1] or extra.offset_y >= body[1] + body[3]:
+            return result
+        found = extra.find_component_at(x - extra.offset_x, y - extra.offset_y)
+        if found:
+            return found
+        return result
 
     # ==================== P1：size / 行样式 / onRow / 展开行 ====================
 

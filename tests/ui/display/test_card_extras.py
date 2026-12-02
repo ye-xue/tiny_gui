@@ -70,16 +70,33 @@ class TestCardExtras:
         finally:
             runner.teardown()
 
-    def test_loading_overlay(self):
-        card = Card(title="标题", child=Text("内容"), loading=True)
+    def test_loading_skeleton_placeholder(self):
+        # F-DA-20：loading 改为 Skeleton 占位（尺寸不变、真实内容不可命中）
+        from tiny_gui.ui.feedback.skeleton import Skeleton
+
+        content = Text("内容")
+        card = Card(title="标题", child=content)
         _, runner = _mount(card)
         try:
-            assert card.loading is True
-            assert card._loading_view is not None
-            assert card._loading_view.spinning is True
             runner.pump_frame()
-            assert card._loading_view.width == 24
+            size_before = (card.width, card.height)
+            card.loading = True
+            runner.pump_frame()
+            assert card.loading is True
+            assert isinstance(card._loading_view, Skeleton)
+            assert card._loading_view.loading is True
+            assert (card.width, card.height) == size_before
+            assert content.width > 0  # 真实内容仍参与布局（保持卡片尺寸）
+            # 命中被占位层拦截：命中链中不包含真实内容
+            abs_x, abs_y = content.get_absolute_position()
+            hit = card.find_component_at(abs_x - card.x + 1, abs_y - card.y + 1)
+            assert hit is not None
+            node = hit
+            while node is not None:
+                assert node is not content
+                node = node.parent
             card.loading = False
-            assert card._loading_view.spinning is False
+            assert card._loading_overlay is not None
+            assert card._loading_overlay.visible is False
         finally:
             runner.teardown()

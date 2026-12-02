@@ -8,22 +8,49 @@ from typing import Callable, Optional, Tuple, Union, cast
 from ...core import Color, Font, Rect
 from ...core.animation import Animatable, AnimationController, CurvedAnimation, Curves, Tween
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
+from ...theme import Theme, theme_manager
 from .._metrics import badge_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import BadgeStatus
-from ..motion import animation_manager_of, motion_duration, should_animate
+from ..motion import animation_manager_of, motion_curve, motion_duration
 
 # antd v5 Badge 动效规格（v6 沿用，AUDIT_animation §2.1 / §6.4）：
 # - 数字 / 圆点出现、离场 zoom 0.3s（theme.duration_slow）easeOutBack；
 #   回弹曲线中段越界（峰值约 1.11），用 ``Tween(clamp=False)`` 保留回弹，
 #   paint_bounds 按峰值保守外扩。
-# - status=processing 呼吸环 1.2s 无限循环（scale 1→2.4、opacity 0.5→0）。
-_BADGE_ZOOM_MAX_SCALE = 1.12
-_PROCESSING_RING_DURATION = 1.2
+# - status=processing 呼吸环：antd 固定 1.2s 无限循环（scale 1→2.4、opacity 0.5→0）。
+#   周期按 motion token 派生（F-DA-23：动效时长不写死在组件里）：
+#   4 × ``theme.duration_slow``（默认 0.3s × 4 = 1.2s）；动效关闭时
+#   ``motion_duration()`` 返回 0 → 不注册循环，只显示静态状态点。
+_PROCESSING_RING_SLOW_CYCLES = 4
 _PROCESSING_RING_MAX_SCALE = 2.4
 _PROCESSING_RING_MAX_ALPHA = 0.5
+_BADGE_ZOOM_MAX_SCALE = 1.12
+
+# status 模式的默认短文案（F-DA-23：颜色不再是唯一通道；可用 show_status_text=False 关闭）
+_STATUS_LABELS = {
+    BadgeStatus.SUCCESS: "成功",
+    BadgeStatus.PROCESSING: "处理中",
+    BadgeStatus.DEFAULT: "默认",
+    BadgeStatus.ERROR: "错误",
+    BadgeStatus.WARNING: "警告",
+}
+
+
+def _relative_luminance(color: Color) -> float:
+    """WCAG 相对亮度（0..1），用于自定义底色下选择对比文字色。"""
+
+    def _channel(value: float) -> float:
+        ratio = value / 255.0
+        return ratio / 12.92 if ratio <= 0.04045 else ((ratio + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * _channel(color.r) + 0.7152 * _channel(color.g) + 0.0722 * _channel(color.b)
+
+
+def _contrast_text_color(background: Color, theme: Theme) -> Color:
+    """自定义底色上的文字色：深底白字、浅底深字（不恒白，F-DA-23）。"""
+    return theme.white if _relative_luminance(background) <= 0.179 else theme.text
 
 
 class Badge(Component, Animatable):
@@ -46,6 +73,8 @@ class Badge(Component, Animatable):
     # ── 声明式属性（reactive_attr）──
     dot = reactive_attr(default=False, invalidates="repaint")
     hidden = reactive_attr(default=False, invalidates="repaint")
+    # status 短文案开关（F-DA-23：状态不能只靠颜色表达；可显式关闭）
+    show_status_text = reactive_attr(default=True, invalidates="layout")
     _status: Optional[BadgeStatus]
     _status_text: str
 
@@ -108,6 +137,7 @@ class Badge(Component, Animatable):
         font_size: Optional[int] = None,
         status: Optional[Union[BadgeStatus, str]] = None,
         text: str = "",
+        show_status_text: bool = True,
         **kwargs,
     ):
         """
@@ -120,7 +150,8 @@ class Badge(Component, Animatable):
             color: 徽标颜色，None 时使用主题 error（antd colorError）
             font_size: 字体大小（None 时使用主题 font_size_sm）
             status: 状态点模式（success / processing / default / error / warning）
-            text: 状态点文本
+            text: 状态点文本（空串时按 status 显示默认短文案）
+            show_status_text: status 模式是否显示文案通道（False = 仅状态点）
         """
         super().__init__(**kwargs)
 
@@ -143,8 +174,8 @@ class Badge(Component, Animatable):
         self._zoom_ctrl = AnimationController(0.0)
         self._zoom_curved = CurvedAnimation(self._zoom_ctrl, Curves.ease_out_back)
         self._zoom_ctrl.add_listener(self._on_zoom_frame)
-        # processing 呼吸环：1.2s 无限循环（Badge 自身实现 Animatable，逐帧失效）
-        self._processing_ctrl = AnimationController(_PROCESSING_RING_DURATION)
+        # processing 呼吸环：时长在启动期按 motion token 派生（见 _start_processing_animation）
+        self._processing_ctrl = AnimationController(0.0)
         self._processing_ctrl.repeat(times=0, auto_reverse=False)
         self._processing_curved = CurvedAnimation(self._processing_ctrl, Curves.ease_in_out)
         self._processing_active = False
@@ -156,6 +187,7 @@ class Badge(Component, Animatable):
         self.hidden = hidden
         self.status = self.convert_enum(status, BadgeStatus) if status is not None else None
         self.status_text = text
+        self.show_status_text = show_status_text
         self.child = child
         # 首帧直接落位（构造态不播动画）；钩子保证直接改 _hovered 类状态后也能同步
         self._sync_zoom(initial=True)
@@ -201,6 +233,26 @@ class Badge(Component, Animatable):
         if self.font_size is not None:
             return self.font_size
         return theme_manager.current_theme.font_size_sm
+
+    # ── 几何 token（F-DA-24：无 Badge metrics 键，偏移量从主题 spacing token 派生）──
+
+    @property
+    def _badge_padding(self) -> int:
+        """角标内边距 = ``theme.spacing_xxs``（默认 4）。"""
+        return int(theme_manager.current_theme.spacing_xxs)
+
+    @property
+    def _badge_inset(self) -> int:
+        """角标中心相对右上角的偏移 = ``spacing_xxs / 2``（默认 2，dot 与 count 共用）。"""
+        return max(1, self._badge_padding // 2)
+
+    def _effective_status_text(self) -> str:
+        """status 模式的有效文案（用户文本优先；无文本时按 status 给默认短文案）。"""
+        if not self.show_status_text or self._status is None:
+            return ""
+        if self._status_text:
+            return self._status_text
+        return _STATUS_LABELS.get(self._status, "")
 
     # ==================== 动效：数字 zoom + processing 呼吸环 ====================
 
@@ -284,12 +336,17 @@ class Badge(Component, Animatable):
         if not getattr(self, "_is_mounted", False):
             # 挂载后由 on_mount → _sync_processing_animation 统一启动
             return
-        if not should_animate():
+        # 装饰循环时长按 motion token 派生（F-DA-23）：4 × duration_slow，
+        # 动效关闭（reduced / off）时 motion_duration 返回 0 → 不注册循环帧。
+        duration = motion_duration("slow") * _PROCESSING_RING_SLOW_CYCLES
+        if duration <= 0.0:
             # 动效关闭：processing 只显示静态状态点（不注册循环动画帧）
             return
         manager = animation_manager_of(self)
         if manager is None:
             return
+        self._processing_curved._curve = motion_curve("default")
+        self._processing_ctrl.duration = duration
         self._processing_ctrl.reset()
         self._processing_ctrl.forward()
         self._processing_active = True
@@ -354,10 +411,16 @@ class Badge(Component, Animatable):
         if self._child:
             return cast(Tuple[float, float], self._child.get_preferred_size())
         if self._status is not None:
+            theme = theme_manager.current_theme
             font_size = self.effective_font_size
-            text_w = len(self.status_text) * font_size * 0.7 if self.status_text else 0
-            return (float(6 + (6 + text_w if self.status_text else 0)), float(font_size + 6))
-        side = self.effective_font_size + 8
+            dot_size = float(badge_metrics()["dot_size"])
+            gap = float(theme.spacing_xs)
+            text = self._effective_status_text()
+            text_w = len(text) * font_size * 0.7 if text else 0.0
+            width = dot_size + (gap + text_w if text else 0.0)
+            height = max(float(font_size), dot_size) + self._badge_padding * 2
+            return (float(width), float(height))
+        side = float(self.effective_font_size + self._badge_padding * 2)
         return (side, side)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -377,7 +440,7 @@ class Badge(Component, Animatable):
                 self.width, self.height = self.get_preferred_size()
                 self.width, self.height = constraints.constrain(self.width, self.height)
             else:
-                side = float(self.effective_font_size + 8)
+                side = float(self.effective_font_size + self._badge_padding * 2)
                 self.width, self.height = constraints.constrain(side, side)
         return (self.width, self.height)
 
@@ -405,14 +468,16 @@ class Badge(Component, Animatable):
             return super().paint_bounds()
         text = self._get_display_text()
         font_size = self.effective_font_size
-        badge_h = float(font_size + 4) * _BADGE_ZOOM_MAX_SCALE
-        badge_w = float(max(len(text) * font_size + 8, font_size + 4)) * _BADGE_ZOOM_MAX_SCALE
+        pad = self._badge_padding
+        inset = self._badge_inset
+        badge_h = float(font_size + pad * 2) * _BADGE_ZOOM_MAX_SCALE
+        badge_w = float(max(len(text) * font_size + pad * 2, font_size + pad * 2)) * _BADGE_ZOOM_MAX_SCALE
         # 角标矩形：cx = w - badge_w/2 → [w - badge_w/2, w + badge_w/2]
-        #           cy = -badge_h/2 + 2 → [-badge_h/2 + 2, badge_h/2 + 2]
+        #           cy = inset → [inset - badge_h/2, inset + badge_h/2]（dot / count 统一基准）
         x0 = min(0.0, self.width - badge_w / 2)
-        y0 = min(0.0, -badge_h / 2 + 2)
+        y0 = min(0.0, inset - badge_h / 2)
         x1 = max(float(self.width), self.width + badge_w / 2)
-        y1 = max(float(self.height), badge_h / 2 + 2)
+        y1 = max(float(self.height), inset + badge_h / 2)
         return (x0, y0, x1 - x0, y1 - y0)
 
     def render(self, context: IGraphicsContext):
@@ -441,16 +506,17 @@ class Badge(Component, Animatable):
         gap = float(theme_manager.current_theme.spacing_xs)
         cy = self.height / 2
         if self._status is BadgeStatus.PROCESSING:
-            # antd statusProcessing：以状态点为心扩散并淡出的呼吸环（1.2s 循环）
+            # antd statusProcessing：以状态点为心扩散并淡出的呼吸环（循环时长见 motion token）
             self._render_processing_ring(context, color, dot_size, cy)
         context.draw_rectangle(
             Rect(0, cy - dot_size / 2, dot_size, dot_size), fill_color=color, radius=dot_size / 2
         )
-        if self.status_text:
+        status_text = self._effective_status_text()
+        if status_text:
             font = Font(size=font_size, weight=400)
-            _, text_h = context.measure_text(self.status_text, font)
+            _, text_h = context.measure_text(status_text, font)
             context.draw_text(
-                self.status_text,
+                status_text,
                 Rect(dot_size + gap, (self.height - text_h) / 2, self.width - dot_size - gap, text_h),
                 font,
                 t.text,
@@ -487,11 +553,14 @@ class Badge(Component, Animatable):
         scale = max(0.0, zoom)
         alpha = max(0.0, min(1.0, zoom))
         badge_color = self.effective_color
+        theme = theme_manager.current_theme
+        # 描边环（F-DA-24）：角标与内容 / 相邻元素之间留 1px 表面色缝隙
+        ring_color = theme.bg_container
 
         if dots:
             dot_size = float(badge_metrics()["dot_size"])
             cx = self.width - dot_size / 2
-            cy = dot_size / 2
+            cy = float(self._badge_inset)
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
             self._paint_zoomed(
                 context,
@@ -502,33 +571,35 @@ class Badge(Component, Animatable):
                 lambda: context.draw_ellipse(
                     dot_rect,
                     fill_color=badge_color,
-                    border_color=None,
+                    border_color=ring_color,
                 ),
             )
         else:
             font_size = self.effective_font_size
             font = Font(size=font_size, weight=600)
+            pad = self._badge_padding
 
             tw, th = (
                 context.measure_text(text, font)
                 if hasattr(context, "measure_text")
                 else (len(text) * 7, font_size)
             )
-            badge_h = max(th + 4, font_size + 4)
-            badge_w = max(tw + 8, badge_h)
+            badge_h = max(th + pad, font_size + pad)
+            badge_w = max(tw + pad * 2, badge_h)
 
             cx = self.width - badge_w / 2
-            cy = -badge_h / 2 + 2
+            cy = float(self._badge_inset)
 
-            badge_rect = Rect(cx, cy, badge_w, badge_h)
-            text_color = theme_manager.current_theme.white
-            text_rect = Rect(cx + (badge_w - tw) / 2, cy + (badge_h - th) / 2, tw, th)
+            badge_rect = Rect(cx, cy - badge_h / 2, badge_w, badge_h)
+            # 自定义 color：按对比度选白 / 深色文字（F-DA-23，不恒白）
+            text_color = theme.white if self.color is None else _contrast_text_color(badge_color, theme)
+            text_rect = Rect(cx + (badge_w - tw) / 2, cy - th / 2, tw, th)
 
             def _paint() -> None:
-                context.draw_ellipse(badge_rect, fill_color=badge_color, border_color=None)
+                context.draw_ellipse(badge_rect, fill_color=badge_color, border_color=ring_color)
                 context.draw_text(text, text_rect, font, text_color)
 
-            self._paint_zoomed(context, cx, cy + badge_h / 2, scale, alpha, _paint)
+            self._paint_zoomed(context, cx, cy, scale, alpha, _paint)
 
     @staticmethod
     def _paint_zoomed(

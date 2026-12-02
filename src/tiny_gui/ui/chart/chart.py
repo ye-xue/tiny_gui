@@ -30,6 +30,13 @@ CHART_POLAR_AREA = ChartType.POLAR_AREA
 CHART_SCATTER = ChartType.SCATTER
 CHART_BUBBLE = ChartType.BUBBLE
 
+# 系列标记形状（F-CHART-18 可访问性：颜色不是唯一系列区分通道）。
+# 按系列索引循环；series 0 = circle 与既有数据点样式完全一致（默认少系列图表零视觉变化）。
+_SERIES_SYMBOLS: Tuple[str, ...] = ("circle", "square", "triangle", "diamond")
+
+# 形状标记适用的点类图表：折线 / 雷达 / 散点（柱状 / 饼图 / 气泡保留各自既有编码）。
+_SYMBOL_CHART_TYPES = (ChartType.LINE, ChartType.RADAR, ChartType.SCATTER)
+
 
 class Chart(Component):
     """统一图表组件（参考 Chart.js 接口设计）。
@@ -65,6 +72,7 @@ class Chart(Component):
     fill = reactive_attr(default=False, invalidates="repaint")
     smooth = reactive_attr(default=False, invalidates="repaint")
     show_dots = reactive_attr(default=True, invalidates="repaint")
+    series_symbols = reactive_attr(default=True, invalidates="repaint")
     show_values = reactive_attr(default=False, invalidates="repaint")
     show_grid = reactive_attr(default=True, invalidates="repaint")
     show_labels = reactive_attr(default=True, invalidates="repaint")
@@ -329,6 +337,7 @@ class Chart(Component):
         fill: bool = False,
         smooth: bool = False,
         show_dots: bool = True,
+        series_symbols: bool = True,
         show_values: bool = False,
         precision: Optional[int] = None,
         unit: str = "",
@@ -365,6 +374,11 @@ class Chart(Component):
             fill: 是否填充面积（折线图）
             smooth: 是否使用平滑曲线（折线图）
             show_dots: 是否显示数据点
+            series_symbols: 是否为点类系列（折线 / 雷达 / 散点）绘制可辨识的形状标记
+                （circle / square / triangle / diamond 按系列循环，默认 True）。
+                形状是颜色之外的第二区分通道（可访问性）；图例色块形状同步。
+                ``False`` 时所有系列使用既有圆形数据点。默认 True 且系列 0 为圆点，
+                单系列图表视觉零变化；柱状 / 饼图 / 气泡保留原有编码。
             show_values: 是否在数据点上显示数值
             precision: 数值标签 / 轴刻度的小数位数；None 自动（整数无小数、小数保留 1 位）
             unit: 数值标签 / 轴刻度的单位后缀（如 "%" / "元"，默认空串）
@@ -410,6 +424,7 @@ class Chart(Component):
         self.fill = fill
         self.smooth = smooth
         self.show_dots = show_dots
+        self.series_symbols = series_symbols
         self.show_values = show_values
         # precision/unit property 存储字段先于首次赋值初始化（setter 相等守卫会读取）
         self._precision = None
@@ -547,6 +562,84 @@ class Chart(Component):
             if slice_index < len(slice_colors) and slice_colors[slice_index]:
                 return cast(Color, slice_colors[slice_index])
         return self._colors[slice_index % len(self._colors)]
+
+    # ==================== 系列形状标记（F-CHART-18 可访问性） ====================
+    #
+    # 颜色不是唯一的系列区分通道：点类系列（折线 / 雷达 / 散点）按系列索引使用
+    # circle / square / triangle / diamond 形状标记，图例色块同步形状。形状只影响
+    # 绘制（IGraphicsContext 既有图元），不参与布局与图例文字宽度计算。
+
+    def _series_symbol(self, index: int) -> str:
+        """返回系列 ``index`` 的标记形状名。
+
+        ``series_symbols=False`` 或非点类图表（柱状 / 饼图 / 气泡）统一返回
+        ``"circle"``（既有圆形数据点 / 圆角色块，视觉零变化）。
+        """
+        if not self.series_symbols or self.type not in _SYMBOL_CHART_TYPES:
+            return "circle"
+        return _SERIES_SYMBOLS[index % len(_SERIES_SYMBOLS)]
+
+    @staticmethod
+    def _draw_marker(context, symbol: str, cx: float, cy: float, radius: float, color: Color):
+        """在 ``(cx, cy)`` 绘制实心形状标记（circle 以外的非颜色区分通道）。"""
+        if symbol == "square":
+            side = radius * 1.7
+            half = side / 2
+            # 方形用 4 点多边形绘制：与图例色块的 draw_rectangle 解耦，避免数据标记
+            # 混入 rect 调用序列（既有测试以 draw_rectangle 数量断言图例 / 柱体）。
+            context.draw_polygon(
+                [
+                    (cx - half, cy - half),
+                    (cx + half, cy - half),
+                    (cx + half, cy + half),
+                    (cx - half, cy + half),
+                ],
+                fill_color=color,
+            )
+        elif symbol == "triangle":
+            context.draw_polygon(
+                [
+                    (cx, cy - radius),
+                    (cx + radius, cy + radius * 0.8),
+                    (cx - radius, cy + radius * 0.8),
+                ],
+                fill_color=color,
+            )
+        elif symbol == "diamond":
+            context.draw_polygon(
+                [
+                    (cx, cy - radius * 1.15),
+                    (cx + radius * 0.95, cy),
+                    (cx, cy + radius * 1.15),
+                    (cx - radius * 0.95, cy),
+                ],
+                fill_color=color,
+            )
+        else:
+            context.draw_ellipse(Rect(cx - radius, cy - radius, radius * 2, radius * 2), color)
+
+    @staticmethod
+    def _draw_legend_swatch(context, symbol: str, x: float, y: float, size: float, color: Color, radius: float):
+        """图例色块：形状与点类系列的标记形状同步（circle 保持既有圆角色块）。"""
+        if symbol == "square":
+            context.draw_rectangle(Rect(x, y, size, size), fill_color=color, radius=0.0)
+        elif symbol == "triangle":
+            context.draw_polygon(
+                [(x + size / 2, y), (x + size, y + size), (x, y + size)],
+                fill_color=color,
+            )
+        elif symbol == "diamond":
+            context.draw_polygon(
+                [
+                    (x + size / 2, y),
+                    (x + size, y + size / 2),
+                    (x + size / 2, y + size),
+                    (x, y + size / 2),
+                ],
+                fill_color=color,
+            )
+        else:
+            context.draw_rectangle(Rect(x, y, size, size), fill_color=color, radius=radius)
 
     def _get_scale_config(self, axis: str) -> Dict[str, Any]:
         return cast(Dict[str, Any], self._scales.get(axis, {}))
@@ -946,15 +1039,19 @@ class Chart(Component):
     def _render_legend(self, context):
         if not self._datasets:
             return
+        # 每项 = (label, color, symbol)：symbol 为图例色块形状（系列图表与标记同步，
+        # 饼 / 环形 / 极地为切片，统一 circle = 既有圆角色块）。
+        items: List[Tuple[str, Color, str]] = []
         if self.type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.POLAR_AREA):
             data = self._datasets[0].get("data", []) if self._datasets else []
             items = [
-                (self._labels[i] if i < len(self._labels) else f"#{i + 1}", self._get_slice_color(i))
+                (self._labels[i] if i < len(self._labels) else f"#{i + 1}", self._get_slice_color(i), "circle")
                 for i in range(len(data))
             ]
         else:
             items = [
-                (ds.get("label", f"系列{si + 1}"), self._get_series_color(si)) for si, ds in enumerate(self._datasets)
+                (ds.get("label", f"系列{si + 1}"), self._get_series_color(si), self._series_symbol(si))
+                for si, ds in enumerate(self._datasets)
             ]
         if not items:
             return
@@ -966,7 +1063,7 @@ class Chart(Component):
         item_gap = float(legend_metrics["legend_item_gap"])
         total_w = 0
         item_widths = []
-        for label, _ in items:
+        for label, _color, _symbol in items:
             tw, _ = context.measure_text(label, font)
             w = box_size + gap + tw + item_gap
             item_widths.append(w)
@@ -976,13 +1073,17 @@ class Chart(Component):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text_secondary
         x = start_x
-        for i, (label, color) in enumerate(items):
+        for i, (label, color, symbol) in enumerate(items):
             # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
-            context.draw_rectangle(
-                Rect(x, y, box_size, box_size),
-                fill_color=color,
+            self._draw_legend_swatch(
+                context,
+                symbol,
+                x,
+                y,
+                box_size,
+                color,
                 # 图例色块圆角独立于柱圆角（F-CHART P2：bar_radius=0 时图例不应变方）
-                radius=float(legend_metrics["legend_swatch_radius"]),
+                float(legend_metrics["legend_swatch_radius"]),
             )
             tw, th = context.measure_text(label, font)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
@@ -1088,15 +1189,20 @@ class Chart(Component):
             if self.show_dots:
                 dot_r = max(2, self.line_width + 1)
                 bg_color = self._surface_color()
+                symbol = self._series_symbol(si)
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)
                     r = dot_r + 3 if is_hovered else dot_r
-                    context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
-                    inner_r = max(1, r - 1.5)
-                    context.draw_ellipse(
-                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
-                    )
+                    if symbol == "circle":
+                        context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
+                        inner_r = max(1, r - 1.5)
+                        context.draw_ellipse(
+                            Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
+                        )
+                    else:
+                        # 可访问性（F-CHART-18）：不同系列用形状标记，颜色不再是唯一通道
+                        self._draw_marker(context, symbol, px, py, r, pt_color)
 
     # ==================== 控制线 ====================
 
@@ -1516,15 +1622,20 @@ class Chart(Component):
             if self.show_dots:
                 dot_r = max(2, self.line_width + 1)
                 bg_color = self._surface_color()
+                symbol = self._series_symbol(si)
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)
                     r = dot_r + 3 if is_hovered else dot_r
-                    context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
-                    inner_r = max(1, r - 1.5)
-                    context.draw_ellipse(
-                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
-                    )
+                    if symbol == "circle":
+                        context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
+                        inner_r = max(1, r - 1.5)
+                        context.draw_ellipse(
+                            Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
+                        )
+                    else:
+                        # 可访问性（F-CHART-18）：雷达系列同样使用形状标记
+                        self._draw_marker(context, symbol, px, py, r, pt_color)
             if self.show_values:
                 val_font = self._theme_font("xs")
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
@@ -1662,6 +1773,8 @@ class Chart(Component):
         for si, xy_data in enumerate(xy_data_list):
             # ✅ _get_series_color 已返回 Color 实例
             pt_color = self._get_series_color(si)
+            # 可访问性（F-CHART-18）：散点系列使用不同形状标记
+            symbol = self._series_symbol(si)
             for pi, pt in enumerate(xy_data):
                 if not isinstance(pt, dict):
                     continue
@@ -1671,7 +1784,10 @@ class Chart(Component):
                 self._cached_scatter_points[(si, pi)] = (px, py)
                 is_hovered = self._hover_point == (si, pi)
                 dot_r = 6 if is_hovered else 4
-                context.draw_ellipse(Rect(px - dot_r, py - dot_r, dot_r * 2, dot_r * 2), pt_color)
+                if symbol == "circle":
+                    context.draw_ellipse(Rect(px - dot_r, py - dot_r, dot_r * 2, dot_r * 2), pt_color)
+                else:
+                    self._draw_marker(context, symbol, px, py, dot_r, pt_color)
                 if self.show_values:
                     val_font = self._theme_font("xs")
                     # ✅ theme_manager.current_theme.X 已是 Color 实例

@@ -4,12 +4,16 @@ For 列表渲染组件
 """
 
 import inspect
+import math
 from typing import Any, Callable, Dict, Optional, cast
 
+from ...core import Rect
 from ...core.logger import logger
 from ...core.reactive import Owner, create_effect, untrack
 from ...core.store import is_store, unwrap
+from ...theme import theme_manager
 from ..core import Component
+from ..motion import MotionValue
 from ._base import layout_vertical_stack
 
 
@@ -71,6 +75,14 @@ class For(Component):
 
     each 是 property，传入响应式数据源时基类自动绑定。
 
+    新增行高亮（``highlight_new``，审计 §4.10 建议）：
+    聊天消息 / 实时日志 / 任务流等「新内容到达」场景需要让用户注意到新增行。
+    开启后，列表结构更新时**新增**的行（key 首次出现）在挂载时绘制
+    ``primary_bg`` 渐隐高亮（``highlight_duration`` 秒，走 ``MotionValue`` +
+    motion token；动效 reduced / off 时直接落终值、不注册动画帧）。
+    key 复用 / 数据更新不重复高亮；首次填充（mount）与 builder / key 变化引起的
+    整体重建不触发；默认关闭 = 零视觉变化。
+
     空列表占位：使用 Show 组件控制，条件须用 create_memo 派生
     （普通 lambda 不是响应式值，传给 when 会按静态真值处理、永不更新）：
         is_empty = create_memo(lambda: len(todos()) == 0)
@@ -108,6 +120,11 @@ class For(Component):
     _key_fn: Optional[Callable[[Any], Any]]
     _accepts_index_cache: Optional[bool]
     _store_cleanup: Optional[Callable[[], None]]
+    # 新增行高亮（highlight_new）状态
+    _highlight_new: bool
+    _highlight_duration: float
+    _highlights_armed: bool
+    _highlight_motions: Dict[Component, MotionValue]
 
     @property
     def each(self):
@@ -144,8 +161,47 @@ class For(Component):
             return
         self._key_fn = value
         if self._is_mounted:
-            self._destroy_all_children()
-            self._refresh_children()
+            self._rebuild_all_suppressing_highlights()
+
+    # ==================== 新增行高亮（highlight_new） ====================
+
+    @property
+    def highlight_new(self) -> bool:
+        """新增行是否绘制 ``primary_bg`` 渐隐高亮（默认 False = 零视觉变化）。
+
+        ``True`` 时仅对列表结构更新中**新增**的行（key 首次出现）触发一次渐隐
+        高亮；key 复用 / 数据更新、首次填充（mount）、builder / key 变化引起的
+        整体重建均不重复高亮。运行期置 ``False`` 会立即清除尚未结束的高亮。
+        """
+        return self._highlight_new
+
+    @highlight_new.setter
+    def highlight_new(self, value: bool):
+        normalized = bool(value)
+        if self._highlight_new == normalized:
+            return
+        self._highlight_new = normalized
+        if not normalized:
+            # 关闭后不得残留高亮：立即落终值并注销动画
+            self._clear_all_highlights()
+        self.request_repaint()
+
+    @property
+    def highlight_duration(self) -> float:
+        """新增行高亮渐隐时长（秒，默认 2.0；0 = 不播动画，直接落终值）。
+
+        在行新增时读取；运行期修改只影响之后新增的行（既有高亮按原时长继续）。
+        """
+        return self._highlight_duration
+
+    @highlight_duration.setter
+    def highlight_duration(self, value: float):
+        converted = float(value)
+        if not math.isfinite(converted) or converted < 0.0:
+            raise ValueError("highlight_duration 必须为 >= 0 的有限秒数")
+        if self._highlight_duration == converted:
+            return
+        self._highlight_duration = converted
 
     @property
     def builder(self):
@@ -159,8 +215,7 @@ class For(Component):
         self._accepts_index_cache = None
         if self._is_mounted:
             # 渲染函数已变化：销毁全部子组件后重建（复用逻辑会误判为"引用未变"）
-            self._destroy_all_children()
-            self._refresh_children()
+            self._rebuild_all_suppressing_highlights()
         else:
             self.request_layout()
 
@@ -169,12 +224,20 @@ class For(Component):
         each=None,
         builder: Optional[Callable[[Any, int], Component]] = None,
         key: Optional[Callable[[Any], Any]] = None,
+        highlight_new: bool = False,
+        highlight_duration: float = 2.0,
     ):
         """
         Args:
             each: 要渲染的列表数据（列表、Signal/Memo getter、Store 列表代理）
             builder: 列表项渲染函数，接收单个项（以及可选的 index）并返回 Component
             key: key 生成函数，用于复用已存在的子组件
+            highlight_new: 新增行是否绘制 ``primary_bg`` 渐隐高亮（默认 False =
+                零视觉变化）。适用于聊天消息 / 实时日志 / 任务流等「新内容到达」提示：
+                列表结构更新时新增的行（key 首次出现）在挂载时高亮并渐隐；key 复用 /
+                数据更新、首次填充与 builder / key 整体重建不重复高亮。
+            highlight_duration: 新增行高亮渐隐时长（秒，默认 2.0；0 = 不播动画直接
+                落终值）；动效 reduced / off 时同样直接落终值、不注册动画帧。
         """
         super().__init__()
 
@@ -190,12 +253,19 @@ class For(Component):
         # 每个存活 item 的子树 owner：builder 内创建的 memo/effect
         # 随行销毁（ADR 0001）
         self._item_owner_map: Dict[Any, Owner] = {}
+        # 新增行高亮：存储字段先于 setter 初始化（相等守卫会读取）
+        self._highlight_new = False
+        self._highlight_duration = 2.0
+        self._highlights_armed = False
+        self._highlight_motions: Dict[Component, MotionValue] = {}
         self.padding = 0
         self.spacing = 0
 
         # property 参数走 setter，触发响应式绑定
         if each is not None:
             self.each = each
+        self.highlight_new = highlight_new
+        self.highlight_duration = highlight_duration
 
     def _teardown_store_subscription(self) -> None:
         """取消 store 结构订阅（数据源切换/卸载时调用）"""
@@ -265,6 +335,68 @@ class For(Component):
             ) from None
         return key
 
+    # ==================== 新增行高亮 ====================
+
+    def _rebuild_all_suppressing_highlights(self) -> None:
+        """整体重建（builder / key 变化）：既有行不算新增，不触发高亮。"""
+        armed = self._highlights_armed
+        self._highlights_armed = False
+        try:
+            self._destroy_all_children()
+            self._refresh_children()
+        finally:
+            self._highlights_armed = armed
+
+    def _start_highlight(self, child: Component) -> None:
+        """为新增行启动 ``primary_bg`` 渐隐高亮（仅 key 首次出现的行）。
+
+        用 ``MotionValue`` 驱动 1 → 0 进度：动效 reduced / off、时长 0 或组件无
+        窗口时直接落终值（不注册动画帧）；动画期间每帧只 ``request_repaint``。
+        """
+        existing = self._highlight_motions.pop(child, None)
+        if existing is not None:
+            existing.dispose()
+        motion = MotionValue(self, initial=1.0, duration=self._highlight_duration, curve="leave")
+        self._highlight_motions[child] = motion
+        motion.set_target(0.0)
+        if not motion.is_animating:
+            # 降级路径（reduced / off、时长 0、无窗口）：已直接落终值，无需保留状态
+            motion.dispose()
+            self._highlight_motions.pop(child, None)
+
+    def _clear_highlight(self, child: Optional[Component]) -> None:
+        """停止并注销单行高亮（行被移除 / 整体销毁时调用）。"""
+        if child is None:
+            return
+        motion = self._highlight_motions.pop(child, None)
+        if motion is not None:
+            motion.dispose()
+
+    def _clear_all_highlights(self) -> None:
+        """停止并注销全部高亮（运行期关闭 highlight_new / 卸载时调用）。"""
+        for motion in self._highlight_motions.values():
+            motion.dispose()
+        self._highlight_motions.clear()
+
+    def _paint_highlight(self, context, child: Component) -> None:
+        """在子组件下方绘制渐隐高亮（绘制期属性，逐帧只 request_repaint）。"""
+        motion = self._highlight_motions.get(child)
+        if motion is None:
+            return
+        progress = max(0.0, min(1.0, motion.value))
+        if progress <= 0.0:
+            # 渐隐结束（或降级直接落终值）：释放 controller，后续帧零开销
+            if not motion.is_animating:
+                motion.dispose()
+                self._highlight_motions.pop(child, None)
+            return
+        theme = theme_manager.current_theme
+        context.draw_rectangle(
+            Rect(0, child.offset_y, self.width, child.height),
+            fill_color=theme.primary_bg.with_alpha(progress),
+            radius=float(theme.border_radius_sm),
+        )
+
     def _rebuild_children(self, items):
         """根据列表数据重建子组件，使用 key + 引用相等性 + index 决定复用或重渲染
 
@@ -319,6 +451,7 @@ class For(Component):
             else:
                 # 新增或数据更新：卸载旧子组件并重新渲染
                 if existing_child is not None and hasattr(existing_child, "unmount"):
+                    self._clear_highlight(existing_child)
                     existing_child.unmount()
                 old_owner = self._item_owner_map.get(item_key)
                 if old_owner is not None:
@@ -335,6 +468,9 @@ class For(Component):
                 assert built is not None and built_owner is not None
                 child, owner = built, built_owner
                 self.add_child(child)
+                # 仅「新增行」（key 首次出现）触发高亮：key 复用 / 数据更新不重复
+                if existing_child is None and self._highlight_new and self._highlights_armed:
+                    self._start_highlight(child)
 
             new_item_map[item_key] = child
             new_source_map[item_key] = item_source
@@ -348,7 +484,9 @@ class For(Component):
         removed_keys = old_keys - new_keys
 
         for key in removed_keys:
-            self.remove_child(self._item_map[key])
+            removed_child = self._item_map[key]
+            self._clear_highlight(removed_child)
+            self.remove_child(removed_child)
             self._release_subtree_owner(self._item_owner_map.get(key))
 
         self._item_map = new_item_map
@@ -361,6 +499,7 @@ class For(Component):
 
     def _destroy_all_children(self):
         """销毁全部子组件，用于渲染函数变化时的强制重建"""
+        self._clear_all_highlights()
         for child in list(self._children):
             self.remove_child(child)
         for owner in self._item_owner_map.values():
@@ -373,12 +512,18 @@ class For(Component):
 
     def mount(self):
         super().mount()
-        # mount 时首次构建（此时 _is_mounted 已为 True；store 数据源建立结构订阅）
-        self._refresh_children()
+        # mount 时首次构建（此时 _is_mounted 已为 True；store 数据源建立结构订阅）。
+        # 首次填充不算「新增行」：不触发 highlight_new 高亮。
+        self._highlights_armed = False
+        try:
+            self._refresh_children()
+        finally:
+            self._highlights_armed = True
 
     def unmount(self):
         self._teardown_store_subscription()
         self._destroy_all_children()
+        self._highlights_armed = False
         super().unmount()
 
     def layout(self, constraints):
@@ -391,4 +536,6 @@ class For(Component):
 
     def render(self, context):
         for child in self._children:
+            if self._highlight_motions:
+                self._paint_highlight(context, child)
             child.paint(context)

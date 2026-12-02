@@ -8,16 +8,58 @@ from typing import List, Optional, Tuple, Union
 from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import Theme, theme_manager
 from .._component_tokens import surface_colors
 from .._metrics import card_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CardVariant
-from ..layouts import Column, Container
+from ..layouts import Column, Container, Positioned, Stack
 from ..motion import MotionValue, lerp_color
 from .divider import Divider
 from .text import Text
+
+
+class _CardLoadingOverlay(Component):
+    """Card loading 内容区占位层（F-DA-20）。
+
+    不透明主题表面 + 全尺寸 Skeleton：加载中盖住真实内容（内容保持布局以维持
+    卡片尺寸），同时在命中的最上层拦截点击 / hover；Skeleton 只占位不参与命中。
+    """
+
+    def __init__(self, skeleton: Component, **kwargs):
+        super().__init__(**kwargs)
+        self._skeleton = skeleton
+        self.add_child(skeleton)
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        """占位层首选尺寸 = Skeleton 规划尺寸（无内容 body 的纯 loading 卡片用）。"""
+        width, height = self._skeleton.get_preferred_size()
+        return (float(width), float(height))
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        max_w = constraints.max_width
+        max_h = constraints.max_height
+        if max_w == float("inf") or max_h == float("inf"):
+            # 无界维度（如 Column 自由布局阶段）回退骨架首选尺寸，避免占位层塌成 0
+            pref_w, pref_h = self._skeleton.get_preferred_size()
+            if max_w == float("inf"):
+                max_w = float(pref_w)
+            if max_h == float("inf"):
+                max_h = float(pref_h)
+        self.width, self.height = constraints.constrain(max_w, max_h)
+        sk_w, sk_h = self._skeleton.layout(BoxConstraints.tight(self.width, self.height))
+        self._skeleton.set_bounds_internal(0, 0, sk_w, sk_h)
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        context.draw_rectangle(
+            Rect(0, 0, self.width, self.height),
+            fill_color=theme_manager.current_theme.bg_container,
+            border_color=None,
+        )
+        self._skeleton.paint(context)
 
 
 class Card(Component):
@@ -37,8 +79,10 @@ class Card(Component):
     - 支持卡片头部和内容区域
     - 支持 outlined（边框）/ borderless 外观
     - hoverable 悬停阴影
+    - loading 态用 Skeleton 占位（保持卡片尺寸，内容不可见 / 不接收交互）
     - 支持自定义内边距
     - 支持圆角
+    - disabled 视觉（表面 fill_quaternary + 边框 border_disabled，不灰化内容语义色）
 
     用法：
         Card(
@@ -57,7 +101,9 @@ class Card(Component):
     hoverable = reactive_attr(default=False, invalidates="repaint")
     _variant: CardVariant
     _loading: bool
-    _loading_view: Optional[Component]
+    _loading_view: Optional[Component]  # loading 占位 Skeleton（loading_size 度量为 avatar 尺寸）
+    _loading_overlay: Optional[Component]  # 内容区 Stack 内的 Positioned 覆盖层（隐藏时=非 loading）
+    _body: Optional[Component]
     _hovered: bool
     _cover: Optional[Component]
     _extra: Optional[Component]
@@ -84,7 +130,7 @@ class Card(Component):
 
     @property
     def loading(self) -> bool:
-        """loading 遮罩（半透明覆盖 + 旋转指示器）。"""
+        """loading 态：内容区替换为 Skeleton 占位（保持尺寸，内容不可见 / 不接收交互）。"""
         return self._loading
 
     @loading.setter
@@ -93,20 +139,25 @@ class Card(Component):
         if self._loading == value:
             return
         self._loading = value
-        if value:
-            self._ensure_loading_view()
-        if self._loading_view is not None:
-            self._loading_view.spinning = value  # type: ignore[attr-defined]
+        if self._loading_overlay is not None:
+            # 有内容 body：只切换占位覆盖层，真实内容保持布局（尺寸不变）
+            self._loading_overlay.visible = value
+        elif self._body is None:
+            # 无内容 body：加载态需插入 / 移除占位容器，走整体重建
+            self._rebuild()
         self.request_layout()
+        self.request_repaint()
 
-    def _ensure_loading_view(self) -> Component:
-        if self._loading_view is None:
-            from ..feedback.loading import Spin
+    def _make_loading_skeleton(self) -> Component:
+        """创建 loading 占位 Skeleton（avatar 尺寸消费 ``Card.loading_size`` 度量）。"""
+        # display → feedback 延迟导入：避免 display/__init__ 期间的包循环
+        from ..feedback.skeleton import Skeleton
 
-            view = Spin(size=card_metrics()["loading_size"])
-            self._loading_view = view
-            self.add_child(view)
-        return self._loading_view
+        return Skeleton(
+            avatar={"size": float(card_metrics()["loading_size"])},
+            title=True,
+            paragraph={"rows": 2},
+        )
 
     @property
     def extra(self) -> Optional[Component]:
@@ -270,7 +321,7 @@ class Card(Component):
             actions: 底部操作区组件列表
             children: 内容子组件列表（与 child 二选一；children 纵向排列）
             hoverable: 悬停时高亮边框
-            loading: loading 遮罩态
+            loading: loading 态（内容区用 Skeleton 占位，内容不可见 / 不接收交互）
         """
         super().__init__(**kwargs)
 
@@ -296,6 +347,8 @@ class Card(Component):
         self._content_children = list(children or [])
         self._loading = False
         self._loading_view = None
+        self._loading_overlay = None
+        self._body = None
         self._hovered = False
         # 当前子树烘焙时的主题实例（切主题后需重建，见 on_mount/_on_theme_changed）
         self._built_theme: Optional[Theme] = None
@@ -351,18 +404,20 @@ class Card(Component):
             # antd Card 头部分隔线与内容贴合，无上下间距
             column_children.append(Divider(margin_vertical=0))
 
-        if self._child:
-            content_container = Container(
-                child=self._child,
-                padding=self.effective_padding,
+        body: Optional[Component] = self._child
+        if body is None and self._content_children:
+            body = Column(
+                children=list(self._content_children), spacing=card_metrics()["content_gap"], padding=0
             )
-            column_children.append(content_container)
-        elif self._content_children:
-            content_container = Container(
-                child=Column(children=list(self._content_children), spacing=card_metrics()["content_gap"], padding=0),
-                padding=self.effective_padding,
-            )
-            column_children.append(content_container)
+        self._body = body
+        if body is not None:
+            column_children.append(self._build_body_container(body))
+        elif self._loading:
+            # 无内容 body 的纯 loading 卡片：占位层直接作为内容区
+            column_children.append(self._build_body_container(None))
+        else:
+            self._loading_view = None
+            self._loading_overlay = None
 
         if self._actions:
             from ..layouts import Row
@@ -383,6 +438,7 @@ class Card(Component):
 
         old_root = self._root
         outlined = self._variant is CardVariant.OUTLINED
+        theme = theme_manager.current_theme
         new_root = Container(
             child=Column(
                 children=column_children,
@@ -390,9 +446,11 @@ class Card(Component):
                 padding=0,
                 cross_axis_align="stretch",
             ),
-            color=theme_manager.current_theme.bg_container,
+            color=theme.fill_quaternary if self.disabled else theme.bg_container,
             border_radius=self.effective_border_radius,
-            border_color=theme_manager.current_theme.border_secondary if outlined else None,
+            border_color=(theme.border_disabled if self.disabled else theme.border_secondary)
+            if outlined
+            else None,
             border_width=1 if outlined else 0,
         )
         if old_root is not None and old_root in self._children:
@@ -404,17 +462,45 @@ class Card(Component):
         self._root = new_root
         self._built_theme = theme_manager.current_theme
 
+    def _build_body_container(self, body: Optional[Component]) -> Container:
+        """构建内容区容器：真实内容 + loading 占位覆盖层（Stack，内容保持布局）。"""
+        skeleton = self._make_loading_skeleton()
+        self._loading_view = skeleton
+        overlay = _CardLoadingOverlay(skeleton)
+        if body is None:
+            self._loading_overlay = None
+            return Container(child=overlay, padding=self.effective_padding)
+        # Positioned 不参与 Stack 尺寸计算 → 卡片尺寸仍由真实内容决定（保持尺寸）；
+        # 覆盖层盖住内容并在命中序最上层拦截点击 / hover。
+        positioned = Positioned(child=overlay, top=0, left=0, right=0, bottom=0)
+        positioned.visible = self._loading
+        self._loading_overlay = positioned
+        return Container(
+            child=Stack(children=[body, positioned], clip_behavior=True),
+            padding=self.effective_padding,
+        )
+
     def _rebuild(self):
         self._build()
         if self.is_mounted:
             self.request_layout()
 
     def _handle_hover_enter(self, event):
-        if self.hoverable and not self._loading and not self._hovered:
-            self._hovered = True
-            self.request_repaint()
+        if self.disabled:
+            # disabled：不显示手型、不进入 hover 视觉（交互全部闸门）
+            self.set_cursor(CursorType.NO)
+            return
+        interactive = self.hoverable or self.on_click is not None
+        if interactive and not self._loading:
+            self.set_cursor(CursorType.HAND)
+            if self.hoverable and not self._hovered:
+                self._hovered = True
+                self.request_repaint()
+        else:
+            self.set_cursor(CursorType.ARROW)
 
     def _handle_hover_leave(self, event):
+        self.set_cursor(CursorType.ARROW)
         if self._hovered:
             self._hovered = False
             self.request_repaint()
@@ -441,15 +527,6 @@ class Card(Component):
         self._root.set_bounds_internal(0, 0, w, h)
         self.width = w
         self.height = h
-        if self._loading_view is not None and self._loading_view.visible:
-            loading_size = float(card_metrics()["loading_size"])
-            if getattr(self._loading_view, "size", None) != loading_size:
-                # 主题切换后组件覆盖的 loading_size 也要生效（视图可能早于切换创建）
-                setattr(self._loading_view, "size", int(loading_size))
-            spin_w, spin_h = self._loading_view.layout(BoxConstraints.tight(loading_size, loading_size))
-            self._loading_view.set_bounds_internal(
-                (self.width - spin_w) / 2, (self.height - spin_h) / 2, spin_w, spin_h
-            )
         return (w, h)
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -462,14 +539,35 @@ class Card(Component):
         return shadow_group_bounds(self.width, self.height, group="light")
 
     def _sync_hover_motion(self) -> None:
-        """把 hoverable / loading / hovered 状态同步为过渡目标（render 首行调用）。"""
-        target = 1.0 if (self.hoverable and self._hovered and not self._loading) else 0.0
+        """把 hoverable / loading / disabled / hovered 状态同步为过渡目标（render 首行调用）。"""
+        target = (
+            1.0 if (self.hoverable and self._hovered and not self._loading and not self.disabled) else 0.0
+        )
         self._hover_motion.set_target(target)
+
+    def _sync_disabled_style(self) -> None:
+        """disabled 视觉（F-DA-29）：表面 ``fill_quaternary`` + 边框 ``border_disabled``。
+
+        只改表面 / 边框，不灰化卡片内语义色（AGENTS §6 / §10）；运行期切 disabled
+        也即时生效（root 是在构造 / 主题切换时烘焙的表面，这里按当前状态同步）。
+        """
+        if self._root is None:
+            return
+        theme = theme_manager.current_theme
+        disabled = self.disabled
+        desired_bg = theme.fill_quaternary if disabled else theme.bg_container
+        if self._root.bg_color != desired_bg:
+            self._root.bg_color = desired_bg
+        if self._variant is CardVariant.OUTLINED:
+            desired_border = theme.border_disabled if disabled else theme.border_secondary
+            if self._root.border_color != desired_border:
+                self._root.border_color = desired_border
 
     def render(self, context: IGraphicsContext):
         if not self._root:
             return
 
+        self._sync_disabled_style()
         self._sync_hover_motion()
         # antd Card hoverable：box-shadow / border-color 0.2s 过渡（绘制期插值）
         hover_progress = max(0.0, min(1.0, self._hover_motion.value))
@@ -503,14 +601,8 @@ class Card(Component):
                 radius=self.effective_border_radius,
             )
 
-        if self._loading:
-            context.draw_rectangle(
-                Rect(0, 0, self.width, self.height),
-                fill_color=theme_manager.current_theme.bg_container.with_alpha(200),
-                radius=self.effective_border_radius,
-            )
-            if self._loading_view is not None and self._loading_view.visible:
-                self._loading_view.paint(context)
+        # loading 占位由内容区 Stack 的覆盖层负责（保持尺寸 + 拦截命中），
+        # 这里不再绘制半透明遮罩 / 旋转指示器（F-DA-20）。
 
     def _on_theme_changed(self, theme_name: str):
         """主题切换：重建内部子树（复用用户 child，不丢用户组件状态）。"""
@@ -519,6 +611,10 @@ class Card(Component):
     def find_component_at(self, x, y):
         if not self._root:
             return None
+        if self.disabled:
+            # disabled：内容不可交互（命中停在卡片自身，用于 not-allowed 光标与视觉）
+            return self if self.contains_point(x, y) else None
+        # loading：命中由内容区最上层的占位覆盖层拦截（内容不可点击 / hover）
         return self._root.find_component_at(x, y)
 
     @property

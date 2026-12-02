@@ -3,6 +3,7 @@ Avatar 头像组件
 用图标、图片或文字展示用户信息
 """
 
+import os
 from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
@@ -13,6 +14,12 @@ from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import AvatarShape, ComponentSize
+
+# 自定义像素尺寸的字号缩放基准：按 MEDIUM 档头像尺寸与主题基准字号等比缩放（有上下限）
+# 非文件路径字符串（data URI / 网络 URL）按"可交给渲染器加载"处理，避免误判
+_NON_FILE_PREFIXES = ("data:", "http://", "https://")
+# 字节流图片的魔数前缀（无法解码时回退占位图形，F-DA-25）
+_IMAGE_MAGIC_PREFIXES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF8", b"BM", b"RIFF")
 
 
 class Avatar(Component):
@@ -41,6 +48,9 @@ class Avatar(Component):
     _text_color_value: Optional[Color]
     shape = reactive_attr(default=AvatarShape.CIRCLE, invalidates="repaint", enum=AvatarShape)
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    # src 可用性缓存（路径存在性 / 字节魔数只检查一次，避免每帧 IO）
+    _src_check_key: Optional[Union[str, bytes]]
+    _src_check_ok: bool
 
     @staticmethod
     def _normalize_color(value) -> Optional[Color]:
@@ -117,6 +127,9 @@ class Avatar(Component):
         # 手写 property 的存储字段必须先于首次赋值初始化（setter 相等守卫会读取）
         self._color_value = None
         self._text_color_value = None
+        # src 可用性缓存（None = 尚未检查）
+        self._src_check_key = None
+        self._src_check_ok = False
 
         self.text = text
         self.src = src
@@ -138,16 +151,48 @@ class Avatar(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值 > 按头像尺寸缩放 > 主题基准）。"""
+        """最终生效的字体大小（用户值 > 自定义像素尺寸按比例缩放 > size 档位默认）。
+
+        F-DA-25：``size=<像素>`` 时字号随头像尺寸等比缩放（基准 = MEDIUM 档尺寸 /
+        主题 ``font_size_base``），并夹在主题 ``font_size_xs`` ~ ``font_size_xxl`` 之间；
+        ``size`` 为组件档位时沿用三档字号映射。
+        """
         if self.font_size is not None:
             return self.font_size
         theme = theme_manager.current_theme
         size = self.effective_avatar_size
+        if isinstance(self._size, (int, float)):
+            medium_size = max(1, avatar_metrics(ComponentSize.MEDIUM)["size"])
+            scaled = int(round(size * theme.font_size_base / medium_size))
+            return max(theme.font_size_xs, min(theme.font_size_xxl, scaled))
         if size <= avatar_metrics(ComponentSize.SMALL)["size"]:
             return theme.font_size_sm
         if size >= avatar_metrics(ComponentSize.LARGE)["size"]:
             return theme.font_size_lg
         return theme.font_size_base
+
+    def _src_usable(self) -> bool:
+        """src 是否可用于绘制（无 src / 路径不存在 / 字节内容不是已知图片 → False）。
+
+        图片加载失败无法从 ``draw_image`` 获知（渲染器内部静默回退），这里在渲染前
+        做一次廉价校验（结果按 src 值缓存），失败时绘制主题色占位图形（F-DA-25）。
+        """
+        src = self.src
+        if src is None:
+            return False
+        if self._src_check_key is src or self._src_check_key == src:
+            return self._src_check_ok
+        usable = True
+        if isinstance(src, bytes):
+            usable = any(src.startswith(prefix) for prefix in _IMAGE_MAGIC_PREFIXES)
+        elif not src.startswith(_NON_FILE_PREFIXES):
+            try:
+                usable = os.path.isfile(src)
+            except OSError:
+                usable = False
+        self._src_check_key = src
+        self._src_check_ok = usable
+        return usable
 
     @property
     def size(self) -> Optional[Union[int, ComponentSize]]:
@@ -181,7 +226,7 @@ class Avatar(Component):
         s = min(self.width, self.height)
         radius = s / 2 if self.shape is AvatarShape.CIRCLE else theme_manager.current_theme.border_radius_sm
 
-        if self.src:
+        if self._src_usable():
             if self.shape is AvatarShape.CIRCLE:
                 context.save_clip()
                 path = context.create_path()
@@ -199,27 +244,47 @@ class Avatar(Component):
             else:
                 img_rect = Rect(0, 0, s, s)
                 context.draw_image(self.src, img_rect)
-        else:
-            # 局部坐标：背景框原点为 (0, 0)
-            avatar_rect = Rect(0, 0, s, s)
-            context.draw_rectangle(
-                avatar_rect,
-                fill_color=self.effective_color,
-                border_color=None,
-                radius=radius,
+            return
+
+        # 无 src / 图片加载失败：主题色底 + 占位图形（首字母或人形），不留空白（F-DA-25）
+        avatar_rect = Rect(0, 0, s, s)
+        context.draw_rectangle(
+            avatar_rect,
+            fill_color=self.effective_color,
+            border_color=None,
+            radius=radius,
+        )
+
+        if self.text:
+            display_char = self.text[0]
+            font_size = self.effective_font_size
+            font = Font(size=font_size, weight=600)
+            text_color = self.effective_text_color
+
+            tw, th = (
+                context.measure_text(display_char, font)
+                if hasattr(context, "measure_text")
+                else (font_size * 0.6, font_size)
             )
+            # 局部坐标：文字居中于 (s/2, s/2)
+            text_rect = Rect((s - tw) / 2, (s - th) / 2, tw, th)
+            context.draw_text(display_char, text_rect, font, text_color)
+        else:
+            self._render_placeholder_graphic(context, s)
 
-            if self.text:
-                display_char = self.text[0] if self.text else ""
-                font_size = self.effective_font_size
-                font = Font(size=font_size, weight=600)
-                text_color = self.effective_text_color
-
-                tw, th = (
-                    context.measure_text(display_char, font)
-                    if hasattr(context, "measure_text")
-                    else (font_size * 0.6, font_size)
-                )
-                # 局部坐标：文字居中于 (s/2, s/2)
-                text_rect = Rect((s - tw) / 2, (s - th) / 2, tw, th)
-                context.draw_text(display_char, text_rect, font, text_color)
+    def _render_placeholder_graphic(self, context: IGraphicsContext, s: float) -> None:
+        """绘制人形占位图形（纯矢量、颜色取主题文字色，跨平台一致）。"""
+        tint = self.effective_text_color
+        head_size = s * 0.30
+        context.draw_ellipse(
+            Rect((s - head_size) / 2, s * 0.16, head_size, head_size),
+            fill_color=tint,
+        )
+        shoulder_w = s * 0.56
+        shoulder_h = s * 0.30
+        context.draw_rectangle(
+            Rect((s - shoulder_w) / 2, s * 0.56, shoulder_w, shoulder_h),
+            fill_color=tint,
+            border_color=None,
+            radius=shoulder_w / 2,
+        )

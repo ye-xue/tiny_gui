@@ -7,10 +7,11 @@ from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._component_tokens import surface_colors
-from ...._empty_state import EMPTY_DESCRIPTION
+from ...._empty_state import EMPTY_DESCRIPTION, EMPTY_IMAGE
 from ...._focus_ring import focus_ring_bounds, paint_focus_ring
 from ...._metrics import table_metrics
-from ....core import BoxConstraints
+from ....attributes import reactive_attr
+from ....core import BoxConstraints, Component
 from ....enums import (
     TableCellType,
     TableColumnAlign,
@@ -23,6 +24,52 @@ from ..column import TableColumn
 if TYPE_CHECKING:
     from ....feedback.tooltip import Tooltip
     from .._typing import VirtualTableHost
+
+
+#: 默认空态「下一步」引导（GUIDE_design §3.4：空态要说清「为什么空」与「下一步」，
+#: 不能只有一句「暂无数据」）。与 ``ui/_empty_state.create_empty_view`` 的
+#: ``details`` 槽位语义一致（F-TB-16）。
+DEFAULT_EMPTY_NEXT_STEP = "调整筛选条件或添加数据后可显示"
+
+
+def _parse_empty_tip_content(empty_tip: Any) -> Tuple[str, Optional[str], Optional[str]]:
+    """把 ``empty_tip`` 解析为 ``(主文案, 次级说明, 图形)``（F-TB-16）。
+
+    与 ``ui/_empty_state.create_empty_view`` 的「说明 + 下一步」语义对齐：
+    ``None`` 用默认文案 + 默认下一步引导；``str`` 为主文案；``dict`` 支持
+    ``text`` / ``details`` / ``icon``（缺省 ``icon`` 用默认图形，显式
+    ``icon=None`` 不绘制图形，与 ``draw_empty_state`` 契约一致）。
+    绘制期读取，运行期修改 ``empty_tip`` 下一帧即生效。
+
+    Returns:
+        ``(description, details, image)``；``image`` 为 ``None`` 表示不绘制图形。
+    """
+    if empty_tip is None:
+        return EMPTY_DESCRIPTION, DEFAULT_EMPTY_NEXT_STEP, EMPTY_IMAGE
+    if isinstance(empty_tip, str):
+        return empty_tip, None, EMPTY_IMAGE
+    if isinstance(empty_tip, dict):
+        raw_text = empty_tip.get("text", EMPTY_DESCRIPTION)
+        description = raw_text if isinstance(raw_text, str) and raw_text else EMPTY_DESCRIPTION
+        raw_details = empty_tip.get("details")
+        details = raw_details if isinstance(raw_details, str) and raw_details else None
+        if "icon" in empty_tip:
+            raw_icon = empty_tip.get("icon")
+            image = raw_icon if isinstance(raw_icon, str) and raw_icon else None
+        else:
+            image = EMPTY_IMAGE
+        return description, details, image
+    return EMPTY_DESCRIPTION, DEFAULT_EMPTY_NEXT_STEP, EMPTY_IMAGE
+
+
+def _empty_tip_extra(empty_tip: Any) -> Optional[Component]:
+    """从 ``empty_tip`` dict 取 ``extra`` 操作组件（非组件值忽略；F-TB-16）。"""
+    if not isinstance(empty_tip, dict):
+        return None
+    extra = empty_tip.get("extra")
+    if isinstance(extra, Component):
+        return extra
+    return None
 
 
 class VirtualTableRenderMixin:
@@ -41,8 +88,16 @@ class VirtualTableRenderMixin:
     _row_offsets_cache: Optional[List[float]]
     _stripe: bool
     _tooltip_hovered_cell: Optional[Tuple[int, int]]
+    # 空态 extra 操作子组件（F-TB-16；由 _sync_empty_extra_view 维护）
+    _empty_extra: Optional[Component]
     max_scroll: float
     scroll_offset: float
+
+    # ===== 容器表面（F-TB-12）=====
+    # 默认 None = 不绘制（视觉零变化）；只重绘、不参与布局 / 命中。
+    # 样式参数由组件构造器写入，render / 测试统一经 effective_border_radius 读取。
+    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
 
     @property
     def stripe(self: Any) -> bool:
@@ -61,6 +116,18 @@ class VirtualTableRenderMixin:
     def bordered(self: Any, value: bool):
         self._border = value
         self.request_repaint()
+
+    @property
+    def effective_border_radius(self: Any) -> float:
+        """容器表面圆角（F-TB-12）：显式 ``border_radius`` 优先，否则主题 lg。
+
+        ``border_radius=0`` 是显式直角（不回退到主题值）；默认 None 时取
+        ``theme.border_radius_lg``（表面角色，与 Card 一致）。
+        """
+        explicit = self.border_radius
+        if explicit is not None:
+            return float(explicit)
+        return float(theme_manager.current_theme.border_radius_lg)
 
     @property
     def row_height(self: Any) -> float:
@@ -516,6 +583,10 @@ class VirtualTableRenderMixin:
     def _get_col_at(self: "VirtualTableHost", local_x: float) -> int:
         """根据相对坐标定位列索引（冻结列固定、非冻结列随水平滚动）
 
+        命中优先级与绘制 z 序一致：左冻结列 → 右冻结列 → 滚动列。右冻结列
+        在视觉上覆盖滚动列，必须优先命中，否则右冻结区域内的 hover / 点击 /
+        Tooltip 会被判给被盖住的滚动列（F-TB-14 同源问题）。
+
         Args:
             local_x: 相对组件左上角的 x 坐标
         Returns:
@@ -523,13 +594,19 @@ class VirtualTableRenderMixin:
         """
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         starts = self._col_x_starts(col_widths)
-        frozen = max(0, min(self._frozen_col_count, len(col_widths)))
+        n = len(col_widths)
+        frozen = max(0, min(self._frozen_col_count, n))
+        right_count = max(0, min(getattr(self, "_right_frozen_col_count", 0), n - frozen))
         # 冻结列覆盖在非冻结区之上，必须优先命中
         for i in range(frozen):
             w = col_widths[i]
             if w > 0 and starts[i] <= local_x < starts[i] + w:
                 return i
-        for i in range(frozen, len(col_widths)):
+        for i in range(n - 1, n - right_count - 1, -1):
+            w = col_widths[i]
+            if w > 0 and starts[i] <= local_x < starts[i] + w:
+                return i
+        for i in range(frozen, n - right_count):
             w = col_widths[i]
             if w > 0 and starts[i] <= local_x < starts[i] + w:
                 return i
@@ -891,12 +968,11 @@ class VirtualTableRenderMixin:
         )
 
         if needs_tooltip:
-            # 计算单元格中心 x 和顶部 y（参考 VTable：tooltip 显示在单元格上方）
-            h_offset = self._get_h_scroll_offset()
-            cx = -h_offset
-            for i in range(col_idx):
-                cx += col_widths[i]
-            cell_center_x = cx + col_width / 2
+            # F-TB-14：锚点必须按「单元格 + 冻结列绘制偏移」计算（与视觉矩形同源）。
+            # 冻结列固定贴边、非冻结列随水平滚动，统一复用 _col_x_starts；旧的
+            # 「-h_offset 逐列累加」算法在左 / 右冻结列上会错位。
+            starts = self._col_x_starts(col_widths)
+            cell_center_x = starts[col_idx] + col_width / 2
             cell_top_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
             self._show_tooltip(text, cell_center_x, cell_top_y)
             self._tooltip_hovered_cell = (row_idx, col_idx)
@@ -947,11 +1023,9 @@ class VirtualTableRenderMixin:
         # 标题与被截断后的文本不同 → 需要 tooltip
         if title != truncated:
             if self._header_tooltip_col != col_idx:
-                h_offset = self._get_h_scroll_offset()
-                cx = -h_offset
-                for i in range(col_idx):
-                    cx += col_widths[i]
-                cell_center_x = cx + col_width / 2
+                # F-TB-14：表头 tooltip 锚点与表头视觉矩形同源（含冻结列偏移）
+                starts = self._col_x_starts(col_widths)
+                cell_center_x = starts[col_idx] + col_width / 2
                 cell_top_y = 0  # 表头顶部
                 self._show_tooltip(title, cell_center_x, cell_top_y)
                 self._header_tooltip_col = col_idx
@@ -1272,7 +1346,13 @@ class VirtualTableRenderMixin:
 
         口径与 ``_body_clip`` 一致：排除表头、表尾汇总行与水平滚动条；
         状态视图自身尺寸取 tight 约束（Center 铺满 body，内部 Spin / Alert 居中）。
+
+        空态主体仍是绘制型；若 ``empty_tip`` 配置了 ``extra`` 操作组件
+        （F-TB-16），在这里同步并布局，保证其命中 / 绘制与空态文案同源。
         """
+        host: Any = self
+        host._sync_empty_extra_view()
+        host._layout_empty_extra_view()
         view = self._state_view
         if view is None:
             return
@@ -1285,6 +1365,15 @@ class VirtualTableRenderMixin:
     # ===== 渲染 =====
 
     def render(self: "VirtualTableHost", context: IGraphicsContext):
+        # F-TB-12：容器表面。显式 background_color 时在行内容之前绘制圆角底
+        # （默认 None 不绘制 → 视觉零变化）；不改变布局 / 命中。
+        background_color = getattr(self, "background_color", None)
+        if background_color is not None:
+            context.draw_rectangle(
+                Rect(0.0, 0.0, self.width, self.height),
+                fill_color=background_color,
+                radius=float(getattr(self, "effective_border_radius", 0.0)),
+            )
         # disabled 只禁交互：进入禁用态时清理残留的 hover 行高亮（F-TB-07）。
         # 仅清交互锚点，不触碰选中 / 斑马纹等语义底色（AGENTS §6）。
         if self.disabled and (self._hovered_row != -1 or self._hovered_col != -1):
@@ -1328,6 +1417,11 @@ class VirtualTableRenderMixin:
 
         # 2. 空 / 加载 / 错误状态（优先级 loading > error > 空态；状态视图在行之上、
         #    边框之下绘制：error 用容器底色遮住陈旧行，loading 保留行仅叠加指示器）
+        #    空态 extra 操作组件（F-TB-16）在绘制期同步：首次挂载需补一帧布局，
+        #    与 Chart 状态视图「绘制期切换 → 补 request_layout」策略一致。
+        host: Any = self
+        if host._sync_empty_extra_view():
+            self.request_layout()
         if self._state_view is not None:
             self._render_state_view(context)
         elif self._get_total_row_count() == 0:
@@ -1399,9 +1493,13 @@ class VirtualTableRenderMixin:
             cx += col_widths[i]
 
     def _render_summary_background(self: "VirtualTableHost", context: IGraphicsContext, summary_y: float):
-        """绘制汇总行背景和顶部边框"""
+        """绘制汇总行背景和顶部边框。
+
+        F-TB-11：表尾是「表内填充」而非页面底，底色取中性填充 token
+        ``fill_secondary``（不再用页面级 ``bg_layout``）。
+        """
         summary_rect = Rect(0, summary_y, self.width, self._summary_height)
-        bg_color = theme_manager.current_theme.bg_layout
+        bg_color = theme_manager.current_theme.fill_secondary
         context.draw_rectangle(summary_rect, fill_color=bg_color)
 
         border_color = theme_manager.current_theme.border_secondary
@@ -2069,67 +2167,152 @@ class VirtualTableRenderMixin:
         view.paint(context)
         context.restore_clip()
 
+    # ===== 空态 extra 操作组件（F-TB-16）=====
+
+    def _sync_empty_extra_view(self: Any) -> bool:
+        """同步空态 ``extra`` 操作子组件；返回是否发生增删（调用方需补一次布局）。
+
+        空态主体仍是绘制型（既有 ``_state_view is None`` 契约不变）；只有
+        dict ``empty_tip["extra"]`` 需要真实组件承载点击 / 焦点时才挂为子组件。
+        数据恢复 / ``show_empty=False`` / 状态视图激活时自动摘除。
+
+        ``extra`` 必须是未挂载的新组件实例（与 add_child 的跨父约束一致）；
+        已经属于其它父组件的实例会被忽略（不迁移归属）。
+        """
+        desired: Optional[Component] = None
+        if self._show_empty and self._state_view is None and self._get_total_row_count() == 0:
+            candidate = _empty_tip_extra(getattr(self, "_empty_tip", None))
+            if candidate is not None and (candidate.parent is None or candidate.parent is self):
+                desired = candidate
+        current: Optional[Component] = getattr(self, "_empty_extra", None)
+        if desired is current:
+            return False
+        self._empty_extra = desired
+        if current is not None and current.parent is self:
+            self.remove_child(current)
+        if desired is not None:
+            self.add_child(desired)
+        return True
+
+    def _layout_empty_extra_view(self: Any) -> None:
+        """按「图形 → 主文案 → 下一步说明 → 操作」序列居中对齐空态 extra 组件。
+
+        几何口径与 ``_render_empty_tip`` 共用主题令牌（``font_size_xxl`` /
+        ``font_size_lg`` / ``font_size_sm`` / ``spacing_xs``），保证文字与操作
+        按钮的视觉序列同源；所有绘制由 render 侧裁剪到 body 可视矩形内。
+        """
+        extra: Optional[Component] = getattr(self, "_empty_extra", None)
+        if extra is None:
+            return
+        _description, details, image = _parse_empty_tip_content(getattr(self, "_empty_tip", None))
+        theme = theme_manager.current_theme
+        gap = float(theme.spacing_xs)
+        body_x, body_y, body_w, body_h = self._body_clip()
+        extra.layout(BoxConstraints.loose(max(1.0, body_w), max(1.0, body_h)))
+        above = 0.0
+        if image:
+            above += float(theme.font_size_xxl) + gap
+        above += float(theme.font_size_lg)
+        if details:
+            above += gap + float(theme.font_size_sm)
+        total_h = above + gap + float(extra.height)
+        start_y = body_y + max(0.0, (body_h - total_h) / 2.0)
+        extra_x = body_x + max(0.0, (body_w - float(extra.width)) / 2.0)
+        extra_y = start_y + above + gap
+        extra.set_bounds_internal(extra_x, extra_y, extra.width, extra.height)
+        extra.visible = True
+
     def _render_empty_tip(self: "VirtualTableHost", context: IGraphicsContext):
-        """渲染空数据提示（绘制型空态，不建子组件；theme 回归直接调用本方法）。
+        """渲染空数据提示（绘制型空态 + 可选 extra 操作组件；F-TB-16）。
 
         - ``show_empty=False``：完全 opt-out（零绘制）；
-        - ``empty_tip is None``：默认文案「暂无数据」（对齐 antd ``emptyText``，
-          审计 F-TB-01 要求默认非零绘制）；
-        - ``empty_tip`` 为 str：主文案；dict：``text`` / ``icon`` / ``details``；
-        - 字号：图标 ``font_size_xxl``、主文案 ``font_size_base``、次级说明
-          ``font_size_sm``；颜色取 ``text_tertiary``（令牌，禁止硬编码）；
-        - 垂直居中按 body 区（排除表头 / 表尾汇总 / 水平滚动条）。
+        - ``empty_tip is None``：默认「暂无数据」+ 下一步引导（对齐 antd
+          ``emptyText`` / ``Empty`` 的「说明 + 下一步」语义，审计 F-TB-01 /
+          F-TB-16 要求默认非零绘制且有引导）；
+        - ``empty_tip`` 为 str：主文案；dict：``text`` / ``icon`` / ``details`` /
+          ``extra``（可传操作按钮；真实子组件，可点击）；
+        - 视觉令牌同 ``Empty``：图形 ``font_size_xxl``、主文案 ``font_size_lg`` /
+          ``text_secondary``、次级说明 ``font_size_sm`` / ``text_tertiary``、
+          间距 ``spacing_xs``（禁止硬编码）；
+        - 几何：按 ``_body_clip()`` 测量并居中，主文案 / 说明矩形钳制在 body
+          宽度内，整体裁剪到表格可视矩形（修复固定 200px 文本盒越界）。
         """
         if not self._show_empty:
             return
 
-        empty_tip = self._empty_tip
-        if isinstance(empty_tip, str):
-            text: str = empty_tip
-            icon = None
-            details = None
-        elif isinstance(empty_tip, dict):
-            text = empty_tip.get("text") or EMPTY_DESCRIPTION
-            icon = empty_tip.get("icon")
-            details = empty_tip.get("details")
-        else:
-            text = EMPTY_DESCRIPTION
-            icon = None
-            details = None
-
+        description, details, image = _parse_empty_tip_content(getattr(self, "_empty_tip", None))
         theme = theme_manager.current_theme
         gap = float(theme.spacing_xs)
         icon_size = float(theme.font_size_xxl)
-        text_size = float(theme.font_size_base)
+        description_size = float(theme.font_size_lg)
         details_size = float(theme.font_size_sm)
 
-        total_h = (icon_size + gap if icon else 0.0) + text_size
+        extra = getattr(self, "_empty_extra", None)
+        extra_height = 0.0
+        extra_ready = False
+        if extra is not None:
+            extra_ready = (
+                extra.parent is self
+                and extra.visible
+                and float(extra.width) > 0
+                and float(extra.height) > 0
+            )
+            if extra_ready:
+                extra_height = float(extra.height)
+
+        total_h = 0.0
+        if image:
+            total_h += icon_size + gap
+        total_h += description_size
         if details:
             total_h += gap + details_size
+        if extra_ready:
+            total_h += gap + extra_height
 
-        body = self._body_clip()
-        center_x = body[0] + body[2] / 2
-        y = body[1] + max(0.0, (body[3] - total_h) / 2.0)
-        text_color = theme.text_tertiary
+        body_x, body_y, body_w, body_h = self._body_clip()
+        start_y = body_y + max(0.0, (body_h - total_h) / 2.0)
+        center_x = body_x + body_w / 2.0
+        max_text_w = max(1.0, body_w)
 
-        if icon:
-            icon_font = Font(size=theme.font_size_xxl)
+        context.save_clip()
+        context.clip_rect(body_x, body_y, body_w, body_h)
+        try:
+            y = start_y
+            if image:
+                icon_font = Font(size=theme.font_size_xxl)
+                icon_w = min(self._measure_text_precise(image, icon_font), max_text_w)
+                context.draw_text(
+                    image,
+                    Rect(center_x - icon_w / 2.0, y, max(icon_w, 1.0), icon_size),
+                    icon_font,
+                    theme.text_tertiary,
+                )
+                y += icon_size + gap
+
+            description_font = Font(size=theme.font_size_lg)
+            description_w = min(self._measure_text_precise(description, description_font), max_text_w)
             context.draw_text(
-                icon,
-                Rect(center_x - icon_size / 2, y, icon_size, icon_size),
-                icon_font,
-                text_color,
+                description,
+                Rect(center_x - description_w / 2.0, y, max(description_w, 1.0), description_size),
+                description_font,
+                theme.text_secondary,
             )
-            y += icon_size + gap
+            y += description_size
 
-        text_font = Font(size=theme.font_size_base)
-        context.draw_text(text, Rect(center_x - 100, y, 200, text_size), text_font, text_color)
-        y += text_size
+            if details:
+                details_font = Font(size=theme.font_size_sm)
+                details_w = min(self._measure_text_precise(details, details_font), max_text_w)
+                context.draw_text(
+                    details,
+                    Rect(center_x - details_w / 2.0, y + gap, max(details_w, 1.0), details_size),
+                    details_font,
+                    theme.text_tertiary,
+                )
 
-        if details:
-            y += gap
-            details_font = Font(size=theme.font_size_sm)
-            context.draw_text(details, Rect(center_x - 100, y, 200, details_size), details_font, text_color)
+            if extra is not None and extra_ready:
+                extra.paint(context)
+        finally:
+            context.restore_clip()
 
     def _render_borders(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""

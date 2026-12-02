@@ -8,27 +8,29 @@ Console 控制台组件
 - 内容溢出时自动显示滚动条
 - 默认自动滚动到最新内容
 - 用户交互时暂停自动滚动，手动滚到底部时恢复
+- 暂停自动滚动时右下角显示「跳到最新」轻量按钮，点击回到底部并恢复（F-CON-10）
 - 单行过长时自动换行，支持 \\n 手动换行
 """
 
 import math
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.logger import logger
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import console_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import console_metrics
+from .._metrics import console_metrics, control_metrics
 from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..enums import ConsoleType, ScrollbarMode, ScrollDirection
+from ..enums import ComponentSize, ConsoleType, ScrollbarMode, ScrollDirection
 
 #: 等宽字体族平台兜底（F-CON-06）：主题当前没有 ``font_family_mono`` token，
 #: ``Console(mono=True)`` 时优先读该 token（若后续加入），缺失则回退平台等宽族。
@@ -378,6 +380,230 @@ def _estimate_segment_count(
     return max(1, total)
 
 
+#: 「跳到最新」按钮文案（F-CON-10）：用户上滚暂停自动滚动时的可见状态与提示。
+_JUMP_TO_LATEST_LABEL = "跳到最新"
+
+
+class _JumpToLatestButton(FocusableMixin, Component):
+    """Console 右下角「跳到最新」轻量胶囊按钮（F-CON-10，内部组件）。
+
+    显隐即自动滚动「暂停 / 恢复」的可见状态：仅在用户上滚（或交互）暂停自动
+    滚动且内容溢出时显示，点击后回到底部并恢复自动滚动（见
+    :meth:`Console._sync_jump_button_visibility`）。
+
+    - 几何：高度取小档控件 ``control_metrics(ComponentSize.SMALL)["height"]``
+      （主题 token，compact 自动收缩），宽度 = 文案实测宽 + 左右控件内边距；
+      圆角取高度一半（胶囊）。不占 Console 内容布局空间——Console 在
+      ``layout()`` 末尾按右下角内缩定位，布局语义不变；
+    - 命中：视觉矩形经 :func:`expand_hit_rect` 外扩到 ``HIT_MIN_SIZE``（≥24），
+      视觉与命中分离（AGENTS §18）；
+    - 视觉：``fill_secondary`` 底 / hover ``fill_tertiary`` / 按下
+      ``fill_quaternary``，``border_secondary`` 描边；文案色默认跟随 Console
+      表面前景（暗底终端可读），hover / 聚焦用 ``primary``——全部读主题 token；
+    - 焦点：``FocusableMixin`` 统一焦点环（``paint_focus_ring``），Tab 可达，
+      Enter / Space 等价点击；
+    - 事件：鼠标按下 / 释放 / 右键在目标阶段 ``stop_propagation``，阻断冒泡到
+      Console 的文本选择逻辑，不改变滚动与选择语义。
+    """
+
+    #: 按钮文案（界面文案，允许为固定中文提示）
+    LABEL = _JUMP_TO_LATEST_LABEL
+
+    def __init__(
+        self,
+        on_activate: Optional[Callable[[], None]] = None,
+        color_provider: Optional[Callable[[], Color]] = None,
+        **kwargs,
+    ):
+        super().__init__(**kwargs)
+        self._on_activate = on_activate
+        #: 文案回退色（由 Console 注入：跟随当前终端表面亮 / 暗取前景 token）
+        self._color_provider = color_provider
+        self._hovered = False
+        self._pressed = False
+        self._text_width = 0.0
+        self._init_focusable()
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+        self.on(EventType.CONTEXT_MENU, self._handle_context_menu)
+        self.on(EventType.KEY_DOWN, self._handle_key_down)
+
+    # ==================== 尺寸（主题 token）====================
+
+    def _font(self) -> Font:
+        """按钮文案字体：小档控件字号（主题 ``font_size_sm``，compact 收缩）。"""
+        return Font(size=theme_manager.current_theme.font_size_sm, weight=400)
+
+    def _measure_label_width(self) -> float:
+        """实测文案宽度；未挂载（无渲染器）时回退到文本宽估算。"""
+        font = self._font()
+        renderer = self.renderer
+        if renderer is not None:
+            try:
+                return float(renderer.measure_text(self.LABEL, font)[0])
+            except Exception:
+                logger.warning("Console「跳到最新」按钮文案测量失败，回退估算", exc_info=True)
+        return float(estimate_text_width(self.LABEL, font.size))
+
+    def _preferred_size(self) -> Tuple[float, float]:
+        metrics = control_metrics(ComponentSize.SMALL)
+        height = float(metrics["height"])
+        # 胶囊最小宽度 = 高度（圆形下限），文案 + 左右控件内边距决定实际宽度
+        width = max(height, self._text_width + float(metrics["padding_x"]) * 2.0)
+        return (width, height)
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return self._preferred_size()
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self._text_width = self._measure_label_width()
+        width, height = constraints.constrain(*self._preferred_size())
+        self.width = width
+        self.height = height
+        return (width, height)
+
+    # ==================== 命中（视觉 / 命中分离）====================
+
+    def _hit_rect(self) -> Tuple[float, float, float, float]:
+        """局部命中矩形：视觉矩形中心外扩到 ≥24（视觉 / 布局不变）。"""
+        return expand_hit_rect(0.0, 0.0, self.width, self.height)
+
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        if not self.visible:
+            return None
+        if not contains_hit(self._hit_rect(), x, y):
+            return None
+        return self
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        if not self.visible:
+            return False
+        abs_x, abs_y = self.get_absolute_position()
+        hx, hy, hw, hh = self._hit_rect()
+        return contains_hit((abs_x + hx, abs_y + hy, hw, hh), window_mouse_x, window_mouse_y)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制（AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
+
+    # ==================== 交互 ====================
+
+    def _activate(self) -> None:
+        """触发「跳到最新」回调（显隐由 Console 在滚动状态同步时处理）。"""
+        callback = self._on_activate
+        if callback is not None:
+            callback()
+
+    def clear_interaction_state(self) -> None:
+        """清理 hover / 按下残留（隐藏时由 Console 调用，焦点环不受影响）。"""
+        if not self._hovered and not self._pressed:
+            return
+        self._hovered = False
+        self._pressed = False
+        self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
+    def _handle_mouse_enter(self, event) -> None:
+        if self.disabled:
+            return
+        self._hovered = True
+        self.set_cursor(CursorType.HAND)
+        self.request_repaint()
+
+    def _handle_mouse_leave(self, event) -> None:
+        self._hovered = False
+        self._pressed = False
+        self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
+    def _handle_mouse_down(self, event) -> None:
+        # 目标阶段阻断冒泡：Console 的按下回调不得把按钮点击当成文本选择起点
+        event.stop_propagation()
+        if self.disabled:
+            return
+        mouse = getattr(event, "mouse", None)
+        button = getattr(mouse, "button", "left")
+        if button != "left":
+            return
+        self._pressed = True
+        self.request_repaint()
+
+    def _handle_mouse_up(self, event) -> None:
+        event.stop_propagation()
+        if not self._pressed:
+            return
+        self._pressed = False
+        self.request_repaint()
+        if not self.disabled and contains_hit(self._hit_rect(), event.local_x, event.local_y):
+            self._activate()
+
+    def _handle_context_menu(self, event) -> None:
+        # 按钮上的右键不再冒泡成 Console 的复制 / 全选菜单
+        event.stop_propagation()
+
+    def _handle_key_down(self, event) -> None:
+        if self.disabled:
+            return
+        key = getattr(event, "key", None)
+        if key is None:
+            return
+        if str(getattr(key, "key_name", "")).lower() in ("enter", "space"):
+            self._activate()
+            event.stop_propagation()
+
+    # ==================== 绘制 ====================
+
+    def render(self, context: IGraphicsContext):
+        theme = theme_manager.current_theme
+        radius = self.height / 2.0
+        focused = self.is_focused()
+        active = self._pressed or self._hovered or focused
+
+        if self._pressed:
+            fill = theme.fill_quaternary
+        elif self._hovered:
+            fill = theme.fill_tertiary
+        else:
+            fill = theme.fill_secondary
+        border = theme.primary if active else theme.border_secondary
+        context.draw_rectangle(
+            Rect(0.0, 0.0, self.width, self.height),
+            fill_color=fill,
+            border_color=border,
+            border_width=1.0,
+            radius=radius,
+        )
+
+        font = self._font()
+        text_w, text_h = context.measure_text(self.LABEL, font)
+        if active:
+            text_color = theme.primary
+        elif self._color_provider is not None:
+            text_color = self._color_provider()
+        else:
+            text_color = theme.text
+        context.draw_text(
+            self.LABEL,
+            Rect(
+                (self.width - text_w) / 2.0,
+                (self.height - text_h) / 2.0,
+                text_w + 1.0,
+                text_h,
+            ),
+            font,
+            text_color,
+        )
+        # focus-visible：统一焦点环（绘制期属性，不触发布局）
+        self.paint_focus_ring(
+            context,
+            Rect(0.0, 0.0, self.width, self.height),
+            radius=radius,
+            border_width=1.0,
+        )
+
+
 class Console(FocusableMixin, Component):
     """控制台组件
 
@@ -512,6 +738,15 @@ class Console(FocusableMixin, Component):
             )
             self.add_child(self.scrollbar)
             self._sync_scrollbar_colors()
+
+        # 「跳到最新」轻量按钮（F-CON-10）：默认隐藏，用户上滚暂停自动滚动时
+        # 显示在右下角。作为子组件参与命中 / 焦点，但不占内容布局空间。
+        self._jump_button = _JumpToLatestButton(
+            on_activate=self.scroll_to_bottom,
+            color_provider=self._code_foreground,
+        )
+        self._jump_button.visible = False
+        self.add_child(self._jump_button)
 
         # 滚动条外扩命中注册在文本选择之前：同一次 MOUSE_DOWN 在目标阶段的
         # 回调按注册序执行，先判定外扩带（命中则置 claimed 并拦截），再回到
@@ -766,6 +1001,7 @@ class Console(FocusableMixin, Component):
                 self._scrollbar_hit_dragging = False
                 self._scrollbar_hovered = False
             self.set_cursor(CursorType.ARROW)
+        self._sync_jump_button_visibility()
         self.request_repaint()
 
     @property
@@ -914,15 +1150,17 @@ class Console(FocusableMixin, Component):
         self._font_calibration.clear()
         self._layout_lines.clear()
         self._line_flat_offsets.clear()
+        self._sync_jump_button_visibility()
         self.request_layout()
 
     def scroll_to_bottom(self):
-        """滚动到底部并恢复自动跟随"""
+        """滚动到底部并恢复自动跟随（同时隐藏「跳到最新」按钮）"""
         self.scroll_offset = self.max_scroll
         self._auto_scroll = True
         self._user_scrolled = False
         self._update_scrollbar()
         self._build_layout_lines()
+        self._sync_jump_button_visibility()
         self.request_repaint()
 
     #: ``_lines`` 是用户日志数据而非排版缓存：Window 的主题/DPI remeasure 清理
@@ -1010,6 +1248,7 @@ class Console(FocusableMixin, Component):
             self._user_scrolled = False
             self._auto_scroll = True
         self._build_layout_lines()
+        self._sync_jump_button_visibility()
         self.request_repaint()
 
     def _on_mouse_wheel(self, event):
@@ -1024,6 +1263,7 @@ class Console(FocusableMixin, Component):
             # 先重排（可见行升级可能改变内容总高），再同步滚动条
             self._build_layout_lines()
             self._update_scrollbar()
+            self._sync_jump_button_visibility()
             self.request_repaint()
             event.stop_propagation()
 
@@ -1036,6 +1276,42 @@ class Console(FocusableMixin, Component):
                 max(1, int(viewport_height)),
                 max(1, int(self._content_height)),
             )
+
+    # ── 「跳到最新」按钮（F-CON-10）：暂停自动滚动的可见状态 ──
+
+    def _should_show_jump_button(self) -> bool:
+        """是否显示「跳到最新」：非自动跟随、有可滚动内容且未禁用。"""
+        if self.disabled or self._auto_scroll:
+            return False
+        return self.max_scroll > 0
+
+    def _layout_jump_button(self) -> None:
+        """把按钮定位到内容区右下角（内缩主题 spacing token，不占内容布局）。"""
+        button = self._jump_button
+        button.layout(BoxConstraints(max_width=self.width, max_height=self.height))
+        inset = float(theme_manager.current_theme.spacing_xs)
+        scrollbar_width = float(self.scrollbar.fixed_size) if self.scrollbar is not None else 0.0
+        x = max(0.0, self.width - scrollbar_width - inset - button.width)
+        y = max(0.0, self.height - inset - button.height)
+        button.set_bounds_internal(x, y, button.width, button.height)
+
+    def _sync_jump_button_visibility(self) -> None:
+        """同步「跳到最新」按钮显隐：按钮就是暂停 / 恢复自动滚动的可见反馈。"""
+        button = getattr(self, "_jump_button", None)
+        if button is None:
+            return
+        show = self._should_show_jump_button()
+        if button.visible == show:
+            return
+        button.visible = show
+        if show:
+            return
+        # 隐藏时清理 hover / 按下残留；若焦点在按钮上则归还给 Console
+        button.clear_interaction_state()
+        if button.is_focused():
+            window = self.get_root_window()
+            if window is not None:
+                window.focus_manager.request_focus(self)
 
     def _hit_test_event(self, event) -> bool:
         if not hasattr(event, "mouse") or not event.mouse:
@@ -1118,6 +1394,7 @@ class Console(FocusableMixin, Component):
 
         self._auto_scroll = False
         self._user_scrolled = True
+        self._sync_jump_button_visibility()
 
         if button != "right":
             pos = self._get_char_index_from_xy(lx, ly)
@@ -1180,6 +1457,7 @@ class Console(FocusableMixin, Component):
             return
         self._auto_scroll = False
         self._user_scrolled = True
+        self._sync_jump_button_visibility()
         lx, ly = event.local_x - self.padding_x, event.local_y - self.padding_y
         pos = self._get_char_index_from_xy(lx, ly)
         flat_text = self._get_flat_text()
@@ -1199,6 +1477,7 @@ class Console(FocusableMixin, Component):
             return
         self._auto_scroll = False
         self._user_scrolled = True
+        self._sync_jump_button_visibility()
         lx, ly = event.local_x - self.padding_x, event.local_y - self.padding_y
         pos = self._get_char_index_from_xy(lx, ly)
         flat_text = self._get_flat_text()
@@ -1343,6 +1622,10 @@ class Console(FocusableMixin, Component):
             sb_y = self.padding_y
             sb_h = height - self.padding_y * 2
             self.scrollbar.set_bounds_internal(sb_x, sb_y, scrollbar_width, sb_h)
+
+        # 「跳到最新」按钮只做浮层定位（不参与内容布局），显隐跟随滚动状态
+        self._layout_jump_button()
+        self._sync_jump_button_visibility()
 
         return (width, height)
 
@@ -1698,6 +1981,9 @@ class Console(FocusableMixin, Component):
 
         if self.scrollbar and self.scrollbar.visible:
             self.scrollbar.paint(context)
+
+        # 「跳到最新」按钮（F-CON-10）：叠在内容 / 滚动条之上、边框之下
+        self._jump_button.paint(context)
 
         # 边框最后绘制：内容 / 滚动条都不得盖住边框，否则圆角处会“断线”。
         border_width = self.effective_border_width

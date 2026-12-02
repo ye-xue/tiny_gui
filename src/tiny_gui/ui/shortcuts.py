@@ -28,7 +28,8 @@ Actions   — 组件，提供 action 名称到回调的映射，支持沿组件�
     )
 """
 
-from typing import Callable, Dict, Optional
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple, Union
 
 from ..core.events import EventType, KeyInputEvent, MouseInputEvent
 from ..core.logger import logger
@@ -42,6 +43,13 @@ _MOUSE_BUTTONS = {"left", "right", "middle", "back", "forward"}
 _DOUBLE_CLICK_BUTTONS = {"double_left", "double_right", "double_middle"}
 # 滚轮方向（自动映射到 MOUSE_WHEEL 事件）
 _WHEEL_DIRECTIONS = {"wheel_up", "wheel_down"}
+
+#: ``Shortcuts.shortcuts`` 接受的注册格式（F-INFRA-04）：
+#:
+#: - ``{Shortcut: action_name}`` 映射（与原行为一致）；
+#: - ``[(Shortcut, action_name), ...]`` 序列 —— 允许显式表达「同一个 key 的多条
+#:   绑定」，供 :meth:`Shortcuts.conflicts` 诊断；运行期仍是后者覆盖前者。
+ShortcutsInput = Union[Mapping["Shortcut", str], Iterable[Tuple["Shortcut", str]]]
 
 
 class Shortcut:
@@ -276,6 +284,77 @@ class Shortcut:
         return "+".join(parts)
 
 
+@dataclass(frozen=True)
+class ShortcutBinding:
+    """一条快捷键绑定（冲突诊断用：动作名 + 注册来源作用域描述）。"""
+
+    shortcut: "Shortcut"
+    action: str
+    source: str
+
+
+@dataclass(frozen=True)
+class ShortcutConflict:
+    """同一个快捷键组合上的多条绑定（F-INFRA-04 冲突诊断条目）。
+
+    ``bindings`` 保留每条绑定的 action 与来源作用域，``describe()`` 给出单行
+    可读文案（日志 / 报告用）。冲突只做诊断，不抛错、不改变快捷键行为。
+    """
+
+    shortcut: "Shortcut"
+    bindings: Tuple[ShortcutBinding, ...]
+
+    @property
+    def actions(self) -> Tuple[str, ...]:
+        """冲突各绑定的 action 名（按注册顺序）。"""
+        return tuple(binding.action for binding in self.bindings)
+
+    @property
+    def sources(self) -> Tuple[str, ...]:
+        """冲突各绑定的来源作用域描述（按注册顺序）。"""
+        return tuple(binding.source for binding in self.bindings)
+
+    def describe(self) -> str:
+        """单行诊断文案（日志 / 报告用）。"""
+        parts = ", ".join(f"{binding.action!r} ← {binding.source}" for binding in self.bindings)
+        return f"{self.shortcut!r} 存在 {len(self.bindings)} 条绑定: {parts}"
+
+
+def _normalize_shortcut_bindings(
+    value: object, source: str
+) -> Tuple[Dict["Shortcut", str], List["ShortcutBinding"]]:
+    """把映射 / 二元组序列统一为 ``(生效映射, 全部绑定)``。
+
+    生效映射保持 dict 语义（同 key 后者覆盖前者）；全部绑定保留每一条注册项，
+    供 :meth:`Shortcuts.conflicts` 诊断。输入非法时抛 ``ValueError``。
+    """
+    if isinstance(value, Mapping):
+        raw_items: List[Any] = list(value.items())
+    elif isinstance(value, (str, bytes)) or not isinstance(value, Iterable):
+        raise ValueError(
+            "Shortcuts.shortcuts 必须是 {Shortcut: action_name} 字典"
+            f" 或 (Shortcut, action_name) 序列，收到 {type(value).__name__}"
+        )
+    else:
+        raw_items = list(value)
+
+    normalized: Dict[Shortcut, str] = {}
+    bindings: List[ShortcutBinding] = []
+    for item in raw_items:
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            raise ValueError(
+                f"Shortcuts.shortcuts 的每一项必须是 (Shortcut, action_name) 二元组，收到 {item!r}"
+            )
+        shortcut, action_name = item
+        if not isinstance(shortcut, Shortcut):
+            raise ValueError(f"Shortcuts.shortcuts 的键必须是 Shortcut，收到 {type(shortcut).__name__}")
+        if not isinstance(action_name, str) or not action_name:
+            raise ValueError(f"Shortcuts.shortcuts[{shortcut!r}] 的 action 名必须是非空字符串")
+        normalized[shortcut] = action_name
+        bindings.append(ShortcutBinding(shortcut=shortcut, action=action_name, source=source))
+    return normalized, bindings
+
+
 class Shortcuts(SingleChildPropertyMixin, Component):
     """
     快捷键绑定组件
@@ -288,44 +367,115 @@ class Shortcuts(SingleChildPropertyMixin, Component):
     - 键盘：Shortcut(ctrl=True, key="S") 或 Shortcut(key="ctrl+s")
     - 鼠标：Shortcut(mouse="middle") 或 Shortcut(key="ctrl+left")
     - 双击：Shortcut(mouse="double_left") 或 Shortcut(key="double_left")
+
+    冲突诊断（F-INFRA-04）：
+    - ``conflicts()`` 返回当前可见的多绑定列表（``ShortcutConflict``）；检测范围
+      为「声明作用域链」——自身 + 祖先 Shortcuts（外层作用域，内层会屏蔽外层）
+      + 后代 Shortcuts（内层作用域），以及同一实例内由序列格式显式声明的同 key
+      多绑定（映射格式会像 dict 一样保留最后一个，无法事后诊断）。
+    - 注册 / 更新 ``shortcuts`` 时若检测到与自身相关的冲突，用 ``logger.warning``
+      列出；**不抛错、不改变快捷键行为**（仍是后者覆盖前者 / 内层优先）。
+    - 冲突只是诊断信息：``conflicts()`` 可随时调用（例如在挂载后检查整棵子树）。
     """
 
+    #: 生效的快捷键映射（同 key 后注册者覆盖前者）
+    _shortcuts: Dict[Shortcut, str]
+    #: 全部注册绑定（诊断用；含被覆盖的同 key 多绑定）
+    _bindings: List[ShortcutBinding]
+
     @property
-    def shortcuts(self):
+    def shortcuts(self) -> Dict[Shortcut, str]:
+        """当前生效的快捷键映射（同 key 多绑定时保留最后注册的 action）。"""
         return self._shortcuts
 
     @shortcuts.setter
-    def shortcuts(self, value):
+    def shortcuts(self, value: Optional["ShortcutsInput"]):
+        self._apply_shortcuts(value)
+
+    def _apply_shortcuts(self, value: Optional[object]) -> None:
+        """注册 / 更新快捷键并做冲突诊断（``None`` 表示清空）。"""
         if value is None:
             self._shortcuts = {}
-            return
-        if not isinstance(value, dict):
-            raise ValueError(
-                f"Shortcuts.shortcuts 必须是 {{Shortcut: action_name}} 字典，收到 {type(value).__name__}"
-            )
-        normalized = {}
-        for shortcut, action_name in value.items():
-            if not isinstance(shortcut, Shortcut):
-                raise ValueError(f"Shortcuts.shortcuts 的键必须是 Shortcut，收到 {type(shortcut).__name__}")
-            if not isinstance(action_name, str) or not action_name:
-                raise ValueError(f"Shortcuts.shortcuts[{shortcut!r}] 的 action 名必须是非空字符串")
-            normalized[shortcut] = action_name
-        self._shortcuts = normalized
+            self._bindings = []
+        else:
+            self._shortcuts, self._bindings = _normalize_shortcut_bindings(value, self._scope_label())
+        self._warn_conflicts()
 
-    def __init__(self, shortcuts: Optional[Dict[Shortcut, str]] = None, child: Optional[Component] = None, key=None):
+    # ==================== 冲突诊断（F-INFRA-04） ====================
+
+    def _scope_label(self) -> str:
+        """作用域描述（冲突来源）：优先 ``id`` / ``key``，缺省为类名。"""
+        if self.id:
+            return f"Shortcuts(id={self.id!r})"
+        if self._key is not None:
+            return f"Shortcuts(key={self._key.value!r})"
+        return "Shortcuts"
+
+    def _related_scopes(self) -> List["Shortcuts"]:
+        """与自身可能重叠的作用域：自身 + 祖先声明链 + 后代声明树。"""
+        scopes: List[Shortcuts] = [self]
+        node = self.logical_parent
+        while node is not None:
+            if isinstance(node, Shortcuts):
+                scopes.append(node)
+            node = node.logical_parent
+        stack: List[Component] = list(self.logical_children)
+        while stack:
+            node = stack.pop()
+            if isinstance(node, Shortcuts):
+                scopes.append(node)
+            stack.extend(node.logical_children)
+        return scopes
+
+    def conflicts(self) -> List[ShortcutConflict]:
+        """返回当前作用域链上同一快捷键的多条绑定（冲突诊断）。
+
+        检测范围见类 docstring：自身 / 祖先 / 后代 Shortcuts 中同 key 的绑定，
+        以及同一实例内由序列格式显式声明的同 key 多绑定。结果按快捷键首次出现
+        顺序排列；只读诊断，不影响匹配与执行。
+        """
+        groups: Dict[Shortcut, List[ShortcutBinding]] = {}
+        for scope in self._related_scopes():
+            for binding in scope._bindings:
+                groups.setdefault(binding.shortcut, []).append(binding)
+        return [
+            ShortcutConflict(shortcut=shortcut, bindings=tuple(bindings))
+            for shortcut, bindings in groups.items()
+            if len(bindings) > 1
+        ]
+
+    def _warn_conflicts(self) -> None:
+        """注册 / 更新后列出与自身相关的冲突（只 warning，不抛错、不改行为）。"""
+        own_ids = {id(binding) for binding in self._bindings}
+        for conflict in self.conflicts():
+            if not any(id(binding) in own_ids for binding in conflict.bindings):
+                continue
+            logger.warning("Shortcuts 快捷键冲突: %s", conflict.describe())
+
+    def __init__(
+        self,
+        shortcuts: Optional["ShortcutsInput"] = None,
+        child: Optional[Component] = None,
+        key=None,
+    ):
         """初始化快捷键绑定组件。
 
         Args:
-            shortcuts: 快捷键到 action 名称的映射字典
+            shortcuts: 快捷键到 action 名称的映射；也接受
+                ``[(Shortcut, action_name), ...]`` 序列，用于显式表达同一个 key
+                的多条绑定（运行期后者覆盖前者，``conflicts()`` 可诊断）
             child: 子组件
             key: 组件标识键
         """
         super().__init__(key=key)
-        self.shortcuts = shortcuts
         # 走 child property（add_child）而不是直接改 _children：保证挂载传播、
-        # parent 校验与运行期替换语义一致
+        # parent 校验与运行期替换语义一致。child 先于 shortcuts 挂到声明树，
+        # 注册诊断才能扫描到子树内已声明的 Shortcuts。
+        self._bindings = []
+        self._shortcuts = {}
         self._child = None
         self.child = child
+        self._apply_shortcuts(shortcuts)
         self.on(EventType.KEY_DOWN, self._handle_event)
         self.on(EventType.MOUSE_CLICK, self._handle_event)
         self.on(EventType.MOUSE_DOUBLE_CLICK, self._handle_event)

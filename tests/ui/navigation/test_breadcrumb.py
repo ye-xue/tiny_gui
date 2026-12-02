@@ -88,8 +88,9 @@ class TestBreadcrumbThemeSwitch:
             theme_manager.set_theme("dark")
             dark = theme_manager.current_theme
             by_text = {t.text: t for t in _iter_texts(b)}
+            # antd：链接 colorTextSecondary、分隔符 colorTextTertiary（F-NAV-22）
             assert by_text["首页"].effective_color == dark.text_secondary
-            assert by_text[" / "].effective_color == dark.text_placeholder
+            assert by_text["/"].effective_color == dark.text_tertiary
         finally:
             theme_manager.set_theme(original)
             b.unmount()

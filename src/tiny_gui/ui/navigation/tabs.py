@@ -85,20 +85,22 @@ class _TabTitle(Component):
         if icon is not None:
             self.add_child(icon)
 
-        # 设置光标
-        if not disabled:
-            self.cursor = "hand"
-
         # 悬停态跟踪（EP：悬停文字 = 主色）
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
 
+    def _is_disabled(self) -> bool:
+        """标题自身或整个 Tabs 禁用：整体 disabled 时不显示手型光标（F-NAV-25）。"""
+        return bool(self._disabled or getattr(self._tabs_ref, "disabled", False))
+
     def _handle_mouse_enter(self, event):
-        if not self._disabled:
-            self._hovered = True
-            self._hover_motion.set_target(1.0)
-            self.request_repaint()
+        if self._is_disabled():
+            return
+        self._hovered = True
+        self._hover_motion.set_target(1.0)
+        self.set_cursor(CursorType.HAND)
+        self.request_repaint()
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
@@ -109,7 +111,9 @@ class _TabTitle(Component):
 
     def _sync_motion_targets(self) -> None:
         """把当前悬停态同步为动效目标（render 首行调用；只改进度不触发布局）。"""
-        self._hover_motion.set_target(1.0 if (self._hovered and not self._disabled) else 0.0)
+        self._hover_motion.set_target(
+            1.0 if (self._hovered and not self._is_disabled()) else 0.0
+        )
         self._close_motion.set_target(1.0 if self._close_hovered else 0.0)
 
     def on_unmount(self):
@@ -155,6 +159,14 @@ class _TabTitle(Component):
         return expand_hit_rect(x, y, w, h, HIT_MIN_SIZE)
 
     def _handle_mouse_move(self, event):
+        if self._is_disabled():
+            # 整体禁用：不显示手型 / 关闭悬停反馈（F-NAV-25）
+            if self._close_hovered:
+                self._close_hovered = False
+                self._close_motion.set_target(0.0)
+                self.request_repaint()
+            self.set_cursor(CursorType.ARROW)
+            return
         rect = self._close_rect()
         hovered = False
         if rect is not None and hasattr(event, "mouse") and event.mouse:
@@ -164,8 +176,8 @@ class _TabTitle(Component):
             self._close_hovered = hovered
             self._close_motion.set_target(1.0 if hovered else 0.0)
             self.request_repaint()
-        if hovered:
-            self.set_cursor(CursorType.HAND)
+        # 标题 / 关闭按钮均用手型光标（antd tabs 可点击语义）
+        self.set_cursor(CursorType.HAND)
 
     def _handle_click(self, event=None):
         if self._disabled or getattr(self._tabs_ref, "disabled", False):
@@ -225,7 +237,8 @@ class _TabTitle(Component):
         t = theme_manager.current_theme
         tab_type = self._tabs_ref.type
         if tab_type in (TabType.CARD, TabType.EDITABLE_CARD):
-            bg = t.bg_container if self._is_active else t.fill_secondary
+            # antd card：选中 bgContainer / 未选中 fillTertiary（F-NAV-25）
+            bg = t.bg_container if self._is_active else t.fill_tertiary
             context.draw_rectangle(
                 Rect(0, 0, self.width, tab_height),
                 fill_color=bg,
@@ -233,8 +246,7 @@ class _TabTitle(Component):
                 border_width=1,
                 radius=t.border_radius_sm,
             )
-        else:
-            context.draw_rectangle(Rect(0, 0, self.width, tab_height), fill_color=t.bg_container)
+        # line 模式：标题不绘制整块 bg_container 背景（逐标题铺色会形成条带，F-NAV-25）
 
         # 渲染图标 + 文字（整体居中；关闭按钮占右侧）
         self._sync_motion_targets()

@@ -146,7 +146,10 @@ class TestCardMetrics:
         spacings = {getattr(node, "spacing", None) for node in _walk(card)}
         assert {4, 8, 16} <= spacings
         assert (8, 8, 8, 8) in {container.padding for container in _containers(card)}
-        assert Card(title="T", loading=True)._loading_view.size == 24
+        loading_default = Card(title="T", loading=True)._loading_view
+        assert loading_default is not None
+        assert loading_default.avatar is not None
+        assert loading_default.avatar.size == 24
 
     def test_component_overrides_drive_geometry(self):
         with _seeded_theme(
@@ -165,9 +168,12 @@ class TestCardMetrics:
             assert {12, 6, 10} <= spacings
             assert (20, 20, 20, 20) in {container.padding for container in _containers(card)}
             loading_card = Card(title="T", loading=True)
-            assert loading_card._loading_view.size == 40
+            loading_skeleton = loading_card._loading_view
+            assert loading_skeleton is not None
+            assert loading_skeleton.avatar is not None
+            assert loading_skeleton.avatar.size == 40
             loading_card.layout(BoxConstraints.tight(300.0, 200.0))
-            assert loading_card._loading_view.width == 40
+            assert loading_skeleton.loading is True
 
 
 # ==================== P2-15 Timeline ====================

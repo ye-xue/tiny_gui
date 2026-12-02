@@ -158,7 +158,9 @@ class VirtualTableCellsMixin:
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
         raw_bar = cfg.get("color")
         raw_bg = cfg.get("bg_color")
-        bar_color = theme_manager.current_theme.success if raw_bar is None else Color.from_hex(raw_bar)
+        # F-TB-13：条件格式默认色取主题 primary（分类 / 强调语义），不再默认
+        # success / error 等语义色；语义色只在显式配置时表达状态含义。
+        bar_color = theme_manager.current_theme.primary if raw_bar is None else Color.from_hex(raw_bar)
         bg_color = theme_manager.current_theme.border_secondary if raw_bg is None else Color.from_hex(raw_bg)
 
         padding = float(table_metrics()["data_bar_padding"])
@@ -189,8 +191,10 @@ class VirtualTableCellsMixin:
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
         raw_min = cfg.get("min_color")
         raw_max = cfg.get("max_color")
-        min_color = theme_manager.current_theme.error if raw_min is None else Color.from_hex(raw_min)
-        max_color = theme_manager.current_theme.success if raw_max is None else Color.from_hex(raw_max)
+        # F-TB-13：默认色阶取 primary 色板两端（primary_bg=palette[1] →
+        # primary=palette[6]），语义色只在显式配置时使用。
+        min_color = theme_manager.current_theme.primary_bg if raw_min is None else Color.from_hex(raw_min)
+        max_color = theme_manager.current_theme.primary if raw_max is None else Color.from_hex(raw_max)
 
         # 线性插值
         r = int(min_color.r + (max_color.r - min_color.r) * ratio)
@@ -499,8 +503,8 @@ class VirtualTableCellsMixin:
         bar_y = row_y + (cell_height - bar_height) / 2
         bar_width = col_width - padding * 2
 
-        # 背景条
-        bg_color = theme_manager.current_theme.bg_layout
+        # 背景条（F-TB-11：表内填充用中性填充 token，不再用页面级 bg_layout）
+        bg_color = theme_manager.current_theme.fill_secondary
         bg_rect = Rect(cx + padding, bar_y, bar_width, bar_height)
         context.draw_rectangle(bg_rect, fill_color=bg_color, radius=bar_radius)
 
@@ -623,7 +627,8 @@ class VirtualTableCellsMixin:
         img_y = row_y + (cell_height - img_size) / 2
 
         theme = theme_manager.current_theme
-        bg_color = theme.bg_layout
+        # 占位图是表内容器表面：用 bg_container（容器底色），不再用页面级 bg_layout
+        bg_color = theme.bg_container
         border_color = theme.border_secondary
 
         # 绘制占位背景

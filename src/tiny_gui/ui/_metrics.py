@@ -146,6 +146,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "vertical_width",
         "check_size",
         "number_size",
+        "icon_slot",
     ),
     "checkbox": ("box_size", "font_size", "label_gap"),
     "radio": ("dot_size", "font_size", "label_gap"),
@@ -205,6 +206,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "shortcut_gap",
     ),
     "dropdown": ("padding",),
+    "breadcrumb": ("line_height", "separator_margin_x"),
     "tree": (
         "indent",
         "search_pad_y",
@@ -516,6 +518,7 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Menu": "menu",
     "ContextMenu": "context_menu",
     "Dropdown": "dropdown",
+    "Breadcrumb": "breadcrumb",
     "Tree": "tree",
     "Badge": "badge",
     "Scrollbar": "scrollbar",
@@ -666,7 +669,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "steps": {
             medium: {
                 "step_height": 80,
-                "circle_radius": 14,
+                # 圆点直径 32（antd Steps iconSize；迁前 28 偏小，F-NAV-20）
+                "circle_radius": 16,
                 "step_width": 160,
                 "preferred_height": 60,
                 "circle_gap": 4,
@@ -676,7 +680,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "vertical_text_gap": 10,
                 "vertical_width": 200,
                 "check_size": 4,
+                # 数字最小占位宽（两位数按实测文本宽度取 max，避免裁剪，F-NAV-20）
                 "number_size": 8,
+                # 图标槽宽（原 render 字面量 20；值不变，F-NAV-20）
+                "icon_slot": 20,
             }
         },
         "select": {
@@ -934,6 +941,14 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "dropdown": {medium: {"padding": 4}},
+        # Breadcrumb：行高走 line_height_sm 令牌（原 ``font_size_base + 4`` 字面量 18，
+        # F-NAV-22）；分隔符左右留白对齐 antd ``margin: 0 8px``
+        "breadcrumb": {
+            medium: {
+                "line_height": theme.line_height_sm,
+                "separator_margin_x": 8,
+            }
+        },
         "tree": {
             medium: {
                 "indent": _TREE_INDENT,
@@ -1504,6 +1519,71 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "button_size": 16,
         }
     }
+    # 导航域 compact 覆盖（F-NAV-26）：Pagination / Steps / Breadcrumb / Dropdown。
+    # 收缩量按 antd compactAlgorithm 的 controlHeight / padding 比例小幅下调，
+    # 布局类数值保持 2px / 4px 网格；字号继续由主题字号阶梯派生，不在此覆盖。
+    tables["pagination"] = {
+        small: {
+            **tables["pagination"][small],
+            "btn_size": 20,
+            "gap": 2,
+            "simple_label_pad": 6,
+            "total_gap": 12,
+            "jump_gap": 4,
+            "extra_gap": 2,
+            "arrow_size": 10,
+            "size_select_width": 80,
+            "jump_input_width": 40,
+        },
+        medium: {
+            **tables["pagination"][medium],
+            "btn_size": 28,
+            "gap": 2,
+            "simple_label_pad": 6,
+            "total_gap": 12,
+            "jump_gap": 4,
+            "extra_gap": 2,
+            "arrow_size": 10,
+            "size_select_width": 80,
+            "jump_input_width": 40,
+        },
+        large: {
+            **tables["pagination"][large],
+            "btn_size": 36,
+            "gap": 2,
+            "simple_label_pad": 6,
+            "total_gap": 12,
+            "jump_gap": 4,
+            "extra_gap": 2,
+            "arrow_size": 10,
+            "size_select_width": 80,
+            "jump_input_width": 40,
+        },
+    }
+    tables["steps"] = {
+        medium: {
+            **tables["steps"][medium],
+            "step_height": 72,
+            "step_width": 144,
+            "preferred_height": 56,
+            "circle_radius": 14,
+            "circle_gap": 2,
+            "title_gap": 4,
+            "line_gap": 2,
+            "vertical_text_gap": 8,
+            "vertical_width": 184,
+            "icon_slot": 16,
+        }
+    }
+    # Breadcrumb：行高随 line_height_sm 令牌（20 → 18），分隔符留白 8 → 4
+    tables["breadcrumb"] = {
+        medium: {
+            **tables["breadcrumb"][medium],
+            "line_height": theme.line_height_sm,
+            "separator_margin_x": 4,
+        }
+    }
+    tables["dropdown"] = {medium: {**tables["dropdown"][medium], "padding": 2}}
 
 
 def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Mapping[str, Any]) -> _Metrics:
@@ -1599,10 +1679,10 @@ def timeline_metrics() -> Dict[str, int]:
 
 
 def steps_metrics() -> Dict[str, int]:
-    """Steps 默认：几何（``step_height`` / ``circle_radius`` / ``step_width`` /
+    """Steps 默认：几何（``step_height`` / ``circle_radius``（圆点 32）/ ``step_width`` /
     ``preferred_height`` / ``circle_gap``）与文字间距（``title_gap`` / ``desc_gap`` /
     ``line_gap`` / ``vertical_text_gap`` / ``vertical_width`` / ``check_size`` /
-    ``number_size``；无 size 档位）。"""
+    ``number_size``（数字最小占位宽）/ ``icon_slot``（图标槽宽）；无 size 档位）。"""
     return _table("steps", "Steps")[_MEDIUM]
 
 
@@ -1701,8 +1781,14 @@ def context_menu_metrics() -> Dict[str, int]:
 
 
 def dropdown_metrics() -> Dict[str, int]:
-    """Dropdown 默认：浮层容器 ``padding``（无 size 档位）。"""
+    """Dropdown 默认：浮层容器 ``padding``（无 size 档位；compact 收缩到 2）。"""
     return _table("dropdown", "Dropdown")[_MEDIUM]
+
+
+def breadcrumb_metrics() -> Dict[str, int]:
+    """Breadcrumb 默认：``line_height``（行高令牌）/ ``separator_margin_x``
+    （分隔符左右留白；无 size 档位，compact 下按 2px/4px 网格收缩）。"""
+    return _table("breadcrumb", "Breadcrumb")[_MEDIUM]
 
 
 def tree_metrics() -> Dict[str, int]:
@@ -1909,6 +1995,7 @@ __all__ = [
     "menu_metrics",
     "context_menu_metrics",
     "dropdown_metrics",
+    "breadcrumb_metrics",
     "tree_metrics",
     "badge_metrics",
     "scrollbar_metrics",

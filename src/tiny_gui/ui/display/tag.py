@@ -356,11 +356,16 @@ class Tag(FocusableMixin, Component):
 
     def _handle_mouse_enter(self, event):
         if self.disabled:
+            # disabled：不显示手型光标、不进入 hover 视觉（F-DA-29）
+            self._hovered = False
+            self.set_cursor(CursorType.NO)
             return
-        self._hovered = True
         if self._is_focusable_tag():
             # 可交互标签（关闭 / 选中）显示手型光标
+            self._hovered = True
             self.set_cursor(CursorType.HAND)
+        else:
+            self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
     def _handle_mouse_leave(self, event):
@@ -447,10 +452,17 @@ class Tag(FocusableMixin, Component):
 
     def _sync_motion_targets(self) -> None:
         """把当前状态同步为动效目标（render 首行调用；只改绘制期进度）。"""
-        self._checked_motion.set_target(1.0 if (self.checkable and self.checked) else 0.0)
-        self._hover_motion.set_target(1.0 if (self.checkable and self._hovered) else 0.0)
+        disabled = self.disabled
+        self._checked_motion.set_target(
+            1.0 if (not disabled and self.checkable and self.checked) else 0.0
+        )
+        self._hover_motion.set_target(
+            1.0 if (not disabled and self.checkable and self._hovered) else 0.0
+        )
         self._close_motion.set_target(
-            1.0 if (self.closable and (self._close_hovered or self._close_pressed)) else 0.0
+            1.0
+            if (not disabled and self.closable and (self._close_hovered or self._close_pressed))
+            else 0.0
         )
 
     def _checked_hover_bg(self, theme: Theme) -> Color:
@@ -489,21 +501,29 @@ class Tag(FocusableMixin, Component):
         bg_color = base.bg
         border_color = base.border
         text_color = base.text
-        checked_progress = self._checked_motion.value if self.checkable else 0.0
-        if checked_progress > 0.0:
-            solid = tag_colors(
-                theme, self.color_token, "solid", custom_color=self._custom_color
-            )
-            bg_color = lerp_color(bg_color, solid.bg, checked_progress)
-            border_color = lerp_color(border_color, solid.border, checked_progress)
-            text_color = lerp_color(text_color, solid.text, checked_progress)
-        hover_progress = self._hover_motion.value
-        if self.checkable and hover_progress > 0.0:
-            if self.checked:
-                bg_color = lerp_color(bg_color, self._checked_hover_bg(theme), hover_progress)
-            else:
-                bg_color = lerp_color(bg_color, theme.fill_secondary, hover_progress)
-                text_color = lerp_color(text_color, theme.primary, hover_progress)
+        disabled = self.disabled
+        if disabled:
+            # disabled 视觉（F-DA-29）：中性表面 / 边框；语义色只保留文字色，不整体灰化
+            bg_color = theme.fill_quaternary
+            border_color = theme.border_disabled
+            if self._custom_color is None and self.color_token is None:
+                text_color = theme.text_disabled
+        else:
+            checked_progress = self._checked_motion.value if self.checkable else 0.0
+            if checked_progress > 0.0:
+                solid = tag_colors(
+                    theme, self.color_token, "solid", custom_color=self._custom_color
+                )
+                bg_color = lerp_color(bg_color, solid.bg, checked_progress)
+                border_color = lerp_color(border_color, solid.border, checked_progress)
+                text_color = lerp_color(text_color, solid.text, checked_progress)
+            hover_progress = self._hover_motion.value
+            if self.checkable and hover_progress > 0.0:
+                if self.checked:
+                    bg_color = lerp_color(bg_color, self._checked_hover_bg(theme), hover_progress)
+                else:
+                    bg_color = lerp_color(bg_color, theme.fill_secondary, hover_progress)
+                    text_color = lerp_color(text_color, theme.primary, hover_progress)
 
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
@@ -535,7 +555,7 @@ class Tag(FocusableMixin, Component):
         if self.closable:
             if self._close_icon:
                 # 关闭图标 color 0.2s：默认跟随文字色，悬停/按下淡入类型色圆底并变白
-                close_progress = max(0.0, min(1.0, self._close_motion.value))
+                close_progress = 0.0 if disabled else max(0.0, min(1.0, self._close_motion.value))
                 hover_bg = self._get_close_hover_bg()
                 if self._close_pressed:
                     # EP 语义：按下 = 类型色圆底加深 + 白色图标

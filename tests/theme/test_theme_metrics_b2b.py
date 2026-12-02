@@ -524,23 +524,24 @@ class TestStepsMetrics:
             current=1,
         )
         context = _render(steps, 500, 500)
-        # 圆点顶部 = circle_gap(4)；标题 y = 2*circle_r(14) + circle_gap(4) + title_gap(6)
+        # 圆点顶部 = circle_gap(4)；圆点直径 32（antd iconSize，F-NAV-20），
+        # 标题 y = 2*circle_r(16) + circle_gap(4) + title_gap(6)
         assert _ellipse_rects(context)[0].y == pytest.approx(4)
-        assert _text_rect(context, "Step1").y == pytest.approx(28 + 4 + 6)
-        # 等待项数字占位宽 = number_size(8)
+        assert _text_rect(context, "Step1").y == pytest.approx(32 + 4 + 6)
+        # 等待项数字最小占位宽 = number_size(8)（两位数按实测宽度取 max，F-NAV-20）
         assert _text_rect(context, "2").width == pytest.approx(8)
         # 已完成对勾第一段线 = cx - check_size(4)
         assert _line_calls(context)[0]["x1"] == pytest.approx(80 - 4)
         # 连接线端点 = cx + circle_r + line_gap(4)
-        connector = [call for call in _line_calls(context) if call["y1"] == call["y2"] == 18]
-        assert connector[0]["x1"] == pytest.approx(80 + 14 + 4)
-        assert connector[0]["x2"] == pytest.approx(160 + 80 - 14 - 4)
+        connector = [call for call in _line_calls(context) if call["y1"] == call["y2"] == 20]
+        assert connector[0]["x1"] == pytest.approx(80 + 16 + 4)
+        assert connector[0]["x2"] == pytest.approx(160 + 80 - 16 - 4)
 
         vertical = Steps(items=[StepItem("a")], orientation="vertical")
         assert vertical.get_preferred_size() == (200.0, 80.0)
         vertical_context = _render(vertical, 500, 500)
         # 垂直标题 x = (circle_r + circle_gap) + circle_r + vertical_text_gap(10)
-        assert _text_rect(vertical_context, "a").x == pytest.approx(14 + 4 + 14 + 10)
+        assert _text_rect(vertical_context, "a").x == pytest.approx(16 + 4 + 16 + 10)
 
     def test_steps_component_overrides(self, monkeypatch):
         # Steps 未注册组件覆盖别名（需改 _metrics.py），用 monkeypatch 验证组件读取链路。
@@ -565,16 +566,16 @@ class TestStepsMetrics:
         )
         context = _render(steps, 500, 500)
         assert _ellipse_rects(context)[0].y == pytest.approx(10)
-        assert _text_rect(context, "Step1").y == pytest.approx(28 + 10 + 20)
+        assert _text_rect(context, "Step1").y == pytest.approx(32 + 10 + 20)
         assert _text_rect(context, "2").width == pytest.approx(16)
         assert _line_calls(context)[0]["x1"] == pytest.approx(80 - 8)
-        connector = [call for call in _line_calls(context) if call["y1"] == call["y2"] == 24]
-        assert connector[0]["x1"] == pytest.approx(80 + 14 + 12)
+        connector = [call for call in _line_calls(context) if call["y1"] == call["y2"] == 26]
+        assert connector[0]["x1"] == pytest.approx(80 + 16 + 12)
 
         vertical = Steps(items=[StepItem("a")], orientation="vertical")
         assert vertical.get_preferred_size() == (260.0, 80.0)
         vertical_context = _render(vertical, 500, 500)
-        assert _text_rect(vertical_context, "a").x == pytest.approx(14 + 10 + 14 + 30)
+        assert _text_rect(vertical_context, "a").x == pytest.approx(16 + 10 + 16 + 30)
 
 
 # ==================== P2-12 Tabs ====================

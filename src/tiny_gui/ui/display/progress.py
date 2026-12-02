@@ -48,7 +48,8 @@ class Progress(Component):
     stroke_width: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     bar_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     circle_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+    # 字号参与首选尺寸 / 布局（F-DA-21）：运行期改 font_size 必须重排，仅重绘会残留旧尺寸
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     status = reactive_attr(default=ProgressStatus.NORMAL, invalidates="repaint", enum=ProgressStatus)
 
     # percent/indeterminate/format 保留手写 property：
@@ -216,6 +217,8 @@ class Progress(Component):
         if not should_animate():
             # 动效关闭（reduced / off，审计 §9.2）：不确定态显示**静态指示块**，
             # 不注册帧循环（零渲染帧 / 省电）；恢复 full 不自动补播。
+            # 同时清掉旧注册关系，避免 _animation_active 假阳性（F-DA-22）。
+            self._animation_active = False
             return
         if window is not None and animation_manager is not None:
             self._animation_active = True
@@ -228,6 +231,16 @@ class Progress(Component):
             animation_manager = getattr(window, "animation_manager", None)
             if window is not None and animation_manager is not None:
                 animation_manager.unregister(self)
+
+    def stop(self) -> None:
+        """``AnimationManager.finish_all()`` 兜底（运行时切 reduced / off）。
+
+        立即停止不确定进度循环并退役注册关系，终值落位为静态指示块；
+        ``_animation_active`` 复位，避免切档后仍为假阳性。
+        """
+        self._stop_animation()
+        self._snap_percent()
+        self.request_repaint()
 
     # ==================== 确定态 percent 过渡（绘制期） ====================
 

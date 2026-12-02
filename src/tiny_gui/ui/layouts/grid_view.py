@@ -2,6 +2,7 @@
 GridView 网格布局组件（Flutter GridView）
 """
 
+import math
 from typing import TYPE_CHECKING, List, Optional, Tuple, Union
 
 from ...core.events import EventType, MouseInputEvent
@@ -26,6 +27,17 @@ _GRID_MAIN_ALIGNMENTS = {
 # 未显式指定 min_cell_width 时的推导比例：最小单元格宽度 = 3 × 主题 height_large。
 # 默认主题 40 × 3 = 120，compact 随 height_large 收缩（保持 4px 网格口径）。
 _MIN_CELL_WIDTH_HEIGHT_RATIO = 3
+
+
+def _pixel_floor(value: float) -> int:
+    """像素对齐取整：统一向下取整（``math.floor``，F-PRIM-18）。
+
+    ``int()`` 对负数是**向零截断**（-12.5 → -12），会把分数 / 负滚动偏移下的行
+    位置压缩到相邻像素，使视觉与命中几何在负偏移区间产生半像素级偏差。``math.floor``
+    对非负值等价 ``int()``（合法非负几何视觉零变化），对负值保持行序单调，视觉与
+    命中同源。
+    """
+    return int(math.floor(value))
 
 
 class GridView(Component):
@@ -519,7 +531,12 @@ class GridView(Component):
 
                     child_x = self._cell_x(col_idx, cell_width, actual_child_w)
 
-                    child.set_bounds_internal(int(child_x), int(child_y), int(actual_child_w), int(actual_child_h))
+                    child.set_bounds_internal(
+                        _pixel_floor(child_x),
+                        _pixel_floor(child_y),
+                        _pixel_floor(actual_child_w),
+                        _pixel_floor(actual_child_h),
+                    )
 
         return (self.width, self.height)
 
@@ -616,7 +633,12 @@ class GridView(Component):
                 if start_row <= row < end_row:
                     child_w, child_h = self._layout_virtual_item(child, cell_width, extent)
                     child_x = self._cell_x(col, cell_width, child_w)
-                    child.set_bounds_internal(int(child_x), int(row_y + pad), int(child_w), int(child_h))
+                    child.set_bounds_internal(
+                        _pixel_floor(child_x),
+                        _pixel_floor(row_y + pad),
+                        _pixel_floor(child_w),
+                        _pixel_floor(child_h),
+                    )
                 else:
                     # 视口外：仅平移主轴 offset（不布局），避免 stale 位置参与渲染/命中
                     child.offset_y = row_y
@@ -664,7 +686,12 @@ class GridView(Component):
                     else:
                         child_w, child_h = child.width, child.height
                     child_x = self._cell_x(col, cell_width, child_w)
-                    child.set_bounds_internal(int(child_x), int(row_y + pad), int(child_w), int(child_h))
+                    child.set_bounds_internal(
+                        _pixel_floor(child_x),
+                        _pixel_floor(row_y + pad),
+                        _pixel_floor(child_w),
+                        _pixel_floor(child_h),
+                    )
                 else:
                     child.offset_y = row_y
 
