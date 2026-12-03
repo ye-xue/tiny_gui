@@ -897,6 +897,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 内容 | 正常 / 空 / 超长文本 / 大数据量 / 多系列 |
 | 动效 | full / reduced / off（`set_motion_tier`） |
 
+> 自动化基线：`tests/headless/test_design_matrix.py` 覆盖四主题 × 代表组件状态 + hover/focus
+> （headless smoke）；像素级走查仍按本矩阵人工执行。
+
 ### 8.2 静态检查
 
 ```bash

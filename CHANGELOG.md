@@ -316,6 +316,9 @@
 - 用户确认「扩展渲染器错误通道」：`IGraphicsContext.draw_image` 返回 `ImageDrawResult`
   （`ok` / `reason`）；D2D / headless 实现，测试 SpyContext 可注入失败；Avatar 在解码
   失败时同帧回退占位并缓存失败结果，不再逐帧重试；新增 conformance 契约与 Avatar 回归用例。
+- 用户确认「只补 headless 矩阵」：新增 `tests/headless/test_design_matrix.py`，覆盖
+  4 主题 × 41 组件状态 + 7 交互组件 × hover/focus，共 220 用例；仅断言布局与绘制
+  链路，不替代真机像素级视觉走查。
 
 ## 0.20.0 - 2026-11-30
 

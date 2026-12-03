@@ -1,7 +1,7 @@
 # Tiny GUI 视觉设计合规审计报告（GUIDE_design v1 · antd v6.7.2）
 
 > 审计日期：2026-11-30 ｜ 代码版本：tiny_gui 0.20.0 ｜ 审计基线 HEAD：`3573cd6a`
-> 审计依据：[`docs/GUIDE_design.md`](GUIDE_design.md)（v1，审计时 972 行、当前 990 行；antd 6.7.2 基准）；技术契约对照 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md)
+> 审计依据：[`docs/GUIDE_design.md`](GUIDE_design.md)（v1，审计时 972 行、当前 993 行；antd 6.7.2 基准）；技术契约对照 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md)
 > 性质：审计阶段为**只读静态审计**，未修改 `src/` `tests/` `examples/` 任何代码；2026-12-01 起的执行改动见附录 D。规范 §7 明确「默认视觉变化需视觉确认」，实施前需确认。
 > 方法：16 个域并行静态审计 + 全仓机器扫描 + P0/P1 对抗性复核。逐域证据明细（16 份域报告 + 复核报告）为本次会话中间产物，结论已全部汇总到本报告；扫描/口径/复现见 §二、§三与附录 C。
 > 局限：① 未运行 GUI / 未做真机截图逐像素走查，暗色/紧凑/对比度结论均为 token 静态推导；② 本环境无法访问 ant.design 与 GitHub raw，antd 官方组件级细节凡标「推断」者未在线核实；③ `file:line` 对应审计基线 `3573cd6a`，执行提交已使其漂移；④ 本报告 §三–§九 为审计时快照，修复状态以附录 D / GUIDE_design §7 为准。
@@ -422,6 +422,9 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 | 动效 full/reduced/off | ◐ | 主路径有测试（loading/notice/segmented/switch 等）；TimePanel/Scrollbar 未判 reduced |
 | 截图验收 | ❌ | 本审计为静态审计，未产出截图；建议后续补「四主题×四状态」截图基线 |
 
+> 2026-12-03：已补 `tests/headless/test_design_matrix.py`（4 主题 × 41 组件状态 + 7 交互组件 × hover/focus，
+> 共 220 用例），覆盖 headless 渲染基线；像素级截图矩阵仍需人工环境。
+
 **建议新增测试基线**：① 字重/尺寸 token 扫描测试（700/一次性字号/4px 网格白名单）；② 焦点环快照（可聚焦组件枚举）；③ 命中区断言（关闭/清空/步进 ≥24）；④ 空/加载/错误三态渲染 smoke；⑤ compact 尺寸快照（各组件 metrics 对比）。
 
 ---
@@ -786,6 +789,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - 2026-12-02 第二批（「空态通道统一」+「残余项收口」）落地：Empty/`_empty_state` 三通道同源、Avatar 文件头校验、Card/Badge/色阶/Tabs 字面量与死属性清理（见上表）。
 - 2026-12-03 文档收尾：补录附录 B 的 07/15 两域 30 条（与 §一 P2 185 / P3 56 对齐）、自研视觉计数统一为 10、修正 §五复核计数与 §12.2/§九-4 过时陈述、清理 `F-INFRA-13+` 悬空引用、决策 ④ 按 antd 分型落规范；本次仅文档改动。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10285 passed / 72 skipped**（真实窗口/可选依赖测试未启用；与上条 10324/33 的差额即 skip 口径）。
 - 2026-12-03 图片错误通道（用户确认「扩展渲染器错误通道」）：`IGraphicsContext.draw_image` 返回 `ImageDrawResult(ok, reason)`；D2D / headless / 测试 SpyContext 已实现；Avatar 在渲染器解码失败时同帧回退占位并缓存失败结果，不再逐帧重试；新增 conformance 契约与 Avatar 回归用例。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10289 passed / 72 skipped**。
+- 2026-12-03 headless 设计矩阵（用户确认「只补 headless 矩阵」）：新增 `tests/headless/test_design_matrix.py`，覆盖 4 主题（light / dark / light-compact / dark-compact）× 41 组件状态 + 7 交互组件 × hover/focus，共 **220 用例**；断言布局完成、产生绘制调用、不抛异常；不替代真机像素级视觉走查。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10509 passed / 72 skipped**。
 - 仍保留的已知项（低优先/需外部条件）：
-  - **真实 Windows 后端交互 / 像素级视觉走查**需人工环境（本报告与后续批次均为静态审计 + headless 断言）。
+  - **真实 Windows 后端交互 / 像素级视觉走查**需人工环境（headless 矩阵已覆盖 4 主题 × 状态的渲染 smoke；像素级观感仍需真机确认）。
   - 附录 B 未单独编号的新 P3 观察（零散、无影响面）：如 `_render_icon_set` 的 20px 图标槽字面量、`Text` 缺 italic/tertiary 语义档等，后续随组件改动顺带清理。
