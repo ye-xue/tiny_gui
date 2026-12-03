@@ -38,6 +38,11 @@ def create_demo_window():
                 color="info",
                 font_size=14,
             ),
+            Text(
+                text="首次显示（尚无采样）时 FPS 显示 --（空态）；随后逐帧更新实时样本",
+                color="info",
+                font_size=12,
+            ),
             SizedBox(height=24),
             Text(text="1  显隐控制", font_size=18, strong=True),
             SizedBox(height=10),

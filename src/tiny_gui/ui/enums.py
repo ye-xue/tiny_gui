@@ -195,6 +195,7 @@ class TextType(Enum):
 
     SECONDARY = "secondary"
     TERTIARY = "tertiary"
+    DISABLED = "disabled"
     SUCCESS = "success"
     WARNING = "warning"
     DANGER = "danger"

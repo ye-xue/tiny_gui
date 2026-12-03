@@ -158,6 +158,7 @@ def create_demo_window():
             Text(text="Console 控制台组件演示", font_size=24, strong=True),
             SizedBox(height=5),
             Text(text="模拟控制台风格的文字输出 | 支持不同格式混排 | 选择复制 | 自动滚动", color="info", font_size=12),
+            Text(text="初始为空态（无行）；点击下方按钮或「批量写入」查看样本日志", color="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

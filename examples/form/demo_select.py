@@ -41,6 +41,10 @@ def _build_controlled_select():
 
 
 def create_demo_window():
+    focus_select = Select(
+        options=[{"label": "选项 A", "value": "a"}, {"label": "选项 B", "value": "b"}],
+        placeholder="点击按钮聚焦",
+    )
     content = Column(
         children=[
             Text(text="Select 下拉选择组件完整演示", font_size=24, strong=True),
@@ -185,6 +189,19 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+            # ========== 7b. 焦点与键盘 ==========
+            Text(text="7b 焦点与键盘", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="点击按钮聚焦选择器；也可反复按 Tab 键移动焦点", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    focus_select,
+                    SizedBox(width=12),
+                    Button(text="聚焦选择器", on_click=lambda e: focus_select.request_focus()),
+                ]
+            ),
+            SizedBox(height=30),
             Text(text="8  长列表滚动选择", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="选项超过 max_visible_items（默认 6）时面板固定高度，滚动条 + 滚轮 + 键盘上下键可选全部选项", color="info", font_size=12),
@@ -320,6 +337,7 @@ if __name__ == "__main__":
     print("  5. 实际应用场景")
     print("  6. 可搜索过滤（show_search=True）")
     print("  7. 禁用状态 - disabled=True 整体禁用")
+    print("  7b. 焦点与键盘 - request_focus / Tab")
     print("  8. 长列表滚动选择 - 滚动条 / 滚轮 / 键盘上下键")
     print("  9. 长文本选项 - 省略号截断 + 悬停显示完整文本")
     print(" 10. 多选 mode=multiple - 标签展示 / 点击 × 删除 / 退格删除 / max_tag_count")

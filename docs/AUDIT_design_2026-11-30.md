@@ -372,7 +372,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 2. **§7 行数**：实际 22 行（P0 1/P1 10/P2 11）；多处代理沿用 26 行（含本审计协议初稿），建议规范与审计文档统一。
 3. **文档索引**：`AGENTS.md` 的「文档索引」与 §0 路由表**原均未收录 GUIDE_design.md**（本次审计 P2 发现）—— **已于 2026-12-01 修复**：§0 路由新增「视觉设计 / 视觉评审」行（`AGENTS.md:15`），文档索引新增 GUIDE_design 行（`AGENTS.md:524`）。README 文档导航已收录 ✅；CHECKLIST §3 #11 已交叉引用 ✅；其余 12 份 GUIDE_* 未引用（孤岛化，P3）。
 4. **规范内部矛盾（2026-12-01 已修）**：§2.2「13/20（antd 参考）」与同节「13 禁止」矛盾；「字阶 3-5 档」与单组件「≤3 档」口径不一。修复：§2.2 改为「**6 档 token（10/12/14/16/18/24，常用 5-6 档），单个组件最多 3 档**」，代码/终端改为 `12/20` 或 `14/22`（注明 antd 参考 13/20、本仓无 13 档）；同时 AGENTS §6 收敛为「令牌契约 + 禁则」，视觉规则（排版/语义色/紧凑）单向指向 GUIDE_design §2/§3，CHECKLIST 对应行与 GUIDE_implementation_patterns §6.6/§6.7 同步改为指针。2026-12-03 收尾：§0 自研视觉组件清单已补 `Spin`；§0 与附录 A 清单经核对均已覆盖 `Command`/`CommandSet`/`InputHistory`，原「互不覆盖」表述撤销；`PROTOCOL 26≠22` 条目撤销（仓内无 PROTOCOL 文档，属会话中间产物）；`compact` 下 `font_size_xxl`=22 已在 `GUIDE_implementation_patterns.md` §6.7 文档化。
-5. **示例覆盖**：demo_manifest 102/102 与磁盘一致 ✅；全量关键词 empty 5 / loading 15 / error 27 / longtext 11 / disabled 28 / focus 4 / 三主题 5。**P1 示例缺口**：Chart 七态全无、Console/PerfOverlay 无空态/无样本示例；P2：Table 有 empty_tip 但无 loading/error；Select/Input 有 disabled 无 focus。三主题由 `demo_theme.py` 覆盖但无「组件×主题×状态」矩阵证据。
+5. **示例覆盖**：demo_manifest 102/102 与磁盘一致 ✅；全量关键词 empty 5 / loading 15 / error 27 / longtext 11 / disabled 28 / focus 4 / 三主题 5。**审计时 P1/P2 示例缺口**：Chart 七态全无、Console/PerfOverlay 无空态/无样本示例；P2：Table 有 empty_tip 但无 loading/error；Select/Input 有 disabled 无 focus。三主题由 `demo_theme.py` 覆盖但无「组件×主题×状态」矩阵证据。**2026-12-03 已补**：Table demo 加 loading/error 按钮、Select/Input 加 focus/Tab 示例、Console/PerfOverlay 标注初始空态与样本；Chart demo 已覆盖 8 类图 + P0 三态；headless 矩阵覆盖四主题渲染 smoke。
 6. **README 组件目录**：漏 `MediaQuery`/`Command`/`CommandSet`/`AnimatedProps`/`Index`/`Provider`/`ErrorBoundary`（部分散见正文，P3）。
 
 ---
@@ -722,8 +722,8 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - F-NAV-29 [P3] 导航组件无 GUIDE_design §4 逐组件规范与原型映射条目（§5 #1/#2 文档缺口）
 
 ### 15 文档 / 示例
-- F-DOC-01 [P2] Table 示例有 `empty_tip`，缺 loading/error 示例 (examples/display/demo_virtual_table.py)
-- F-DOC-02 [P2] Select/Input 示例有 disabled，缺 focus 演示 (examples/form/demo_select.py、examples/form/demo_input.py)
+- F-DOC-01 [P2] Table 示例有 `empty_tip`，缺 loading/error 示例（2026-12-03 已补：demo 按钮演示两态） (examples/display/demo_virtual_table.py)
+- F-DOC-02 [P2] Select/Input 示例有 disabled，缺 focus 演示（2026-12-03 已补：request_focus / Tab） (examples/form/demo_select.py、examples/form/demo_input.py)
 - F-DOC-03 [P3] 3 处 docstring 锚点（`icon.py:62` / `svg.py:55` / `fullscreen.py:69`）非实现行 (docs/GUIDE_design.md §4)
 - F-DOC-04 [P3] §2.2 `perf_overlay.py:512-514` 锚点数值不符（FPS xxl 实际 `:548`，标签 10 非 12） (docs/GUIDE_design.md §2.2)
 - F-DOC-05 [P3] §4.1「轴 12」实为 10px (docs/GUIDE_design.md §4.1)
@@ -793,6 +793,11 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - 2026-12-03 P3 收口（用户确认「两项都修」）：Text 新增 `italic`（Font 已有能力，构造 / property / 测量 / 绘制透传）与 `TextType.TERTIARY`（映射 `text_tertiary`，`type=` 与 `color="tertiary"` 均可用）；Table `icon_set` 图标槽 20 → `table_metrics()["icon_slot"]`；新增 Text 4 用例 + icon_set 宽度断言。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10513 passed / 72 skipped**。
 - 2026-12-03 §7 范围决策（用户确认「保持现状」）：GUIDE_design §7 维持 22 行，仅覆盖自研组件 + 全局；antd 控件的状态 / 空态 / 命中 / 焦点缺口保留在本报告与 §3/§8，不并入 §7。
 - 2026-12-03 antd 推断项核对（用户确认「尝试联网核对」）：经 jsdelivr 镜像核对 antd 6.7.2 源码 4 项——Transfer 表头/条目 `fontSize`=14（原 16）、Steps 标题 `fontSizeLG`=16 / 描述 `fontSize`=14（原 12/10）、Segmented 轨道/选项圆角 6/4（sm 4/2、lg 8/6；原统一 4）、Notification `marginEdge`/offset=24（原 16）；已修正并补 4 条回归用例。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10516 passed / 72 skipped**。
+- 2026-12-03 Text disabled 语义档：`TextType.DISABLED` 映射 `text_disabled`，`type="disabled"` 与 `color="disabled"` 均可用（只改语义档，不改变 base `disabled` 的交互闸门）；补 2 条用例。
+- 2026-12-03 示例缺口收口：Table demo 空表加 loading/error 按钮；Select/Input demo 加 focus / Tab 示例；Console/PerfOverlay 标注初始空态与样本；Chart demo 已覆盖 8 类图 + P0 三态（§九-5 原「七态全无」描述过时）。
+- 2026-12-03 Text/examples 复跑门禁：`ruff` 0、`mypy` 0（267 文件）；`pytest` 全量 **10513 passed / 72 skipped**，另有 5 个 Windows 剪贴板用例因系统 `OpenClipboard` 被独占失败（排除 `clipboard` 后 **10502 passed / 72 skipped / 16 deselected**）；剪贴板失败与本次改动无关，重跑仍复现。
 - 仍保留的已知项（低优先/需外部条件）：
+  - **F-CON-01 Console 组件级空态视图**仍未实现：当前空 Console 为空白表面；demo 已标注初始空态，组件内空态视图待后续。
   - **真实 Windows 后端交互 / 像素级视觉走查**需人工环境（headless 矩阵已覆盖 4 主题 × 状态的渲染 smoke；像素级观感仍需真机确认）。
-  - 附录 B 未单独编号的其它 P3 观察（零散、无影响面）：如 `Text` 缺 disabled 语义档等，后续随组件改动顺带清理。
+  - **系统剪贴板被独占**：当前会话 `OpenClipboard` 失败，`test_windows_platform_features.py` 的 5 个剪贴板用例失败；与本次改动无关，待环境释放后复跑。
+  - 附录 B 未单独编号的其它 P3 观察（零散、无影响面），后续随组件改动顺带清理。

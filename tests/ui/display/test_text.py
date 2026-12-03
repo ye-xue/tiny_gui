@@ -94,6 +94,15 @@ class TestText:
         t = Text(color="tertiary")
         assert t.effective_color == theme_manager.current_theme.text_tertiary
 
+    def test_disabled_type(self):
+        t = Text(type="disabled")
+        assert t.type == TextType.DISABLED
+        assert t.effective_color == theme_manager.current_theme.text_disabled
+
+    def test_disabled_color_token(self):
+        t = Text(color="disabled")
+        assert t.effective_color == theme_manager.current_theme.text_disabled
+
     def test_max_width(self):
         t = Text(max_width=200)
         assert t.max_width == 200

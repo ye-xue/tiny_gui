@@ -60,7 +60,7 @@ class Text(Component):
             custom, token = value, None
         elif value is None:
             custom, token = None, None
-        elif isinstance(value, str) and value.strip().lower() in ("primary", "info", "secondary", "tertiary", "success", "warning", "danger", "error"):
+        elif isinstance(value, str) and value.strip().lower() in ("primary", "info", "secondary", "tertiary", "disabled", "success", "warning", "danger", "error"):
             custom, token = None, value.strip().lower()
         else:
             raise ValueError(f"未知 Text 颜色 {value!r}")
@@ -226,7 +226,7 @@ class Text(Component):
         """
         Args:
             text: 文本内容
-            type: 文本语义（secondary/tertiary/success/warning/danger；None = 常规正文）
+            type: 文本语义（secondary/tertiary/disabled/success/warning/danger；None = 常规正文）
             size: 组件尺寸（small/medium/large），决定默认字号
             font_size: 字体大小（None 使用 size 档位默认值）
             strong: 是否内部强调加粗（字重 600）
@@ -236,7 +236,7 @@ class Text(Component):
             wrap: 是否自动换行
             ellipsis: 是否单行省略号截断（约束宽度有限时超出部分显示 "…"，wrap=True 时不生效）
             selectable: 是否可选择复制
-            color: 自定义文本颜色（Color / 十六进制 / primary/info/secondary/tertiary/success/warning/danger）
+            color: 自定义文本颜色（Color / 十六进制 / primary/info/secondary/tertiary/disabled/success/warning/danger）
             line_height: 行高（None 使用实测行高；显式指定时统一各行高度，多行节奏可控。
                 字号配对取值见主题令牌 line_height_sm/base/lg/xl）
             key: 组件标识

@@ -325,6 +325,10 @@
 - 用户确认「尝试联网核对」：按 antd 6.7.2 源码修正 4 处——Transfer 表头/条目
   字号 14、Steps 标题/描述 16/14、Segmented 轨道/选项圆角 6/4（sm 4/2、lg 8/6）、
   Notification offset 24；补 4 条回归用例。
+- Text 新增 `TextType.DISABLED`（`type="disabled"` / `color="disabled"` →
+  `text_disabled`；只改语义档，不改变 base `disabled` 的交互闸门）。
+- 示例缺口收口：Table demo 空表加 loading/error 按钮；Select/Input demo 加
+  focus / Tab 示例；Console/PerfOverlay 标注初始空态与样本状态。
 
 ## 0.20.0 - 2026-11-30
 

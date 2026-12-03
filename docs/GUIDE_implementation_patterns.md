@@ -2453,7 +2453,7 @@ from tiny_gui.ui import ButtonType, ComponentSize
 |:---|:---|:---|:---|
 | Button 语义 / 外观 / 颜色 / 形状 | `ButtonType` / `ButtonVariant` / `ButtonColor` / `ButtonShape` | `default/primary/text`、`outlined/solid/filled/text`、`default/primary/danger`(+success/warning/info)、`default/round` | Button |
 | Tag 外观 | `TagVariant` | `FILLED`, `OUTLINED`, `SOLID` | Tag |
-| Text 语义 | `TextType` | `SECONDARY`, `TERTIARY`, `SUCCESS`, `WARNING`, `DANGER` | Text |
+| Text 语义 | `TextType` | `SECONDARY`, `TERTIARY`, `DISABLED`, `SUCCESS`, `WARNING`, `DANGER` | Text |
 | 反馈类型 | `AlertType` / `MessageType` / `NotificationType` / `ModalType` | `success/info/warning/error`；Message 另有 `loading`；Modal 另有 `confirm` | Alert / Message / Notification / Modal |
 | 组件尺寸 | `ComponentSize` | `SMALL`, `MEDIUM`, `LARGE` | Button, Input, Text 等 |
 | 分割线 | `DividerOrientation` / `DividerVariant` / `DividerTitlePlacement` | `HORIZONTAL/VERTICAL`、`SOLID/DASHED/DOTTED`、`START/CENTER/END` | Divider |

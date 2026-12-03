@@ -26,6 +26,7 @@ def create_demo_window():
     textarea_display = create_memo(lambda: f"字符数: {len(textarea_text())}")
     submit_display, set_submit_display = create_signal("")
     clearable_display = create_memo(lambda: f"当前值: {clearable_text()}")
+    focus_input = Input(placeholder="点击按钮聚焦，或按 Tab 键")
 
     content = Column(
         children=[
@@ -240,6 +241,19 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+            # ========== 16b. 焦点与键盘 ==========
+            Text(text="16b 焦点与键盘", font_size=18, strong=True),
+            SizedBox(height=10),
+            Text(text="点击按钮聚焦输入框；也可反复按 Tab 键移动焦点", color="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    focus_input,
+                    SizedBox(width=12),
+                    Button(text="聚焦输入框", on_click=lambda e: focus_input.request_focus()),
+                ]
+            ),
+            SizedBox(height=30),
             # ========== 17. 实际应用场景 ==========
             Text(text="17 实际应用场景", font_size=18, strong=True),
             SizedBox(height=10),
@@ -382,6 +396,7 @@ if __name__ == "__main__":
     print("  14. 不同尺寸的输入框 - small/medium/large")
     print("  15. 自定义样式的输入框 - 自定义内边距和圆角")
     print("  16. 禁用输入框 - disabled=True 无法编辑")
+    print("  16b. 焦点与键盘 - request_focus / Tab")
     print("  17. 实际应用场景 - 登录表单、搜索框等")
     print("  18. 编辑增强 - 撤销重做 / 按词移动")
     print("  19. 字数统计 + 清空回调 - show_word_limit / on_clear")
@@ -396,6 +411,7 @@ if __name__ == "__main__":
     print("  - 键盘快捷键操作（Ctrl+A全选等）")
     print("  - 密码显隐切换、清除按钮、Enter提交")
     print("  - 只读模式、禁用状态（disabled=True）")
+    print("  - 焦点与键盘：Tab 移动焦点 / 按钮 request_focus()")
     print("  - 观察不同输入类型的视觉效果")
     print()
     print("=" * 70)

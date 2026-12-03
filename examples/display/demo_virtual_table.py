@@ -10,7 +10,7 @@ Table 虚拟滚动表格完整演示
 2. 完整特性 - 列类型系统(text/link/progress/checkbox/radio/image) + 行序号列 + 排序 + tooltip
 3. 列宽模式 - fixed/auto/min/max + 容器级 adaptive + 手动拖拽 + 列宽读写 API
 4. 响应式数据源 API - create_signal + setter（增/插/删/改/替换/清空）
-5. 空数据提示 - empty_tip
+5. 空表 / 加载 / 错误三态 - empty_tip / loading / error
 6. 行选择 - radio / 受控 / 禁用行 + 行序号列 format/style/header_icon 扩展
 7. 单元格编辑 + 条件格式化 + 表尾汇总 - 文本/数字/日期编辑 + 校验 + 数据条/色阶/图标集 + auto_sum
 8. 多级表头 - header_groups
@@ -296,6 +296,21 @@ def create_demo_window():
         header_height=40,
         empty_tip={"text": "暂无数据，请点击下方按钮添加", "icon": "🗂️"},
     )
+
+    def set_table_empty_state(kind: str):
+        """空表上演示 loading / error 两态（审计 F-TB-02/F-TB-03 示例缺口）。"""
+        if kind == "loading":
+            table_empty.error = None
+            table_empty.loading = True
+            set_empty_info("loading=True：居中 Spin，保持尺寸，阻断行交互")
+        elif kind == "error":
+            table_empty.loading = False
+            table_empty.error = "加载失败，请重试"
+            set_empty_info("error='加载失败，请重试'：Alert + 重试按钮")
+        else:
+            table_empty.loading = False
+            table_empty.error = None
+            set_empty_info("已恢复正常状态")
 
     # ===== 6. 行选择：radio / 受控 / 禁用行 =====
     selection_columns = [
@@ -1120,10 +1135,10 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 5. 空数据提示 =====
-            Text(text="5  空数据提示 empty_tip", font_size=18, strong=True),
+            # ===== 5. 空表 / 加载 / 错误三态 =====
+            Text(text="5  空数据 / 加载 / 错误三态", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="empty_tip 配置文字和图标, 无数据时居中显示", color="info", font_size=12),
+            Text(text="empty_tip 配置文字和图标；下方按钮演示 loading / error", color="info", font_size=12),
             SizedBox(height=10),
             Container(
                 height=180,
@@ -1137,6 +1152,12 @@ def create_demo_window():
             Row(
                 children=[
                     Button(text="添加/清空数据", on_click=toggle_empty_table),
+                    SizedBox(width=8),
+                    Button(text="加载态", on_click=lambda e: set_table_empty_state("loading")),
+                    SizedBox(width=8),
+                    Button(text="错误态", on_click=lambda e: set_table_empty_state("error")),
+                    SizedBox(width=8),
+                    Button(text="恢复正常", on_click=lambda e: set_table_empty_state("normal")),
                     SizedBox(width=16),
                     Text(text=empty_info, font_size=12, color="info"),
                 ],
@@ -1463,7 +1484,7 @@ if __name__ == "__main__":
     print("  2. 完整特性：列类型 image/checkbox/radio/progress/link + 行序号 + 排序 + tooltip")
     print("  3. 列宽模式：fixed/auto/min/max + 容器级 adaptive + 列宽读写 API")
     print("  4. 响应式数据源 API：create_signal + setter 增/插/删/改/替换/清空")
-    print("  5. 空数据提示：empty_tip")
+    print("  5. 空表 / 加载 / 错误三态：empty_tip / loading / error")
     print("  6. 行选择：radio / 受控 / 禁用行 + 行序号 format/style/header_icon")
     print("  7. 单元格编辑 + 条件格式化 + 表尾汇总")
     print("     - 文本/数字/日期编辑 + 校验 + Ctrl+Z/Y 撤销重做 + Ctrl+C/V 复制粘贴")

@@ -30,6 +30,8 @@ _TYPE_TOKEN = {
     "info": "info",
     # TextType.TERTIARY：三级辅助信息用 text_tertiary（GUIDE §2.2）
     "tertiary": "text_tertiary",
+    # TextType.DISABLED：禁用/只读文案用 text_disabled（仅语义档，不禁交互）
+    "disabled": "text_disabled",
     # 确认类交互（如 Modal CONFIRM）使用 warning 语义色
     "confirm": "warning",
 }
