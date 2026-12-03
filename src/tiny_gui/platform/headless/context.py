@@ -17,7 +17,7 @@
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..rendering import IGraphicsContext, Path
+from ..rendering import IGraphicsContext, ImageDrawResult, Path
 
 
 def clamp_rect_radius(width: float, height: float, radius: float) -> float:
@@ -245,8 +245,9 @@ class HeadlessGraphicsContext(IGraphicsContext):
             width=width,
         )
 
-    def draw_image(self, image_data, rect, opacity: float = 1.0):
+    def draw_image(self, image_data, rect, opacity: float = 1.0) -> ImageDrawResult:
         self._record("draw_image", image=image_data, rect=rect, opacity=opacity)
+        return ImageDrawResult(True)
 
     def draw_gradient_rect(
         self,

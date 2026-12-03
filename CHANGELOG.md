@@ -308,6 +308,15 @@
 - 测试：新增 `tests/theme/test_display_compact.py` 28 用例；3 处精确 dict/key 集合断言
   按新 schema 最小补键（不改行为）。
 
+### 审计决策收尾（2026-12-03）
+
+- 用户确认决策 ④（hover 底色）：按 antd 分型——表格行 / 菜单项 / 下拉选项 / Tabs 项等
+  控制项用 `fill_tertiary`（antd `controlItemBgHover`），其他可点击件用 `fill_secondary`
+  （antd `colorBgTextHover`）；仅修正 GUIDE_design §3.2，组件现状不变。
+- 用户确认「扩展渲染器错误通道」：`IGraphicsContext.draw_image` 返回 `ImageDrawResult`
+  （`ok` / `reason`）；D2D / headless 实现，测试 SpyContext 可注入失败；Avatar 在解码
+  失败时同帧回退占位并缓存失败结果，不再逐帧重试；新增 conformance 契约与 Avatar 回归用例。
+
 ## 0.20.0 - 2026-11-30
 
 > 对齐 antd v6 动效体系（批次 0–3）：新增全局动效策略 `full` / `reduced` / `off`、

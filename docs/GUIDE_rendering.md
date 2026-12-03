@@ -476,13 +476,17 @@ DComp 下绘制由脏标记驱动：帧循环只驱动 `WM_PAINT`，**不驱动�
 |:---|:---|:---|
 | `ui/window/window_pipeline.py` | `WindowRenderPipeline`、`on_paint`、`paint_single_layer`、`paint_layers`、`request_repaint_from`、`request_layout_from`、`layer_dirty_reports` | 帧绘制主流程、视觉组归因、脏区提示 |
 | `ui/window/window.py` | `_on_paint`、`request_repaint_from`、`request_layout_from`、`_layer_dirty_reports`、`_needs_layout`、`_painting`、`_frame_scheduled`、`enable_perf_stats`、`on_animation_timer` | 窗口级入口与帧调度标志 |
-| `platform/rendering.py` | `IRenderer`、`IGraphicsContext`、`begin_paint`/`end_paint`、`mark_layer_dirty`、`begin_layered_frame`/`end_layered_frame`、`get_performance_stats` | 渲染抽象与分层协议 |
+| `platform/rendering.py` | `IRenderer`、`IGraphicsContext`、`ImageDrawResult`、`begin_paint`/`end_paint`、`mark_layer_dirty`、`begin_layered_frame`/`end_layered_frame`、`get_performance_stats` | 渲染抽象与分层协议 |
 | `platform/windows/renderer_factory.py` | `WindowsRendererFactory` | `TINY_GUI_RENDERER` 选择与回退 |
 | `platform/windows/d2d_renderer_impl.py` | `D2DRenderer`、`begin_paint`/`end_paint`、`create_measure_context` | DC Render Target 单层路径 |
 | `platform/windows/dcomp_renderer_impl.py` | `DCompRenderer`、`begin_layered_frame`、`begin_paint_layer`/`end_paint_layer`、`end_layered_frame`、`_handle_device_lost` | 分层表面、脏区、Commit、设备丢失降级 |
 | `ui/window/window_platform.py` | `WindowPlatformFacade.invalidate`、`update` | 平台窗口失效入口 |
 | `platform/windows/window.py` | `WindowsWindow.schedule_repaint`、`stop_animation_timer`、`invalidate_rect`、`get_monitor_refresh_rate` | 帧定时器与平台重绘 |
 | `core/perf_stats.py` | `PerfStats` | 渲染/布局/事件/动画统计 |
+
+> `IGraphicsContext.draw_image` 返回 `ImageDrawResult(ok, reason)`：解码 / 位图创建 /
+> 渲染目标不可用时组件可回退占位；忽略返回值的既有调用方无需改动。Avatar 已接入该
+> 通道（首次失败后缓存并落占位，不逐帧重试）。
 
 ---
 

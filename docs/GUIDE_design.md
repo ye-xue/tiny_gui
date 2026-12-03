@@ -342,7 +342,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 状态 | 视觉线索 | 本仓 token | 备注 |
 |:---|:---|:---|:---|
 | **default** | 正常文本/边框/表面 | `text` / `border` / `bg_container` | 不用纯黑纯白 |
-| **hover** | 底色或文字色变化；可点击件光标变手 | `fill_secondary` / `primary_hover` / `text_hover` | 高频交互 0.1s 内；不做位移动画 |
+| **hover** | 底色或文字色变化；可点击件光标变手 | 控制项 `fill_tertiary`（antd `controlItemBgHover`）；其他可点击件 `fill_secondary`（antd `colorBgTextHover`）/ `primary_hover` / `text_hover` | 高频交互 0.1s 内；不做位移动画 |
 | **focus-visible** | 1px `primary` 边框 + 2px 10% primary 外环（等价 Input `activeShadow`） | `primary` / `primary` + alpha | **不得无替代地去掉焦点**；键盘可见、鼠标点击可不显示 |
 | **pressed / active** | 加深或下沉 1px；不改变布局 | `primary_active` / `fill` | 不做缩放抖动 |
 | **selected** | `primary_bg` 底 + `primary` 文字/边框 | `primary_bg` / `primary` | 与 hover 可叠加，但不能互相覆盖到不可辨 |
@@ -352,6 +352,10 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | **error** | `error` 文本/边框 + 原因 + 处理建议 | `error` / `error_bg` | 不只靠红色；重要失败用 Modal |
 | **read-only** | 正常文字、无 hover 反馈 | `text` / `bg_container` | 与 disabled 区分 |
 
+> 控制项 = 表格行、菜单项、下拉/级联/树选择选项、Tabs 项等「可被选中的列表项」；
+> 普通可点击件（文本按钮、链接、关闭/清空等）用 `fill_secondary`。该分型对齐 antd v6
+> `controlItemBgHover` / `colorBgTextHover`（2026-12-03 确认）。
+>
 > 组件优先补齐 **hover / focus / disabled / empty** 四个高频缺口；selected/loading
 > 按组件语义决定是否存在。
 

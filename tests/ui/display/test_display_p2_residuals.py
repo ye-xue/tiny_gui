@@ -1,4 +1,4 @@
-﻿"""展示组件 P2 残余回归：Card / Progress / Badge / Avatar / Empty / Tag。
+"""展示组件 P2 残余回归：Card / Progress / Badge / Avatar / Empty / Tag。
 
 覆盖审计项：
 - F-DA-20 Card loading 改为 Skeleton 占位（尺寸不变、内容不可点击 / hover）；
@@ -14,6 +14,7 @@
 import pytest
 
 from tiny_gui.core import Color
+from tiny_gui.platform.rendering import ImageDrawResult
 from tiny_gui.platform.window import CursorType
 from tiny_gui.theme import SeedTokens, Theme, theme_manager
 from tiny_gui.ui import (
@@ -314,6 +315,23 @@ class TestAvatarFontAndPlaceholder:
         avatar.layout(BoxConstraints.tight(32, 32))
         ctx = _render(avatar)
         assert _calls(ctx, "draw_image"), "文件头合法时应交给渲染器解码"
+
+    def test_draw_decode_failure_falls_back_and_caches(self, tmp_path):
+        """文件头合法但渲染器解码失败：回传失败结果 → 同帧落占位并缓存，不逐帧重试。"""
+        path = tmp_path / "corrupt.png"
+        path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
+        avatar = Avatar(text="赵", src=str(path), shape="square")
+        avatar.layout(BoxConstraints.tight(32, 32))
+
+        ctx = SpyContext(image_result=ImageDrawResult(False, "decode_failed"))
+        avatar.render(ctx)
+        assert _calls(ctx, "draw_image"), "文件头合法时应先交给渲染器"
+        assert "赵" in ctx.texts(), "解码失败应在同帧回退占位"
+
+        ctx2 = SpyContext()
+        avatar.render(ctx2)
+        assert not _calls(ctx2, "draw_image"), "失败结果应被缓存，不逐帧重试"
+        assert "赵" in ctx2.texts()
 
     def test_unknown_suffix_existing_file_is_still_attempted(self, tmp_path):
         """未知扩展名不做文件头白名单判定（不误杀渲染器支持的其它格式）。"""

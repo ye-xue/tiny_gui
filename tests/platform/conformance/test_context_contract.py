@@ -3,7 +3,7 @@
 import pytest
 
 from tiny_gui.core import Color, Font, Rect
-from tiny_gui.platform.rendering import IGraphicsContext, Path
+from tiny_gui.platform.rendering import IGraphicsContext, ImageDrawResult, Path
 
 
 class TestContextContract:
@@ -129,3 +129,10 @@ class TestContextContract:
         context.restore()
         path.dispose()
         context.dispose()
+
+    def test_draw_image_returns_result(self, context):
+        """draw_image 必须回传 ImageDrawResult（错误通道），供组件回退占位。"""
+        result = context.draw_image(b"not-an-image", Rect(0, 0, 20, 20))
+        assert isinstance(result, ImageDrawResult)
+        assert isinstance(result.ok, bool)
+        assert isinstance(result.reason, str)

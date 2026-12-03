@@ -13,7 +13,7 @@ from ...core.logger import logger
 from ...core.text_utils import expand_cluster_widths
 from ...libs.lru_cache import LruCache
 from ..hints import bitmap_cache_enabled
-from ..rendering import IGraphicsContext, Path
+from ..rendering import IGraphicsContext, ImageDrawResult, Path
 from . import d2d_com as _com
 from .d2d_com import (
     _DWRITE_WEIGHT_MAP,
@@ -680,14 +680,18 @@ class D2DGraphicsContext(IGraphicsContext):
             path._geometry = None
             path._disposed = True
 
-    def draw_image(self, image_data, rect: Rect, opacity: float = 1.0):
+    def draw_image(self, image_data, rect: Rect, opacity: float = 1.0) -> ImageDrawResult:
         """绘制图像（WIC 解码 PNG/JPEG/BMP/GIF/TIFF 等，带位图缓存）
 
         解码与 D2D 位图创建每个缓存条目只做一次；后续帧命中缓存直接 DrawBitmap。
         bytes 输入的内容指纹由渲染器级 image_key_cache 缓存（避免每帧重复哈希）。
+
+        Returns:
+            ``ImageDrawResult``：解码 / 位图创建 / 渲染目标不可用时返回
+            ``ok=False``，供调用方回退占位；成功返回 ``ok=True``。
         """
         if not self.render_target:
-            return
+            return ImageDrawResult(False, "no_render_target")
         try:
             cache_key = self._image_key_cache.key_for(image_data) if self._image_key_cache is not None else None
             entry = self._image_cache.get(cache_key) if cache_key is not None else None
@@ -695,7 +699,7 @@ class D2DGraphicsContext(IGraphicsContext):
             if entry is None:
                 w, h, bgra_pixels = _decode_image(image_data)
                 if w <= 0 or h <= 0 or not bgra_pixels:
-                    return
+                    return ImageDrawResult(False, "decode_failed")
 
                 pitch = w * 4
                 pixel_arr = (c_ubyte * len(bgra_pixels))(*bgra_pixels)
@@ -704,7 +708,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
                 hr, bitmap = d2d_rt_create_bitmap(self.render_target, w, h, pixel_arr, pitch, props)
                 if hr != 0 or not bitmap:
-                    return
+                    return ImageDrawResult(False, "bitmap_failed")
                 entry = (w, h, bitmap)
                 if cache_key is not None:
                     self._image_cache[cache_key] = entry
@@ -713,8 +717,9 @@ class D2DGraphicsContext(IGraphicsContext):
             dst = self._to_d2d_rect(rect)
             src = D2D1_RECT_F(0, 0, c_float(w), c_float(h))
             d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
+            return ImageDrawResult(True)
         except Exception:
-            pass
+            return ImageDrawResult(False, "exception")
 
     def draw_gradient_rect(
         self,

@@ -7,7 +7,8 @@ import os
 from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...platform.rendering import IGraphicsContext
+from ...core.logger import logger
+from ...platform.rendering import IGraphicsContext, ImageDrawResult
 from ...theme import theme_manager
 from .._metrics import avatar_metrics
 from .._semantic_colors import resolve_color
@@ -22,7 +23,8 @@ _NON_FILE_PREFIXES = ("data:", "http://", "https://")
 _IMAGE_MAGIC_PREFIXES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF8", b"BM", b"RIFF")
 # 额外格式魔数：TIFF、ICO / CUR、PSD（其它可解码格式若扩展名未知则交给渲染器判断）
 _IMAGE_MAGIC_EXTRA = (b"II*\x00", b"MM\x00*", b"\x00\x00\x01\x00", b"\x00\x00\x02\x00", b"8BPS")
-# 带已知图片扩展名时校验文件头（解码失败无法从 draw_image 回传，见 ``_src_usable``）；
+# 带已知图片扩展名时校验文件头（明显坏文件在绘制前就落占位；绘制期解码失败
+# 由 draw_image 的 ImageDrawResult 回传并回写缓存，见 ``_src_usable``）；
 # 扩展名不在表内的格式只要文件存在即尝试绘制，避免误杀渲染器支持的其它格式。
 _HEADER_CHECKED_SUFFIXES = frozenset(
     {
@@ -218,14 +220,14 @@ class Avatar(Component):
     def _src_usable(self) -> bool:
         """src 是否可用于绘制（无 src / 路径不存在 / 字节内容不是已知图片 → False）。
 
-        ``draw_image`` 的解码结果无法回传（渲染器接口无错误通道，ADR 0003 暂缓），
-        所以这里在渲染前做一次廉价校验并把结果按 src 值缓存：
+        这里在渲染前做一次廉价校验并把结果按 src 值缓存；绘制期解码失败会由
+        ``draw_image`` 的 ``ImageDrawResult`` 回传，并回写为 False（落占位）：
         - 字节流：检查魔数前缀；
         - 文件路径：已知图片扩展名时同时检查文件头（错路径 / 空文件 / 文本改后缀
           都会落到占位图形）；未知扩展名只要求文件存在，交给渲染器判断；
         - data URI / http(s) URL：交给渲染器加载，不做本地校验。
 
-        超出以上判定的损坏文件仍按 best-effort 处理（渲染器内部静默失败）。
+        超出以上判定的损坏文件在首次绘制失败后落占位，不再逐帧重试。
         """
         src = self.src
         if src is None:
@@ -278,29 +280,38 @@ class Avatar(Component):
         self.height = max(constraints.min_height, min(s, constraints.max_height))
         return (self.width, self.height)
 
+    def _draw_avatar_image(self, context: IGraphicsContext, size: float) -> Optional[ImageDrawResult]:
+        """绘制 src 图像并返回渲染器结果（圆形先按头像圆裁剪）。"""
+        img_rect = Rect(0, 0, size, size)
+        if self.shape is AvatarShape.CIRCLE:
+            context.save_clip()
+            try:
+                path = context.create_path()
+                # 局部坐标：圆心即 (size/2, size/2)
+                cx = size / 2
+                cy = size / 2
+                r = size / 2
+                path.move_to(cx + r, cy)
+                path.arc_to(Rect(cx - r, cy - r, 2 * r, 2 * r), 0, 360)
+                path.close()
+                context.clip_path(path)
+                return context.draw_image(self.src, img_rect)
+            finally:
+                context.restore_clip()
+        return context.draw_image(self.src, img_rect)
+
     def render(self, context: IGraphicsContext):
         s = min(self.width, self.height)
         radius = s / 2 if self.shape is AvatarShape.CIRCLE else theme_manager.current_theme.border_radius_sm
 
         if self._src_usable():
-            if self.shape is AvatarShape.CIRCLE:
-                context.save_clip()
-                path = context.create_path()
-                # 局部坐标：圆心即 (s/2, s/2)
-                cx = s / 2
-                cy = s / 2
-                r = s / 2
-                path.move_to(cx + r, cy)
-                path.arc_to(Rect(cx - r, cy - r, 2 * r, 2 * r), 0, 360)
-                path.close()
-                context.clip_path(path)
-                img_rect = Rect(0, 0, s, s)
-                context.draw_image(self.src, img_rect)
-                context.restore_clip()
-            else:
-                img_rect = Rect(0, 0, s, s)
-                context.draw_image(self.src, img_rect)
-            return
+            result = self._draw_avatar_image(context, s)
+            if result is None or result.ok:
+                return
+            # 解码失败：回写缓存并落占位，本帧直接回退，避免下一帧再试
+            self._src_check_key = self.src
+            self._src_check_ok = False
+            logger.debug("[Avatar] 图片解码失败（%s），回退占位图形", result.reason)
 
         # 无 src / 图片加载失败：主题色底 + 占位图形（首字母或人形），不留空白（F-DA-25）
         avatar_rect = Rect(0, 0, s, s)

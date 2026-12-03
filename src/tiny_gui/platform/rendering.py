@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Optional, Tuple, final
 
 # 仅用于类型注解，运行时本模块不持有这些名字，外部无法
@@ -34,6 +35,19 @@ class _BaseLayerToken:
 #: 对渲染器而言所有 token 均为不透明句柄：base 使用本单例，
 #: 浮层使用浮层注册组件对象本身（由 UI 层 Window 提供）。
 BASE_LAYER = _BaseLayerToken()
+
+
+@dataclass(frozen=True)
+class ImageDrawResult:
+    """``draw_image`` 的结果（渲染器错误通道）。
+
+    ``ok=False`` 时 ``reason`` 为机器可读的失败阶段（``decode_failed`` /
+    ``bitmap_failed`` / ``no_render_target`` / ``exception`` 等），组件可据此
+    回退占位。既有忽略返回值的调用方无需改动。
+    """
+
+    ok: bool
+    reason: str = ""
 
 
 class IGraphicsContext(ABC):
@@ -251,13 +265,17 @@ class IGraphicsContext(ABC):
         pass
 
     @abstractmethod
-    def draw_image(self, image_data, rect: Rect, opacity: float = 1.0):
+    def draw_image(self, image_data, rect: Rect, opacity: float = 1.0) -> ImageDrawResult:
         """绘制图像
 
         Args:
             image_data: 图像数据（平台特定格式，如文件路径、字节流等）
             rect: 绘制区域（浮点数，逻辑像素）
             opacity: 透明度（0.0-1.0，默认1.0完全不透明）
+
+        Returns:
+            ``ImageDrawResult``；``ok=False`` 表示解码 / 位图创建 / 绘制目标
+            不可用，调用方可回退占位。既有忽略返回值的调用方仍可正常工作。
 
         Note:
             实现层负责处理图像缩放和透明度

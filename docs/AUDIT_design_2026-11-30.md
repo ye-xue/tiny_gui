@@ -1,7 +1,7 @@
 # Tiny GUI 视觉设计合规审计报告（GUIDE_design v1 · antd v6.7.2）
 
 > 审计日期：2026-11-30 ｜ 代码版本：tiny_gui 0.20.0 ｜ 审计基线 HEAD：`3573cd6a`
-> 审计依据：[`docs/GUIDE_design.md`](GUIDE_design.md)（v1，审计时 972 行、当前 986 行；antd 6.7.2 基准）；技术契约对照 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md)
+> 审计依据：[`docs/GUIDE_design.md`](GUIDE_design.md)（v1，审计时 972 行、当前 990 行；antd 6.7.2 基准）；技术契约对照 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md)
 > 性质：审计阶段为**只读静态审计**，未修改 `src/` `tests/` `examples/` 任何代码；2026-12-01 起的执行改动见附录 D。规范 §7 明确「默认视觉变化需视觉确认」，实施前需确认。
 > 方法：16 个域并行静态审计 + 全仓机器扫描 + P0/P1 对抗性复核。逐域证据明细（16 份域报告 + 复核报告）为本次会话中间产物，结论已全部汇总到本报告；扫描/口径/复现见 §二、§三与附录 C。
 > 局限：① 未运行 GUI / 未做真机截图逐像素走查，暗色/紧凑/对比度结论均为 token 静态推导；② 本环境无法访问 ant.design 与 GitHub raw，antd 官方组件级细节凡标「推断」者未在线核实；③ `file:line` 对应审计基线 `3573cd6a`，执行提交已使其漂移；④ 本报告 §三–§九 为审计时快照，修复状态以附录 D / GUIDE_design §7 为准。
@@ -310,7 +310,7 @@
 结论：**部分达标**（P0 1 + P1 6）。
 ✅ 行高 32/40/48 走 `table_metrics()`；cell/header/summary padding 12 且 4 倍数；边框 `border_secondary`；选中 `primary_bg`；header `fill_quaternary` 对齐 antd；无动画/reduced 风险。
 ❌ P0 默认空态缺失（F-TB-01）；无 loading（F-TB-02）/error（F-TB-03）；表头/表尾/排序序号 700（F-TB-04）；焦点 2px 实心+点击即显示（F-TB-05）；键盘焦点不可达（F-TB-06）；disabled 不挡 hover/光标/表级 checkbox（F-TB-07）。
-P2：hover 用 `fill_tertiary` 非 §3.2 的 `fill_secondary`（antd 实测一致但规范需改口径）；无 compact 档；数字无千分位/空值 `-`；树缩进 15/36 非网格；条件格式把 success/error 当分类色；表尾用 bg_layout；无 tabular。
+P2：hover 用 `fill_tertiary` 非 §3.2 的 `fill_secondary`（antd 实测一致；2026-12-03 已按 antd 分型修正 GUIDE §3.2）；无 compact 档；数字无千分位/空值 `-`；树缩进 15/36 非网格；条件格式把 success/error 当分类色；表尾用 bg_layout；无 tabular。
 
 ### 7.4 表单：输入类（Input/InputNumber/Transfer）
 
@@ -322,7 +322,7 @@ P2：hover 用 `fill_tertiary` 非 §3.2 的 `fill_secondary`（antd 实测一�
 
 ### 7.5 表单：选择器（Select/Cascader/TreeSelect）
 
-结论：三者**部分达标**。P0 Select/TreeSelect 空态（F-SEL-01）；P1 焦点完全不可见（F-SEL-02，Select 未注册 F-SEL-03）、命中 12–18（F-SEL-04）、Select 选中项 700（F-SEL-05）、error 单通道（F-SEL-06）；P2 面板圆角 4 无阴影（与 Picker 面板 8+阴影不一致）、字号档在面板失效、hover 用 fill_tertiary（antd 一致、规范待改）、触发器件圆角/色不一致、长文本硬裁切。✅ 面板 bg_elevated、显隐 OverlayMotion、选中 primary_bg、行高 24/32/40。
+结论：三者**部分达标**。P0 Select/TreeSelect 空态（F-SEL-01）；P1 焦点完全不可见（F-SEL-02，Select 未注册 F-SEL-03）、命中 12–18（F-SEL-04）、Select 选中项 700（F-SEL-05）、error 单通道（F-SEL-06）；P2 面板圆角 4 无阴影（与 Picker 面板 8+阴影不一致）、字号档在面板失效、hover 用 fill_tertiary（antd 一致；2026-12-03 已按 antd 分型修正 GUIDE §3.2）、触发器件圆角/色不一致、长文本硬裁切。✅ 面板 bg_elevated、显隐 OverlayMotion、选中 primary_bg、行高 24/32/40。
 
 ### 7.6 表单：Picker 家族（Date/Time/Range/Calendar/TimePanel）
 
@@ -443,9 +443,9 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 2. **文件可用性**：本文件已随审计提交入库（`a391ea79`；当前工作区干净）。同一工作区的其他对话可直接 `@docs/AUDIT_design_2026-11-30.md`；换克隆/换机器时从仓库直接获取即可。
 3. **记录约定**：执行对话应在产出中引用本报告 ID（如 `F-CHART-01`、`F-TR-01`、`F-GT-01`），便于与审计基线和附录 B 对账。
 
-### 12.3 执行前必须由人确认的决策项（正文已列，汇总）
+### 12.3 执行前必须由人确认的决策项（正文已列，汇总；2026-12-03 已全部确认）
 
-① 70→600 字重整体变轻、Menu/Divider 去 500 的视觉确认；② 焦点缺口按 P1 还是升格 P0（§2.4 定级说明）；③ 命中严格 24 vs 跟随 antd 像素（Input clear / InputNumber stepper 等）；④ hover 底色 `fill_secondary` vs antd 的 `fill_tertiary`（Table/Menu/Select 现状）；⑤ 浮层「描边 vs 阴影」统一语言；⑥ Drawer 圆角 0 vs 8（antd 实际直角）；⑦ disabled 语义「保色 vs 灰化」统一口径（AGENTS §6 与 antd 行为冲突）；⑧ compact 缩放比例与 antd `compactAlgorithm` 对齐口径；⑨ 面板/表面圆角 4/6/6 → 8 的视觉确认。
+① 70→600 字重整体变轻、Menu/Divider 去 500 的视觉确认；② 焦点缺口按 P1 还是升格 P0（§2.4 定级说明）；③ 命中严格 24 vs 跟随 antd 像素（Input clear / InputNumber stepper 等）；④ hover 底色 `fill_secondary` vs antd 的 `fill_tertiary`（Table/Menu/Select 现状）——**2026-12-03 已确认：按 antd 分型，控制项用 `fill_tertiary`、其他可点击件用 `fill_secondary`，仅修正 GUIDE §3.2，不改组件**；⑤ 浮层「描边 vs 阴影」统一语言；⑥ Drawer 圆角 0 vs 8（antd 实际直角）；⑦ disabled 语义「保色 vs 灰化」统一口径（AGENTS §6 与 antd 行为冲突）；⑧ compact 缩放比例与 antd `compactAlgorithm` 对齐口径；⑨ 面板/表面圆角 4/6/6 → 8 的视觉确认。
 
 ### 12.4 每批 Definition of Done（建议）
 
@@ -781,12 +781,11 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 | 残余项收口 | `fe6cdc79` + `5ca58874` | Avatar 已知扩展名文件头校验（坏文件更早落占位）、Card 回退首选尺寸 300×200 → `card_metrics()`、Badge status 文本估算走 `estimate_text_width` + `text_width_ratio` metrics、`_render_color_scale` alpha → `table_metrics()["color_scale_alpha"]`、Tabs `_TabAddButton` 死 `cursor` 属性改 `set_cursor(HAND/ARROW)` |
 
 - 审计执行最终门禁（2026-12-02）：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` **10324 passed / 33 skipped**（审计基线 9231 passed；上一轮 10273 passed / 72 skipped）。
-- 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认；本附录「用户确认项」的 4 项视觉/行为修复与「全部继续」指令由用户于 2026-12-02 明确确认执行。决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
+- 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认；本附录「用户确认项」的 4 项视觉/行为修复与「全部继续」指令由用户于 2026-12-02 明确确认执行。决策 ④（hover 底色）于 2026-12-03 确认：按 antd 分型——控制项 `fill_tertiary`、其他可点击件 `fill_secondary`；仅修正 GUIDE §3.2，组件现状不变。
 - 已全部落地的残余：F-CON-08/10、F-INFRA-04/05/06/07/08/09/10/11/12、F-PRIM-18/20/22、F-TB-11/12/13/14/16/22、F-DA-20/21/22/23/24/25/27/28/29、F-NAV-20/21/22/25/26、F-CHART-18。
 - 2026-12-02 第二批（「空态通道统一」+「残余项收口」）落地：Empty/`_empty_state` 三通道同源、Avatar 文件头校验、Card/Badge/色阶/Tabs 字面量与死属性清理（见上表）。
-- 2026-12-03 文档收尾：补录附录 B 的 07/15 两域 30 条（与 §一 P2 185 / P3 56 对齐）、自研视觉计数统一为 10、修正 §五复核计数与 §12.2/§九-4 过时陈述、清理 `F-INFRA-13+` 悬空引用；本次仅文档改动。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10285 passed / 72 skipped**（真实窗口/可选依赖测试未启用；与上条 10324/33 的差额即 skip 口径）。
+- 2026-12-03 文档收尾：补录附录 B 的 07/15 两域 30 条（与 §一 P2 185 / P3 56 对齐）、自研视觉计数统一为 10、修正 §五复核计数与 §12.2/§九-4 过时陈述、清理 `F-INFRA-13+` 悬空引用、决策 ④ 按 antd 分型落规范；本次仅文档改动。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10285 passed / 72 skipped**（真实窗口/可选依赖测试未启用；与上条 10324/33 的差额即 skip 口径）。
+- 2026-12-03 图片错误通道（用户确认「扩展渲染器错误通道」）：`IGraphicsContext.draw_image` 返回 `ImageDrawResult(ok, reason)`；D2D / headless / 测试 SpyContext 已实现；Avatar 在渲染器解码失败时同帧回退占位并缓存失败结果，不再逐帧重试；新增 conformance 契约与 Avatar 回归用例。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10289 passed / 72 skipped**。
 - 仍保留的已知项（低优先/需外部条件）：
-  - **图片解码失败仍不可回传**：渲染器 `draw_image` 无错误通道（ADR 0003 暂缓），Avatar 只在渲染前按「扩展名 + 文件头」判定；文件头合法但内容损坏的图片仍静默走渲染器内部失败路径（best-effort）。
   - **真实 Windows 后端交互 / 像素级视觉走查**需人工环境（本报告与后续批次均为静态审计 + headless 断言）。
-  - 决策 ④（hover `fill_secondary` vs antd `fill_tertiary`）保留现状，待产品口径确认。
   - 附录 B 未单独编号的新 P3 观察（零散、无影响面）：如 `_render_icon_set` 的 20px 图标槽字面量、`Text` 缺 italic/tertiary 语义档等，后续随组件改动顺带清理。

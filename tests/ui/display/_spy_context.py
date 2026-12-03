@@ -4,7 +4,9 @@
 记录所有 draw_* / clip_* 调用，便于测试断言渲染次数、文本内容、矩形位置等。
 """
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+from tiny_gui.platform.rendering import ImageDrawResult
 
 
 class SpyContext:
@@ -14,8 +16,9 @@ class SpyContext:
     不继承 IGraphicsContext 是为了保持测试轻量（避免实现全部抽象方法）。
     """
 
-    def __init__(self):
+    def __init__(self, image_result: Optional[ImageDrawResult] = None):
         self.calls: List[Dict[str, Any]] = []
+        self.image_result: ImageDrawResult = image_result if image_result is not None else ImageDrawResult(True)
 
     def _record(self, method: str, **kwargs):
         self.calls.append({"method": method, **kwargs})
@@ -50,8 +53,9 @@ class SpyContext:
     def draw_polygon(self, points, fill_color=None, border_color=None, border_width=1.0):
         self._record("draw_polygon", points=points, fill=fill_color, border=border_color, border_width=border_width)
 
-    def draw_image(self, image_data, rect, opacity: float = 1.0):
+    def draw_image(self, image_data, rect, opacity: float = 1.0) -> ImageDrawResult:
         self._record("draw_image", image=image_data, rect=rect, opacity=opacity)
+        return self.image_result
 
     # ===== 测量方法（返回固定值，避免依赖平台字体） =====
     def measure_text(self, text: str, font) -> Tuple[float, float]:

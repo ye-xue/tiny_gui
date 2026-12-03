@@ -67,7 +67,9 @@ class TestGraphicsContextRecording:
 
     def test_draw_image_recorded(self):
         ctx = HeadlessGraphicsContext()
-        ctx.draw_image(b"fake", Rect(0, 0, 50, 50), opacity=0.5)
+        result = ctx.draw_image(b"fake", Rect(0, 0, 50, 50), opacity=0.5)
+        assert result.ok is True
+        assert result.reason == ""
         assert ctx.method_count("draw_image") == 1
 
     def test_draw_gradient_rect_recorded(self):
