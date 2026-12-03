@@ -1,10 +1,10 @@
 # Tiny GUI 视觉设计合规审计报告（GUIDE_design v1 · antd v6.7.2）
 
-> 审计日期：2026-11-30 ｜ 代码版本：tiny_gui 0.20.0 ｜ HEAD：`3573cd6a`
-> 审计依据：[`docs/GUIDE_design.md`](GUIDE_design.md)（v1，972 行；antd 6.7.2 基准）；技术契约对照 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md)
-> 性质：**只读静态审计**。未修改 `src/` `tests/` `examples/` 任何代码；规范 §7 明确「默认视觉变化需视觉确认」，因此本报告只给差距与修复方向，不改实现。
+> 审计日期：2026-11-30 ｜ 代码版本：tiny_gui 0.20.0 ｜ 审计基线 HEAD：`3573cd6a`
+> 审计依据：[`docs/GUIDE_design.md`](GUIDE_design.md)（v1，审计时 972 行、当前 986 行；antd 6.7.2 基准）；技术契约对照 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md)
+> 性质：审计阶段为**只读静态审计**，未修改 `src/` `tests/` `examples/` 任何代码；2026-12-01 起的执行改动见附录 D。规范 §7 明确「默认视觉变化需视觉确认」，实施前需确认。
 > 方法：16 个域并行静态审计 + 全仓机器扫描 + P0/P1 对抗性复核。逐域证据明细（16 份域报告 + 复核报告）为本次会话中间产物，结论已全部汇总到本报告；扫描/口径/复现见 §二、§三与附录 C。
-> 局限：① 未运行 GUI / 未做真机截图逐像素走查，暗色/紧凑/对比度结论均为 token 静态推导；② 本环境无法访问 ant.design 与 GitHub raw，antd 官方组件级细节凡标「推断」者未在线核实；③ 行号对应当前 HEAD，后续改动可能漂移。
+> 局限：① 未运行 GUI / 未做真机截图逐像素走查，暗色/紧凑/对比度结论均为 token 静态推导；② 本环境无法访问 ant.design 与 GitHub raw，antd 官方组件级细节凡标「推断」者未在线核实；③ `file:line` 对应审计基线 `3573cd6a`，执行提交已使其漂移；④ 本报告 §三–§九 为审计时快照，修复状态以附录 D / GUIDE_design §7 为准。
 
 ---
 
@@ -15,7 +15,7 @@
 
 | 维度 | 结果 |
 |:---|:---|
-| 审计覆盖 | 16 个域、198 个 UI 源码文件、约 110 个公开 `Component` 子类（含 9 个自研视觉组件、约 62 个 antd 对应组件、35 个视觉原语、基础设施轻审） |
+| 审计覆盖 | 16 个域、198 个 UI 源码文件、约 110 个公开 `Component` 子类（含 10 个自研视觉组件、约 62 个 antd 对应组件、35 个视觉原语、基础设施轻审） |
 | 发现总量（域报告原始计数，含跨域重复） | **338 条**：P0 **4** · P1 **93** · P2 **185** · P3 **56**；按主题去重归并后约 **57 项 P0/P1 主题**（20+ 处字重、30+ 个焦点缺口、20+ 处命中缺口各计 1 项） |
 | P0/P1 对抗复核 | ✅ P0 4/4 全检成立；P1 抽检 **87/90（96.7%）**：84 成立、3 条表述需修正、**0 误报 / 0 降级 / 0 升格**；3 条修正已并入本报告（见 §4.2/§4.3/§四） |
 | 令牌纪律 | ✅ 优：硬编码颜色 0、渲染期字号字面量 0、间距字面量仅 `show.py:68 spacing=5` 一处视觉值、平台/日志/动画设施 0 违规 |
@@ -52,7 +52,7 @@
 | 类别 | 数量 | 说明 |
 |:---|---:|:---|
 | antd 对应组件 | ~62 | display 3+、表格 1、表单 20、反馈/浮层 10、导航 7、布局 Splitter 2 |
-| 自研视觉组件 | 9 | Chart / Console / PerformanceOverlay / Spin·SimpleLoading·DotLoading / ModalMask / Fullscreen / Icon / Svg |
+| 自研视觉组件 | 10 | Chart / Console / PerformanceOverlay / Spin·SimpleLoading·DotLoading / ModalMask / Fullscreen / Icon / Svg |
 | 视觉原语 | 35 | AnimatedProps、Effects 9、Layouts 19、ControlFlow 7 |
 | 基础设施 | 30+ | overlay/services/router/media/shortcuts/command/window 等（轻审） |
 | **合计公开类** | **~110** | `ui/__init__.py` 241 个导出符号中的 Component 子类 |
@@ -215,7 +215,7 @@
 
 ## 五、§7 差距清单逐条复核（22 行）
 
-> GUIDE_design §7 实际为 **22 行**（P0 1 / P1 10 / P2 11），不是部分代理沿用的 26 行。复核结论：**成立 13 · 部分成立 4 · 已变化 3 · 已修复 0 · 描述需修正 2**。
+> GUIDE_design §7 实际为 **22 行**（P0 1 / P1 10 / P2 11），不是部分代理沿用的 26 行。复核结论（按表内判定列，`部分已变化` 计入部分成立）：**成立 16 · 部分成立 4 · 已变化 2 · 已修复 0**；另有 **2 条**判定附注要求撤销子项或修正描述（与上述分类重叠）。
 
 | §7 行 | 内容（摘要） | 复核 |
 |:--|:--|:--|
@@ -371,7 +371,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 1. **锚点准确率**：脚本提取 GUIDE_design 全部 78 处 `file:line`（去重 65）：文件不存在 0、行号超范围 0、内容已变化 0；§4 语义准确 61/61；严格「实现行即证据」58/61（3 处 docstring 锚点：`icon.py:62`、`svg.py:55`、`fullscreen.py:69`）；§2.2 `perf_overlay.py:512-514` 锚点数值不符（FPS xxl 实际 `:548`，标签 10 非 12）；§4.1「轴 12」实为 10。**语义准确率 98.7%，唯一实质漂移 1 处**。
 2. **§7 行数**：实际 22 行（P0 1/P1 10/P2 11）；多处代理沿用 26 行（含本审计协议初稿），建议规范与审计文档统一。
 3. **文档索引**：`AGENTS.md` 的「文档索引」与 §0 路由表**原均未收录 GUIDE_design.md**（本次审计 P2 发现）—— **已于 2026-12-01 修复**：§0 路由新增「视觉设计 / 视觉评审」行（`AGENTS.md:15`），文档索引新增 GUIDE_design 行（`AGENTS.md:524`）。README 文档导航已收录 ✅；CHECKLIST §3 #11 已交叉引用 ✅；其余 12 份 GUIDE_* 未引用（孤岛化，P3）。
-4. **规范内部矛盾（2026-12-01 已修）**：§2.2「13/20（antd 参考）」与同节「13 禁止」矛盾；「字阶 3-5 档」与单组件「≤3 档」口径不一。修复：§2.2 改为「**6 档 token（10/12/14/16/18/24，常用 5-6 档），单个组件最多 3 档**」，代码/终端改为 `12/20` 或 `14/22`（注明 antd 参考 13/20、本仓无 13 档）；同时 AGENTS §6 收敛为「令牌契约 + 禁则」，视觉规则（排版/语义色/紧凑）单向指向 GUIDE_design §2/§3，CHECKLIST 对应行与 GUIDE_implementation_patterns §6.6/§6.7 同步改为指针。仍待处理：§0:54 漏 Spin；§0 基础设施清单与附录 A 互不覆盖（Command/CommandSet/OverlayHost vs InputHistory）；`PROTOCOL 26≠22`；compact 下 `font_size_xxl`=22 未文档化。
+4. **规范内部矛盾（2026-12-01 已修）**：§2.2「13/20（antd 参考）」与同节「13 禁止」矛盾；「字阶 3-5 档」与单组件「≤3 档」口径不一。修复：§2.2 改为「**6 档 token（10/12/14/16/18/24，常用 5-6 档），单个组件最多 3 档**」，代码/终端改为 `12/20` 或 `14/22`（注明 antd 参考 13/20、本仓无 13 档）；同时 AGENTS §6 收敛为「令牌契约 + 禁则」，视觉规则（排版/语义色/紧凑）单向指向 GUIDE_design §2/§3，CHECKLIST 对应行与 GUIDE_implementation_patterns §6.6/§6.7 同步改为指针。2026-12-03 收尾：§0 自研视觉组件清单已补 `Spin`；§0 与附录 A 清单经核对均已覆盖 `Command`/`CommandSet`/`InputHistory`，原「互不覆盖」表述撤销；`PROTOCOL 26≠22` 条目撤销（仓内无 PROTOCOL 文档，属会话中间产物）；`compact` 下 `font_size_xxl`=22 已在 `GUIDE_implementation_patterns.md` §6.7 文档化。
 5. **示例覆盖**：demo_manifest 102/102 与磁盘一致 ✅；全量关键词 empty 5 / loading 15 / error 27 / longtext 11 / disabled 28 / focus 4 / 三主题 5。**P1 示例缺口**：Chart 七态全无、Console/PerfOverlay 无空态/无样本示例；P2：Table 有 empty_tip 但无 loading/error；Select/Input 有 disabled 无 focus。三主题由 `demo_theme.py` 覆盖但无「组件×主题×状态」矩阵证据。
 6. **README 组件目录**：漏 `MediaQuery`/`Command`/`CommandSet`/`AnimatedProps`/`Index`/`Provider`/`ErrorBoundary`（部分散见正文，P3）。
 
@@ -439,8 +439,8 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 
 ### 12.2 使用前的前置检查
 
-1. **HEAD 一致性**：本报告锚定 `3573cd6a`（0.20.0）。若执行所在工作区 HEAD 不同，先按 §附录 C 重跑扫描并核对 §四/§六/§七 的 `file:line`，再开始改动。
-2. **文件可用性**：本文件当前为未提交状态（`git status` 显示 `?? docs/AUDIT_design_2026-11-30.md`）。同一工作区的其他对话可直接 `@docs/AUDIT_design_2026-11-30.md`；若换克隆/换机器，需先提交或复制本文件。
+1. **HEAD 一致性**：本报告锚定审计基线 `3573cd6a`（0.20.0）；2026-12-01 起的执行提交见附录 D（最新提交以 `git log` 为准）。正文 `file:line` 是审计时快照，按行号定位前应先核对文件内容，或按 §附录 C 重跑扫描。
+2. **文件可用性**：本文件已随审计提交入库（`a391ea79`；当前工作区干净）。同一工作区的其他对话可直接 `@docs/AUDIT_design_2026-11-30.md`；换克隆/换机器时从仓库直接获取即可。
 3. **记录约定**：执行对话应在产出中引用本报告 ID（如 `F-CHART-01`、`F-TR-01`、`F-GT-01`），便于与审计基线和附录 B 对账。
 
 ### 12.3 执行前必须由人确认的决策项（正文已列，汇总）
@@ -462,7 +462,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 
 ## 附录 A：组件覆盖清单
 
-- 自研视觉（9）：Chart、Console、PerformanceOverlay、Spin、SimpleLoading、DotLoading、ModalMask、Fullscreen、Icon、Svg（10 项，Svg 归视觉原语/图标）。
+- 自研视觉（10）：Chart、Console、PerformanceOverlay、Spin、SimpleLoading、DotLoading、ModalMask、Fullscreen、Icon、Svg（Svg 同时归视觉原语/图标）。
 - antd 对应（62）：Text、Button、Tag、CheckableTag、Badge、Avatar、Card、Progress、Statistic、StatisticCountdown、Divider、Empty、Collapse、CollapseItem、Descriptions、DescriptionsItem、Image、PreviewGroup、Timeline、TimelineItem、Tree、TreeNode、Upload、Carousel、Table、Alert、Result、Tooltip、Popover、Popconfirm、Message、Notification、Modal、Drawer、Skeleton（6 parts）、Input、InputNumber、Select、Cascader、TreeSelect、DatePicker、TimePicker、RangePicker、Calendar、TimePanel、Checkbox、CheckboxGroup、Radio、RadioGroup、RadioButton、Switch、Slider、Rate、Segmented、Form、FormItem、FormList、Transfer、Menu、MenuItem、Tabs、TabItem、Pagination、Breadcrumb、BreadcrumbItem、Steps、StepItem、Dropdown、ContextMenu、Splitter、SplitterPanel。
 - 视觉原语（35）：AnimatedProps；Effects：Opacity/Transform/ClipRect/ClipPath/Shadow/Border/Background/Visible/Disabled；Layouts：Row/Column/Container/Stack/Positioned/GridView/ListView/ScrollView/Scrollbar/Wrap/Center/Align/Padding/SizedBox/Expanded/Flexible/Spacer/Splitter 相关；ControlFlow：For/Show/Switch/Match/Index/Provider/ErrorBoundary。
 - 基础设施（轻审）：Overlay/OverlayComponent/OverlayHost/OverlayLayer/BaseLayer/AnchoredPanel、Message/Notification/Loading/Modal/Drawer/Fullscreen/ContextMenu/PerfOverlay 服务、Shortcuts/Actions、RouterView、MediaQuery/LayoutBuilder、Command/CommandSet、InputHistory、Window/App、_presence/_text_context_menu/_trigger_modes。
@@ -470,6 +470,9 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 ## 附录 B：P2/P3 全量清单（跨域原始，含重复主题）
 
 > 以下由 16 份域报告的 finding 头自动汇总（一行式：ID [级别] 标题（首个证据位置）），完整证据与建议见正文 §四/§六–§八；按域顺序排列。
+> 说明：本清单是 2026-11-30 审计时原始发现（含跨域重复），修复状态见附录 D，不表示当前仍未修复。
+> 07/15 两域 finding 头在初次汇总时缺失；2026-12-03 按 §7.2/§九 重建 30 条（07：15 P2 + 2 P3；15：2 P2 + 11 P3），
+> 使全清单与 §一 的 P2 185 / P3 56 对齐；重建条目只给文件/章节级证据位置，不复刻审计时行号。
 
 ### 01 全局令牌
 - F-GT-05 [P2] Effects.Shadow 阴影跨档拼装
@@ -575,6 +578,23 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - F-DA-34 [P3] Text 缺 italic 与 tertiary/disabled 语义档（能力缺口） (core/graphics.py:412-436)
 
 ### 07 展示组件 B
+- F-DB-08 [P2] Collapse 内容区无内边距，内容紧贴标题/组边框 (ui/display/collapse.py)
+- F-DB-09 [P2] Collapse 无组级边框/圆角，组表面与卡片语言不一致 (ui/display/collapse.py)
+- F-DB-10 [P2] Collapse 展开/收起布局动画落 BASE_LAYER 视觉组（§5#19 口径待确认） (ui/display/collapse.py)
+- F-DB-11 [P2] Collapse 无 compact 收缩档 (ui/_metrics.py · `_apply_compact_tables`)
+- F-DB-12 [P2] Descriptions bordered 模式每格 `radius=0`，与表面圆角体系冲突 (ui/display/descriptions.py)
+- F-DB-13 [P2] Descriptions 长文本缺省略/换行，列宽按字符启发式估算 (ui/display/descriptions.py)
+- F-DB-14 [P2] Timeline 间距 20/6/50 不在 4px 网格 (ui/_metrics.py · `timeline_metrics`)
+- F-DB-15 [P2] Timeline 空态缺失（无 Empty/说明/下一步） (ui/display/timeline.py)
+- F-DB-16 [P2] Timeline 无 compact 收缩档 (ui/_metrics.py · `_apply_compact_tables`)
+- F-DB-17 [P2] Tree 空/错误状态静默（无 Empty/错误说明） (ui/display/tree.py)
+- F-DB-18 [P2] Upload 错误只显示「失败」，无原因/重试通道 (ui/display/upload.py)
+- F-DB-19 [P2] Upload 无 compact 收缩档 (ui/_metrics.py · `_apply_compact_tables`)
+- F-DB-20 [P2] Carousel 切换 0.5s 字面量，未入动效例外表/`motion_duration` (ui/display/carousel.py)
+- F-DB-21 [P2] Carousel 空占位固定 400×200，窄容器溢出 (ui/display/carousel.py)
+- F-DB-22 [P2] Carousel 无 compact 收缩档 (ui/_metrics.py · `_apply_compact_tables`)
+- F-DB-23 [P3] Carousel 圆点/切换指示器几何为绘制期字面量（与 10×10 命中问题同源） (ui/display/carousel.py)
+- F-DB-24 [P3] Collapse 组圆角/边框为绘制期字面量，未全部入 metrics (ui/display/collapse.py)
 
 ### 08 Table
 - F-TB-08 [P2] hover 行底色 `fill_tertiary` 而非 `fill_secondary`；表头无可视 hover (render_mixin.py:1959-1964)
@@ -699,6 +719,19 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - F-NAV-29 [P3] 导航组件无 GUIDE_design §4 逐组件规范与原型映射条目（§5 #1/#2 文档缺口）
 
 ### 15 文档 / 示例
+- F-DOC-01 [P2] Table 示例有 `empty_tip`，缺 loading/error 示例 (examples/display/demo_virtual_table.py)
+- F-DOC-02 [P2] Select/Input 示例有 disabled，缺 focus 演示 (examples/form/demo_select.py、examples/form/demo_input.py)
+- F-DOC-03 [P3] 3 处 docstring 锚点（`icon.py:62` / `svg.py:55` / `fullscreen.py:69`）非实现行 (docs/GUIDE_design.md §4)
+- F-DOC-04 [P3] §2.2 `perf_overlay.py:512-514` 锚点数值不符（FPS xxl 实际 `:548`，标签 10 非 12） (docs/GUIDE_design.md §2.2)
+- F-DOC-05 [P3] §4.1「轴 12」实为 10px (docs/GUIDE_design.md §4.1)
+- F-DOC-06 [P3] §4.4 `overlay_opacity` 锚点在 `_loading_base.py:49` 而非 `:81-92` (docs/GUIDE_design.md §4.4)
+- F-DOC-07 [P3] §4.6 `bg_layout` 锚点在 `fullscreen.py:171-175` 而非 `:69` (docs/GUIDE_design.md §4.6)
+- F-DOC-08 [P3] §4.10 两处展示行漂移 (docs/GUIDE_design.md §4.10)
+- F-DOC-09 [P3] §7 行数口径 26 vs 22 未统一 (docs/GUIDE_design.md §7)
+- F-DOC-10 [P3] 其余 12 份 GUIDE_* 未互相引用（孤岛化） (docs/)
+- F-DOC-11 [P3] README 组件目录漏 `MediaQuery`/`Command`/`CommandSet`/`AnimatedProps`/`Index`/`Provider`/`ErrorBoundary` (README.md)
+- F-DOC-12 [P3] §0 自研组件清单漏 `Spin`（2026-12-03 已修） (docs/GUIDE_design.md §0)
+- F-DOC-13 [P3] 三主题示例存在但无「组件×主题×状态」截图/矩阵证据 (examples/core/demo_theme.py)
 
 ### 16 基础设施
 - F-INFRA-01 [P2] overlay 显隐曲线硬编码，绕过 `motion_curve()` 主题 easing token (ui/overlay/component.py:322-323)
@@ -737,21 +770,23 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 | P1-A(2) | `6db4e289` | 展示/反馈/导航/树表/Console/选择控件焦点 + 键盘 + 命中（10 个测试文件 180+ 用例） |
 | P1-A(3) | `46ac81ac` | Rate/Segmented/Select/Picker/Input 件/Transfer/Upload/Carousel/Collapse（80+ 用例） |
 | P1-B | `8247ae3f` | disabled 闸门（Chart/Console/Scrollbar/Splitter/ListView/GridView/Segmented/Effects.Disabled）、校验态双通道、浮层焦点协议（`sync_focus_trap`）、Picker 键盘、Fullscreen 退出、Image 预览（150+ 用例） |
-| P2 收尾 | 遗留项批次 | Chart 表面圆角 8 + 图例 swatch 独立圆角、Effects Background/Border/Shadow 圆角、Console 复制反馈/等宽/滚动条热区、Table 三角热区/排序字号、Pagination 空数据/禁用色/小档字号、Steps hover、Table 树缩进/箭头间距 4px 网格、GUIDE_overlay 焦点归属与 ModalMask 文档 |
-| P2 残余 | 收尾第二批 | Picker 面板 Tab 焦点作用域（`OverlayHost.set_focus_scope` 非 barrier 协议）、Chart compact 度量表、Scrollbar 轨道/滑块圆角同源、Table 进度条字号 + 条高独立 metrics、三角/排序指示器几何 metrics 化、Effects 使用边界文档 |
-| 用户确认项 | 2026-12-02 批次 | Chart 分类色与语义色分离（`chart_colors` HSV 色相派生）、暗色表面跟随（`_surface_color` = background_color / bg_layout）、Steps 无 `on_change` 点击闸门、Container 表面角色（默认圆角 + 可选 shadow）、ListView 行高/分割线/hover（opt-in）、GridView gutter/内边距/自动减列、Scrollbar/Splitter compact 档、D2D/Headless Path 圆角钳制 |
+| P2 收尾 | `814e9c84` + `f818401a` | Chart 表面圆角 8 + 图例 swatch 独立圆角、Effects Background/Border/Shadow 圆角、Console 复制反馈/等宽/滚动条热区、Table 三角热区/排序字号、Pagination 空数据/禁用色/小档字号、Steps hover、Table 树缩进/箭头间距 4px 网格、GUIDE_overlay 焦点归属与 ModalMask 文档 |
+| P2 残余 | `2f38f26c` | Picker 面板 Tab 焦点作用域（`OverlayHost.set_focus_scope` 非 barrier 协议）、Chart compact 度量表、Scrollbar 轨道/滑块圆角同源、Table 进度条字号 + 条高独立 metrics、三角/排序指示器几何 metrics 化、Effects 使用边界文档 |
+| 用户确认项 | `7cc96911` | Chart 分类色与语义色分离（`chart_colors` HSV 色相派生）、暗色表面跟随（`_surface_color` = background_color / bg_layout）、Steps 无 `on_change` 点击闸门、Container 表面角色（默认圆角 + 可选 shadow）、ListView 行高/分割线/hover（opt-in）、GridView gutter/内边距/自动减列、Scrollbar/Splitter compact 档、D2D/Headless Path 圆角钳制 |
+| 收尾细节 | `83eedbb3` | Steps 键盘一致性、Container setter 守卫、AGENTS/CHANGELOG 文档对齐 |
 | P2/P3 残余三 | `17e94119` | Table（表面 token/容器表面/条件格式/冻结 Tooltip/空态）、展示组件（Card Skeleton/Progress/Badge/Avatar/Empty/Tag）、Console「跳到最新」、Shortcuts 冲突诊断、导航（Steps 三态与几何/Breadcrumb/Tabs/compact）、Chart 系列形状标记、GridView 取整、ForEach 新增行高亮 |
 | 基础设施残余 | `4f98619b` | Loading 遮罩默认 bg_mask + overlay_opacity、loading compact、浮层销毁延迟/兜底时长/overlay metrics（gap/margin/hidden_pose）、RouterView 焦点迁移、App reduced-motion 刷新 |
 | 展示 compact 补档 | `a50a735b` | Avatar/Card/Progress/Badge/Empty/Divider compact 档（schema + 消费改造 + 28 用例） |
 | 空态通道统一 | `5d6f14bc` | `EMPTY_GRAPHIC` 哨兵 + `draw_empty_graphic` 共享矢量插画：`Empty` / `create_empty_view` / `draw_empty_state` 三条通道同一图形与度量；Chart/Table/Transfer/Select/TreeSelect 默认空态不再画 Emoji；Table 空态图形字号改 `empty_metrics()["icon_size"]`、显式图标色 `text_quaternary`（与 Empty 同源） |
 | 残余项收口 | `fe6cdc79` + `5ca58874` | Avatar 已知扩展名文件头校验（坏文件更早落占位）、Card 回退首选尺寸 300×200 → `card_metrics()`、Badge status 文本估算走 `estimate_text_width` + `text_width_ratio` metrics、`_render_color_scale` alpha → `table_metrics()["color_scale_alpha"]`、Tabs `_TabAddButton` 死 `cursor` 属性改 `set_cursor(HAND/ARROW)` |
 
-- 最终门禁：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` **10324 passed / 33 skipped**（审计基线 9231 passed；上一轮 10273 passed / 72 skipped）。
+- 审计执行最终门禁（2026-12-02）：`ruff check src tests examples` 0、`mypy src` 0（267 文件）、`pytest` **10324 passed / 33 skipped**（审计基线 9231 passed；上一轮 10273 passed / 72 skipped）。
 - 视觉变化确认：§12.3 决策 ①–③、⑤–⑨ 已由用户于 2026-12-01 确认；本附录「用户确认项」的 4 项视觉/行为修复与「全部继续」指令由用户于 2026-12-02 明确确认执行。决策 ④（hover `fill_secondary` vs `fill_tertiary`）未改。
 - 已全部落地的残余：F-CON-08/10、F-INFRA-04/05/06/07/08/09/10/11/12、F-PRIM-18/20/22、F-TB-11/12/13/14/16/22、F-DA-20/21/22/23/24/25/27/28/29、F-NAV-20/21/22/25/26、F-CHART-18。
 - 2026-12-02 第二批（「空态通道统一」+「残余项收口」）落地：Empty/`_empty_state` 三通道同源、Avatar 文件头校验、Card/Badge/色阶/Tabs 字面量与死属性清理（见上表）。
+- 2026-12-03 文档收尾：补录附录 B 的 07/15 两域 30 条（与 §一 P2 185 / P3 56 对齐）、自研视觉计数统一为 10、修正 §五复核计数与 §12.2/§九-4 过时陈述、清理 `F-INFRA-13+` 悬空引用；本次仅文档改动。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10285 passed / 72 skipped**（真实窗口/可选依赖测试未启用；与上条 10324/33 的差额即 skip 口径）。
 - 仍保留的已知项（低优先/需外部条件）：
   - **图片解码失败仍不可回传**：渲染器 `draw_image` 无错误通道（ADR 0003 暂缓），Avatar 只在渲染前按「扩展名 + 文件头」判定；文件头合法但内容损坏的图片仍静默走渲染器内部失败路径（best-effort）。
   - **真实 Windows 后端交互 / 像素级视觉走查**需人工环境（本报告与后续批次均为静态审计 + headless 断言）。
   - 决策 ④（hover `fill_secondary` vs antd `fill_tertiary`）保留现状，待产品口径确认。
-  - F-INFRA-13+ 之外的新 P3 观察（零散、无影响面）：如 `_render_icon_set` 的 20px 图标槽字面量、`Text` 缺 italic/tertiary 语义档等，后续随组件改动顺带清理。
+  - 附录 B 未单独编号的新 P3 观察（零散、无影响面）：如 `_render_icon_set` 的 20px 图标槽字面量、`Text` 缺 italic/tertiary 语义档等，后续随组件改动顺带清理。

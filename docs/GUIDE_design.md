@@ -55,7 +55,7 @@
 | 类别 | 组件 | 规范来源 |
 |:---|:---|:---|
 | **antd 对应组件** | Button / Table / Modal / Menu / Select / Tabs / Form / Card / Tag 等 | 组件级解剖/API/交互细节以 antd 官方为准；本规范 §2/§3/§5/§8 的全局规则、状态契约、验收同样必须遵守 |
-| **自研视觉组件** | `Chart`、`Console`、`PerformanceOverlay`、`DotLoading`、`SimpleLoading`、`ModalMask`、`Fullscreen`、`Svg`、`Icon` | 本规范 §4 逐组件规范 + §2/§3 |
+| **自研视觉组件** | `Chart`、`Console`、`PerformanceOverlay`、`Spin`、`DotLoading`、`SimpleLoading`、`ModalMask`、`Fullscreen`、`Svg`、`Icon` | 本规范 §4 逐组件规范 + §2/§3 |
 | **视觉原语** | `AnimatedProps`、`Effects`（Opacity / Transform / ClipRect / ClipPath / Shadow / Border / Background / Visible / Disabled）、`Layouts`（Row / Column / Container / Stack / Positioned / GridView / ListView / ScrollView / Scrollbar / Wrap / Center / Align / Padding / SizedBox / Expanded / Flexible / Spacer）、Control Flow（For / Show / Switch / Match / Index / Provider / ErrorBoundary） | 无独立视觉规格，只服从 §2 全局规则 + §3 通用契约 |
 | **基础设施** | `OverlayComponent`、`Overlay` / `OverlayHost`、`Shortcuts` / `Actions`、`RouterView`、`MediaQuery` / `LayoutBuilder`、`Command` / `CommandSet`、`InputHistory` | 不进视觉评审；只要求不破坏令牌、动效与可访问性规则 |
 
