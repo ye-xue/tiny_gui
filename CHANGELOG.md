@@ -319,6 +319,9 @@
 - 用户确认「只补 headless 矩阵」：新增 `tests/headless/test_design_matrix.py`，覆盖
   4 主题 × 41 组件状态 + 7 交互组件 × hover/focus，共 220 用例；仅断言布局与绘制
   链路，不替代真机像素级视觉走查。
+- 用户确认「P3 两项都修」：Text 新增 `italic` 与 `TextType.TERTIARY`（映射
+  `text_tertiary`，`type=` / `color="tertiary"` 均可用）；Table `icon_set` 图标槽
+  20 → `table_metrics()["icon_slot"]`；新增 Text 4 用例与 icon_set 宽度断言。
 
 ## 0.20.0 - 2026-11-30
 

@@ -28,6 +28,8 @@ _TYPE_TOKEN = {
     "error": "error",
     "danger": "error",
     "info": "info",
+    # TextType.TERTIARY：三级辅助信息用 text_tertiary（GUIDE §2.2）
+    "tertiary": "text_tertiary",
     # 确认类交互（如 Modal CONFIRM）使用 warning 语义色
     "confirm": "warning",
 }

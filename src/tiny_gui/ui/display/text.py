@@ -24,6 +24,7 @@ class Text(Component):
     # ── 声明式属性（reactive_attr）──
     strong = reactive_attr(default=False, invalidates="layout")
     bold = reactive_attr(default=False, invalidates="layout")
+    italic = reactive_attr(default=False, invalidates="layout")
     max_width: Optional[int] = reactive_attr(default=None, invalidates="layout")
     wrap = reactive_attr(default=False, invalidates="layout")
     selectable = reactive_attr(default=True, invalidates="repaint")
@@ -59,7 +60,7 @@ class Text(Component):
             custom, token = value, None
         elif value is None:
             custom, token = None, None
-        elif isinstance(value, str) and value.strip().lower() in ("primary", "info", "secondary", "success", "warning", "danger", "error"):
+        elif isinstance(value, str) and value.strip().lower() in ("primary", "info", "secondary", "tertiary", "success", "warning", "danger", "error"):
             custom, token = None, value.strip().lower()
         else:
             raise ValueError(f"未知 Text 颜色 {value!r}")
@@ -213,6 +214,7 @@ class Text(Component):
         font_size: Optional[int] = None,
         strong: bool = False,
         bold: bool = False,
+        italic: bool = False,
         max_width: Optional[int] = None,
         wrap: bool = False,
         ellipsis: bool = False,
@@ -224,16 +226,17 @@ class Text(Component):
         """
         Args:
             text: 文本内容
-            type: 文本语义（secondary/success/warning/danger；None = 常规正文）
+            type: 文本语义（secondary/tertiary/success/warning/danger；None = 常规正文）
             size: 组件尺寸（small/medium/large），决定默认字号
             font_size: 字体大小（None 使用 size 档位默认值）
             strong: 是否内部强调加粗（字重 600）
             bold: 是否用户显式加粗（字重 700，同时为 True 时优先于 strong）
+            italic: 是否斜体（Font.italic，参与测量与绘制）
             max_width: 最大宽度（None 表示不限制）
             wrap: 是否自动换行
             ellipsis: 是否单行省略号截断（约束宽度有限时超出部分显示 "…"，wrap=True 时不生效）
             selectable: 是否可选择复制
-            color: 自定义文本颜色（Color / 十六进制 / primary/info/secondary/success/warning/danger）
+            color: 自定义文本颜色（Color / 十六进制 / primary/info/secondary/tertiary/success/warning/danger）
             line_height: 行高（None 使用实测行高；显式指定时统一各行高度，多行节奏可控。
                 字号配对取值见主题令牌 line_height_sm/base/lg/xl）
             key: 组件标识
@@ -267,6 +270,7 @@ class Text(Component):
         self.font_size = font_size
         self.strong = strong
         self.bold = bold
+        self.italic = italic
         self.max_width = max_width
         self.wrap = wrap
         self.ellipsis = ellipsis
@@ -505,8 +509,12 @@ class Text(Component):
         return (float(width), float(height))
 
     def _get_font(self) -> Font:
-        """获取 Font 对象（字重规则：bold=700 > strong=600 > 常规=400）"""
-        return Font(size=self.effective_font_size, weight=700 if self.bold else (600 if self.strong else 400))
+        """获取 Font 对象（字重规则：bold=700 > strong=600 > 常规=400；italic 透传）"""
+        return Font(
+            size=self.effective_font_size,
+            weight=700 if self.bold else (600 if self.strong else 400),
+            italic=self.italic,
+        )
 
     @staticmethod
     def _truncate_line(renderer, line: str, max_width: float, font: Font) -> str:
@@ -1042,8 +1050,8 @@ class Text(Component):
         # ✅ effective_color 现在直接返回 Color 实例
         color_obj = self.effective_color
 
-        # ✅ 直接使用逻辑像素，渲染层自动缩放
-        font = Font(size=self.effective_font_size, weight=700 if self.bold else (600 if self.strong else 400))
+        # ✅ 直接使用逻辑像素，渲染层自动缩放；字体（字重 / 斜体）统一走 _get_font，避免测量与绘制漂移
+        font = self._get_font()
 
         # ✅ 仿照 Flutter：文本渲染不添加硬编码的 padding
         # padding 应该由外部容器（如 Container、SizedBox）控制

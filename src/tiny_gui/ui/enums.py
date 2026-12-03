@@ -194,6 +194,7 @@ class TextType(Enum):
     """Text 语义类型（默认无类型 = 常规正文）。"""
 
     SECONDARY = "secondary"
+    TERTIARY = "tertiary"
     SUCCESS = "success"
     WARNING = "warning"
     DANGER = "danger"

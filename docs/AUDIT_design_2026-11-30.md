@@ -578,7 +578,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - F-DA-31 [P2] Text 默认行高取平台实测/估算（+6/+8），未接 `line_height_*` token
 - F-DA-32 [P2] 动效档位：Wave 0.4s、Badge processing 1.2s 不在 GUIDE §2.5 三档（0.1/0.2/0.3） (theme.py:406)
 - F-DA-33 [P3] icons.py 452 个工厂函数重复 `size: float = 16` 默认字面量 (ui/display/icons.py:463-487)
-- F-DA-34 [P3] Text 缺 italic 与 tertiary/disabled 语义档（能力缺口） (core/graphics.py:412-436)
+- F-DA-34 [P3] Text 缺 italic 与 tertiary/disabled 语义档（能力缺口；italic/tertiary 已于 2026-12-03 补，disabled 仍缺） (core/graphics.py:412-436)
 
 ### 07 展示组件 B
 - F-DB-08 [P2] Collapse 内容区无内边距，内容紧贴标题/组边框 (ui/display/collapse.py)
@@ -790,6 +790,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - 2026-12-03 文档收尾：补录附录 B 的 07/15 两域 30 条（与 §一 P2 185 / P3 56 对齐）、自研视觉计数统一为 10、修正 §五复核计数与 §12.2/§九-4 过时陈述、清理 `F-INFRA-13+` 悬空引用、决策 ④ 按 antd 分型落规范；本次仅文档改动。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10285 passed / 72 skipped**（真实窗口/可选依赖测试未启用；与上条 10324/33 的差额即 skip 口径）。
 - 2026-12-03 图片错误通道（用户确认「扩展渲染器错误通道」）：`IGraphicsContext.draw_image` 返回 `ImageDrawResult(ok, reason)`；D2D / headless / 测试 SpyContext 已实现；Avatar 在渲染器解码失败时同帧回退占位并缓存失败结果，不再逐帧重试；新增 conformance 契约与 Avatar 回归用例。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10289 passed / 72 skipped**。
 - 2026-12-03 headless 设计矩阵（用户确认「只补 headless 矩阵」）：新增 `tests/headless/test_design_matrix.py`，覆盖 4 主题（light / dark / light-compact / dark-compact）× 41 组件状态 + 7 交互组件 × hover/focus，共 **220 用例**；断言布局完成、产生绘制调用、不抛异常；不替代真机像素级视觉走查。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10509 passed / 72 skipped**。
+- 2026-12-03 P3 收口（用户确认「两项都修」）：Text 新增 `italic`（Font 已有能力，构造 / property / 测量 / 绘制透传）与 `TextType.TERTIARY`（映射 `text_tertiary`，`type=` 与 `color="tertiary"` 均可用）；Table `icon_set` 图标槽 20 → `table_metrics()["icon_slot"]`；新增 Text 4 用例 + icon_set 宽度断言。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10513 passed / 72 skipped**。
 - 仍保留的已知项（低优先/需外部条件）：
   - **真实 Windows 后端交互 / 像素级视觉走查**需人工环境（headless 矩阵已覆盖 4 主题 × 状态的渲染 smoke；像素级观感仍需真机确认）。
-  - 附录 B 未单独编号的新 P3 观察（零散、无影响面）：如 `_render_icon_set` 的 20px 图标槽字面量、`Text` 缺 italic/tertiary 语义档等，后续随组件改动顺带清理。
+  - 附录 B 未单独编号的其它 P3 观察（零散、无影响面）：如 `Text` 缺 disabled 语义档等，后续随组件改动顺带清理。

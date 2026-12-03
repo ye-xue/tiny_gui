@@ -17,6 +17,7 @@ class TestText:
         assert t.font_size is None
         assert t.effective_font_size == theme_manager.current_theme.font_size_base
         assert t.strong is False
+        assert t.italic is False
         assert t.selectable is True
         assert t.max_width is None
         assert t.wrap is False
@@ -72,6 +73,26 @@ class TestText:
         t = Text()
         t.strong = True
         assert t.strong is True
+
+    def test_italic(self):
+        t = Text(italic=True)
+        assert t.italic is True
+        assert t._get_font().italic is True
+
+    def test_italic_setter(self):
+        t = Text()
+        t.italic = True
+        assert t.italic is True
+        assert t._get_font().italic is True
+
+    def test_tertiary_type(self):
+        t = Text(type="tertiary")
+        assert t.type == TextType.TERTIARY
+        assert t.effective_color == theme_manager.current_theme.text_tertiary
+
+    def test_tertiary_color_token(self):
+        t = Text(color="tertiary")
+        assert t.effective_color == theme_manager.current_theme.text_tertiary
 
     def test_max_width(self):
         t = Text(max_width=200)

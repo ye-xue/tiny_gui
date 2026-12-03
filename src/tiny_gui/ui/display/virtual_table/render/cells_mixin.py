@@ -240,10 +240,11 @@ class VirtualTableCellsMixin:
             icon_color = Color.from_hex(colors[matched_color_idx])
 
         padding = float(table_metrics()["icon_gap"])
+        icon_slot = float(table_metrics()["icon_slot"])
         icon_rect = Rect(
             cx + padding,
             row_y + (cell_height - theme_manager.current_theme.font_size_base) / 2,
-            20,
+            icon_slot,
             theme_manager.current_theme.font_size_base,
         )
         context.draw_text(matched_icon, icon_rect, font, icon_color)

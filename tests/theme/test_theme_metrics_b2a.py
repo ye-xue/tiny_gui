@@ -152,7 +152,9 @@ class TestTableCellMetrics:
         )
         metrics = table_metrics()
         expected_default = float(metrics["cell_padding_x"]) + float(metrics["icon_slot"])
-        assert _text_rect(_render_table(table), "80").x == pytest.approx(expected_default)
+        ctx = _render_table(table)
+        assert _text_rect(ctx, "80").x == pytest.approx(expected_default)
+        assert _text_rect(ctx, "●").width == pytest.approx(float(metrics["icon_slot"]))
 
         with _seeded_theme({"Table": {"icon_slot": 40}}):
             assert _text_rect(_render_table(table), "80").x == pytest.approx(expected_default + 16)
