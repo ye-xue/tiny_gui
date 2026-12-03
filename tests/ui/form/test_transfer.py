@@ -1,3 +1,5 @@
+from tiny_gui.platform.headless import HeadlessGraphicsContext
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Transfer
 from tiny_gui.ui.form.transfer import TransferItem
 
@@ -84,3 +86,24 @@ class TestTransfer:
         t = Transfer(on_change=lambda *args: calls.append(args))
         t.target_keys = ["1"]
         assert calls == []
+
+    def test_header_and_item_font_size_match_antd_body(self):
+        """antd 6.7.2 Transfer 表头/条目继承 fontSize（14），不是 fontSizeLG（16）。"""
+        data = [TransferItem(key="1", title="选项1"), TransferItem(key="2", title="选项2")]
+        t = Transfer(data_source=data, titles=("源列表", "目标列表"))
+        t.layout(BoxConstraints(0, 500, 0, 500))
+        ctx = HeadlessGraphicsContext()
+        t.render(ctx)
+        expected = theme_manager.current_theme.font_size_base
+        header_fonts = [
+            call["font"]
+            for call in ctx.calls
+            if call["method"] == "draw_text" and str(call["text"]).startswith("源列表")
+        ]
+        item_fonts = [
+            call["font"]
+            for call in ctx.calls
+            if call["method"] == "draw_text" and call["text"] == "选项1"
+        ]
+        assert header_fonts and all(font.size == expected for font in header_fonts)
+        assert item_fonts and all(font.size == expected for font in item_fonts)

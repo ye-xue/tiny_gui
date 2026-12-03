@@ -4,7 +4,7 @@
 > 审计依据：[`docs/GUIDE_design.md`](GUIDE_design.md)（v1，审计时 972 行、当前 993 行；antd 6.7.2 基准）；技术契约对照 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md)
 > 性质：审计阶段为**只读静态审计**，未修改 `src/` `tests/` `examples/` 任何代码；2026-12-01 起的执行改动见附录 D。规范 §7 明确「默认视觉变化需视觉确认」，实施前需确认。
 > 方法：16 个域并行静态审计 + 全仓机器扫描 + P0/P1 对抗性复核。逐域证据明细（16 份域报告 + 复核报告）为本次会话中间产物，结论已全部汇总到本报告；扫描/口径/复现见 §二、§三与附录 C。
-> 局限：① 未运行 GUI / 未做真机截图逐像素走查，暗色/紧凑/对比度结论均为 token 静态推导；② 本环境无法访问 ant.design 与 GitHub raw，antd 官方组件级细节凡标「推断」者未在线核实；③ `file:line` 对应审计基线 `3573cd6a`，执行提交已使其漂移；④ 本报告 §三–§九 为审计时快照，修复状态以附录 D / GUIDE_design §7 为准。
+> 局限：① 未运行 GUI / 未做真机截图逐像素走查，暗色/紧凑/对比度结论均为 token 静态推导；② ant.design / GitHub raw 不可直连，antd 6.7.2 组件级细节经 jsdelivr 镜像核对（2026-12-03），其余未核对项仍标「推断」；③ `file:line` 对应审计基线 `3573cd6a`，执行提交已使其漂移；④ 本报告 §三–§九 为审计时快照，修复状态以附录 D / GUIDE_design §7 为准。
 
 ---
 
@@ -242,7 +242,7 @@
 | P2 | Chart 图例 swatch 复用 bar_radius；无 compact | **部分已变化**：无 compact 成立；但图例圆角恒为 `border_radius_xs`=2，**不随用户 `bar_radius`**（「bar_radius=0 时图例变方」不成立，实际是柱方/图例圆角 2）→ 描述需修正，缺口仍在 |
 | P2 | Chart/Console/PerfOverlay 表面圆角 4/6/6 与表面 8 不一致 | **成立**（Chart 4、Console/PerfOverlay 6；且同族问题更大：选择器面板 4、RangePicker 触发器 4） |
 
-**§7 范围缺口（建议下一版补入）**：① antd 对应组件的状态契约（22 行只覆盖自研组件 + 全局）；② Table/Transfer/Select 空态（F-TB-01/F-TR-01/F-SEL-01 与 Chart 同级）；③ 字重纪律（700/500 只写在 §2.2，未进差距表）；④ 命中 ≥24 系统缺口；⑤ 焦点/键盘覆盖 antd 控件。
+**§7 范围缺口（建议下一版补入）**：① antd 对应组件的状态契约（22 行只覆盖自研组件 + 全局）；② Table/Transfer/Select 空态（F-TB-01/F-TR-01/F-SEL-01 与 Chart 同级）；③ 字重纪律（700/500 只写在 §2.2，未进差距表）；④ 命中 ≥24 系统缺口；⑤ 焦点/键盘覆盖 antd 控件。**2026-12-03 决策：保持现状**——§7 维持 22 行，仅覆盖自研组件 + 全局；antd 控件缺口留在本报告与 §3/§8。
 
 ---
 
@@ -338,7 +338,7 @@ P2：hover 用 `fill_tertiary` 非 §3.2 的 `fill_secondary`（antd 实测一�
 
 ### 7.9 导航（Menu/Tabs/Pagination/Breadcrumb/Steps/Dropdown/ContextMenu）
 
-结论：**部分达标**（P1×12）。P1 700（Tabs active/Pagination active/Steps 序号，F-NAV-01）；Menu 500（F-NAV-02）；Tabs 关闭 16（F-NAV-03）；Tabs 溢出重叠（F-NAV-04）；Tabs/Pagination/Steps/Breadcrumb 零焦点零键盘（F-NAV-05）；Menu 键盘仅弹层打开时有效+无焦点视觉（F-NAV-06）；Pagination active 边框不转 primary（F-NAV-07）；Steps 无 error 状态（F-NAV-08）、标题 12/描述 10（F-NAV-09）；Dropdown 无显隐动效（F-NAV-10）、键盘仅 Escape（F-NAV-11）；Breadcrumb 链接无 hover/手型/键盘（F-NAV-12）。✅ Menu 选中条/hover/行高 40（上下文 32）达标；Tabs 指示条 2、ContextMenu 描边视觉基本对齐。
+结论：**部分达标**（P1×12）。P1 700（Tabs active/Pagination active/Steps 序号，F-NAV-01）；Menu 500（F-NAV-02）；Tabs 关闭 16（F-NAV-03）；Tabs 溢出重叠（F-NAV-04）；Tabs/Pagination/Steps/Breadcrumb 零焦点零键盘（F-NAV-05）；Menu 键盘仅弹层打开时有效+无焦点视觉（F-NAV-06）；Pagination active 边框不转 primary（F-NAV-07）；Steps 无 error 状态（F-NAV-08）、标题 12/描述 10（F-NAV-09；2026-12-03 已按 antd 改 16/14）；Dropdown 无显隐动效（F-NAV-10）、键盘仅 Escape（F-NAV-11）；Breadcrumb 链接无 hover/手型/键盘（F-NAV-12）。✅ Menu 选中条/hover/行高 40（上下文 32）达标；Tabs 指示条 2、ContextMenu 描边视觉基本对齐。
 
 ---
 
@@ -407,7 +407,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 17. Effects：Background/Border 默认 radius=token；Disabled 遮罩方向+继承圆角；Shadow 圆角支持（渲染接口）。
 
 ### 需视觉/产品确认（实施前）
-700→600 字重整体变轻、hover 底色 fill_secondary vs fill_tertiary、面板「阴影 vs 描边」、Drawer 圆角、Chart 轴字号 10→12、PerfOverlay padding 10→12、Console/PerfOverlay/Chart 表面圆角 8、Loading 遮罩 0.5→0.45、Button 禁用态对比、Checkbox/Radio disabled 灰化 vs 保色、compact 全局比例。**antd 官方细节**（Transfer 表头字号、Steps 描述字号、Segmented 圆角、Notification offset 24 等）因无法联网核对，标「推断」，实施前需人工对 antd 6.7.2 官方源码确认。
+700→600 字重整体变轻、hover 底色 fill_secondary vs fill_tertiary、面板「阴影 vs 描边」、Drawer 圆角、Chart 轴字号 10→12、PerfOverlay padding 10→12、Console/PerfOverlay/Chart 表面圆角 8、Loading 遮罩 0.5→0.45、Button 禁用态对比、Checkbox/Radio disabled 灰化 vs 保色、compact 全局比例。**antd 官方细节**（Transfer 表头字号、Steps 描述/标题字号、Segmented 圆角、Notification offset 24）已于 2026-12-03 通过 jsdelivr 镜像核对 antd 6.7.2 源码并修正（14；16/14；轨道/选项 6/4，sm 4/2、lg 8/6；24）。
 
 ---
 
@@ -627,7 +627,7 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - F-INN-04 [P3] InputNumber compact 不缩 stepper_width；覆盖 disabled property 使基类 `enabled` 只读失真 (_metrics.py:1247-1296)
 - F-TR-04 [P2] Transfer 面板圆角 4（表面应 8）、穿梭按钮圆角 4（控件应 6） (transfer.py:451-457)
 - F-TR-05 [P2] Transfer 表头用页面级表面 token `bg_layout`，且 `radius=0` 表头覆盖面板上边框/圆角 (transfer.py:446-448)
-- F-TR-06 [P2] Transfer 表头/行文本用 `font_size_lg`(16)，正文基准 14、行高 28 偏紧 (transfer.py:467)
+- F-TR-06 [P2] Transfer 表头/行文本用 `font_size_lg`(16)，正文基准 14、行高 28 偏紧 (transfer.py:467)（2026-12-03 已改 `font_size_base`=14）
 - F-TR-07 [P2] Transfer 长标题/长项文本无省略与 Tooltip（硬裁剪） (transfer.py:546-552)
 - F-TR-08 [P2] 穿梭按钮无 hover/pressed 态；按钮几何 32/36/28/20/4 字面量且 render 与 hit 各写一份 (transfer.py:598-649)
 - F-TR-09 [P2] 自绘滚动条命中仅 6px 宽、无 hover 加深/动效，未复用 Scrollbar 设施 (transfer.py:558-596)
@@ -791,6 +791,8 @@ P1：无。P2×6：Overlay 显隐曲线硬编码绕过 `motion_curve()`（`overl
 - 2026-12-03 图片错误通道（用户确认「扩展渲染器错误通道」）：`IGraphicsContext.draw_image` 返回 `ImageDrawResult(ok, reason)`；D2D / headless / 测试 SpyContext 已实现；Avatar 在渲染器解码失败时同帧回退占位并缓存失败结果，不再逐帧重试；新增 conformance 契约与 Avatar 回归用例。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10289 passed / 72 skipped**。
 - 2026-12-03 headless 设计矩阵（用户确认「只补 headless 矩阵」）：新增 `tests/headless/test_design_matrix.py`，覆盖 4 主题（light / dark / light-compact / dark-compact）× 41 组件状态 + 7 交互组件 × hover/focus，共 **220 用例**；断言布局完成、产生绘制调用、不抛异常；不替代真机像素级视觉走查。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10509 passed / 72 skipped**。
 - 2026-12-03 P3 收口（用户确认「两项都修」）：Text 新增 `italic`（Font 已有能力，构造 / property / 测量 / 绘制透传）与 `TextType.TERTIARY`（映射 `text_tertiary`，`type=` 与 `color="tertiary"` 均可用）；Table `icon_set` 图标槽 20 → `table_metrics()["icon_slot"]`；新增 Text 4 用例 + icon_set 宽度断言。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10513 passed / 72 skipped**。
+- 2026-12-03 §7 范围决策（用户确认「保持现状」）：GUIDE_design §7 维持 22 行，仅覆盖自研组件 + 全局；antd 控件的状态 / 空态 / 命中 / 焦点缺口保留在本报告与 §3/§8，不并入 §7。
+- 2026-12-03 antd 推断项核对（用户确认「尝试联网核对」）：经 jsdelivr 镜像核对 antd 6.7.2 源码 4 项——Transfer 表头/条目 `fontSize`=14（原 16）、Steps 标题 `fontSizeLG`=16 / 描述 `fontSize`=14（原 12/10）、Segmented 轨道/选项圆角 6/4（sm 4/2、lg 8/6；原统一 4）、Notification `marginEdge`/offset=24（原 16）；已修正并补 4 条回归用例。复跑门禁：`ruff` 0、`mypy` 0（267 文件）、`pytest` **10516 passed / 72 skipped**。
 - 仍保留的已知项（低优先/需外部条件）：
   - **真实 Windows 后端交互 / 像素级视觉走查**需人工环境（headless 矩阵已覆盖 4 主题 × 状态的渲染 smoke；像素级观感仍需真机确认）。
   - 附录 B 未单独编号的其它 P3 观察（零散、无影响面）：如 `Text` 缺 disabled 语义档等，后续随组件改动顺带清理。

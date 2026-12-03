@@ -444,12 +444,22 @@ class Segmented(FocusableMixin, Component):
             return
         t = theme_manager.current_theme
         metrics = segmented_metrics(self._size)
-        radius = float(t.border_radius_sm)
+        # antd：轨道圆角按 size 档（sm=borderRadiusSM / md=borderRadius / lg=borderRadiusLG），
+        # 选项 / thumb 低一档（sm=borderRadiusXS / md=borderRadiusSM / lg=borderRadius）。
+        if self._size is ComponentSize.SMALL:
+            track_radius = float(t.border_radius_sm)
+            item_radius = float(t.border_radius_xs)
+        elif self._size is ComponentSize.LARGE:
+            track_radius = float(t.border_radius_lg)
+            item_radius = float(t.border_radius)
+        else:
+            track_radius = float(t.border_radius)
+            item_radius = float(t.border_radius_sm)
 
         # 轨道：禁用时降一档为 fill_quaternary（与正常/悬停态可辨，仍读主题 token）
         track_color = t.fill_quaternary if self.disabled else t.fill_tertiary
         context.draw_rectangle(
-            Rect(0, 0, self.width, self.height), fill_color=track_color, radius=radius
+            Rect(0, 0, self.width, self.height), fill_color=track_color, radius=track_radius
         )
 
         if not self.disabled and self._hover_index >= 0 and 0 <= self._hover_index < len(self._item_rects):
@@ -457,7 +467,7 @@ class Segmented(FocusableMixin, Component):
             if not option.disabled and self._hover_index != self._index_of(self._value):
                 hx, hy, hw, hh = self._item_rects[self._hover_index]
                 context.draw_rectangle(
-                    Rect(hx, hy, hw, hh), fill_color=t.fill_secondary, radius=radius
+                    Rect(hx, hy, hw, hh), fill_color=t.fill_secondary, radius=item_radius
                 )
 
         thumb = self._current_thumb()
@@ -468,10 +478,10 @@ class Segmented(FocusableMixin, Component):
             context.draw_rectangle(
                 Rect(thumb_x, py + 1, thumb_w, ph),
                 fill_color=t.shadow_light_color,
-                radius=radius,
+                radius=item_radius,
             )
             context.draw_rectangle(
-                Rect(thumb_x, py, thumb_w, ph), fill_color=t.bg_container, radius=radius
+                Rect(thumb_x, py, thumb_w, ph), fill_color=t.bg_container, radius=item_radius
             )
 
         for entry in self._items:
@@ -483,7 +493,7 @@ class Segmented(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(0, 0, self.width, self.height),
-            radius=radius,
+            radius=track_radius,
             border_width=1.0,
         )
 

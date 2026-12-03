@@ -724,7 +724,7 @@ class Transfer(FocusableMixin, Component):
             radius=0,
         )
 
-        font_header = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
+        font_header = Font(size=theme_manager.current_theme.font_size_base, weight=600)
         title_color = theme_manager.current_theme.text
         header_text = f"{title} ({len(checked)}/{len(items)})"
         header_padding_x = transfer_metrics()["header_padding_x"]
@@ -732,7 +732,7 @@ class Transfer(FocusableMixin, Component):
             px + header_padding_x,
             8,
             panel_w_size - header_padding_x * 2,
-            theme_manager.current_theme.font_size_lg,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(header_text, title_rect, font_header, title_color)
 
@@ -748,7 +748,7 @@ class Transfer(FocusableMixin, Component):
         first_visible = max(0, first_visible)
         last_visible = min(len(items), last_visible)
 
-        font_item = Font(size=theme_manager.current_theme.font_size_lg, weight=400)
+        font_item = Font(size=theme_manager.current_theme.font_size_base, weight=400)
         primary_color = theme_manager.current_theme.primary
         # item 文字 colorText，disabled colorTextDisabled；选中行 = 选中面 + primary 文字
         text_color = theme_manager.current_theme.text
@@ -805,9 +805,9 @@ class Transfer(FocusableMixin, Component):
                 item_color = text_color
             label_rect = Rect(
                 px + label_offset_x,
-                item_y + (item_h - theme_manager.current_theme.font_size_lg) / 2,
+                item_y + (item_h - theme_manager.current_theme.font_size_base) / 2,
                 panel_w_size - (label_offset_x + header_padding_x),
-                theme_manager.current_theme.font_size_lg,
+                theme_manager.current_theme.font_size_base,
             )
             context.draw_text(item.title, label_rect, font_item, item_color)
 

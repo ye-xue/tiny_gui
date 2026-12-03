@@ -104,7 +104,7 @@ class Notification(OverlayComponent):
     placement = reactive_attr(
         default=NotificationPosition.TOP_RIGHT, invalidates="layout", enum=NotificationPosition
     )
-    offset: float = reactive_attr(default=16, invalidates="layout")
+    offset: float = reactive_attr(default=24, invalidates="layout")
     item_gap: Optional[float] = reactive_attr(default=None, invalidates="layout")
     stack: bool = reactive_attr(default=True, invalidates="layout")
     stack_threshold: int = reactive_attr(default=3, invalidates="layout")
@@ -112,7 +112,7 @@ class Notification(OverlayComponent):
     def __init__(
         self,
         placement: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
-        offset: float = 16,
+        offset: float = 24,
         item_gap: Optional[float] = None,
         stack: bool = True,
         stack_threshold: int = 3,

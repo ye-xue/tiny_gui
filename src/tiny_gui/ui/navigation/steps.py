@@ -396,8 +396,8 @@ class Steps(FocusableMixin, Component):
         number_size = float(metrics["number_size"])
         icon_slot = float(metrics["icon_slot"])
         font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
-        font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
-        font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
+        font_title = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
+        font_desc = Font(size=theme_manager.current_theme.font_size_base, weight=400)
         font_sm = float(theme_manager.current_theme.font_size_sm)
 
         # 状态语义色（F-NAV-21）：语义色只表达状态，不硬编码；finished 主色实心 +
@@ -476,8 +476,8 @@ class Steps(FocusableMixin, Component):
         number_size = float(metrics["number_size"])
         icon_slot = float(metrics["icon_slot"])
         font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
-        font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
-        font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
+        font_title = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
+        font_desc = Font(size=theme_manager.current_theme.font_size_base, weight=400)
         font_sm = float(theme_manager.current_theme.font_size_sm)
 
         # 状态语义色（F-NAV-21）：finished 主色实心 + ✓、active 主色描边 + 数字

@@ -6,6 +6,7 @@ import pytest
 
 from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.core.events import EventType, KeyEvent, KeyInputEvent, MouseEvent, MouseInputEvent
+from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Segmented, SegmentedOption, Text
 from tiny_gui.ui._metrics import segmented_metrics
@@ -265,3 +266,23 @@ class TestSegmentedTheme:
         )
         t = theme_manager.current_theme
         assert seg._items[0]["label"].color == t.text_disabled
+
+
+class TestSegmentedAntdRadius:
+    def test_radius_follows_antd_size_scale(self):
+        """antd 6.7.2：轨道 sm/md/lg = borderRadiusSM/BorderRadiusLG，选项低一档。"""
+        t = theme_manager.current_theme
+        cases = (
+            (ComponentSize.SMALL, t.border_radius_sm, t.border_radius_xs),
+            (ComponentSize.MEDIUM, t.border_radius, t.border_radius_sm),
+            (ComponentSize.LARGE, t.border_radius_lg, t.border_radius),
+        )
+        for size, track_expected, item_expected in cases:
+            seg = Segmented(options=["a", "b"], value="a", size=size)
+            seg.layout(BoxConstraints(0, 300, 0, 40))
+            ctx = HeadlessGraphicsContext()
+            seg.render(ctx)
+            rects = [call for call in ctx.calls if call["method"] == "draw_rectangle"]
+            assert rects[0]["radius"] == track_expected
+            thumb_rects = [call for call in rects if call.get("fill") == t.bg_container]
+            assert thumb_rects and thumb_rects[-1]["radius"] == item_expected

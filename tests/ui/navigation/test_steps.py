@@ -1,3 +1,5 @@
+from tiny_gui.platform.headless import HeadlessGraphicsContext
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Steps
 from tiny_gui.ui.enums import StepsOrientation
 from tiny_gui.ui.navigation.steps import StepItem
@@ -59,3 +61,20 @@ class TestSteps:
         assert s._get_step_status(0) == "finished"
         assert s._get_step_status(1) == "active"
         assert s._get_step_status(2) == "waiting"
+
+
+class TestStepsAntdTypography:
+    def test_title_and_description_font_sizes(self):
+        """antd 6.7.2：标题 fontSizeLG(16)，描述 fontSize(14)。"""
+        s = Steps(items=[StepItem(title="步骤", content="描述")])
+        s.layout(BoxConstraints(0, 500, 0, 200))
+        ctx = HeadlessGraphicsContext()
+        s.render(ctx)
+        fonts = {
+            call["text"]: call["font"]
+            for call in ctx.calls
+            if call["method"] == "draw_text"
+        }
+        t = theme_manager.current_theme
+        assert fonts["步骤"].size == t.font_size_lg
+        assert fonts["描述"].size == t.font_size_base

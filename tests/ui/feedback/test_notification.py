@@ -101,6 +101,7 @@ class TestNotificationView:
     def test_default(self):
         n = Notification()
         assert n.placement == NotificationPosition.TOP_RIGHT
+        assert n.offset == 24
         assert n.items == []
 
     def test_position_string(self):
@@ -192,16 +193,16 @@ class TestNotificationPositioning:
     def test_default_top_right(self):
         width = notification_metrics()["width"]
         n = self._layout(Notification())
-        assert (n._origin_x, n._origin_y) == (800 - 16 - width, 16)
+        assert (n._origin_x, n._origin_y) == (800 - 24 - width, 24)
 
     def test_top_left(self):
         n = self._layout(Notification(placement="top-left"))
-        assert (n._origin_x, n._origin_y) == (16, 16)
+        assert (n._origin_x, n._origin_y) == (24, 24)
 
     def test_bottom_right_anchors_stack_height(self):
         n = self._layout(Notification(placement=NotificationPosition.BOTTOM_RIGHT))
-        assert n._origin_x == 800 - 16 - n.width
-        assert n._origin_y == 600 - 16 - n.height
+        assert n._origin_x == 800 - 24 - n.width
+        assert n._origin_y == 600 - 24 - n.height
 
     def test_bottom_left_custom_offset(self):
         n = self._layout(Notification(placement="bottom-left", offset=40))
@@ -211,24 +212,24 @@ class TestNotificationPositioning:
     def test_top_center(self):
         n = self._layout(Notification(placement="top"))
         assert n._origin_x == (800 - n.width) / 2
-        assert n._origin_y == 16
+        assert n._origin_y == 24
 
     def test_bottom_center(self):
         n = self._layout(Notification(placement=NotificationPosition.BOTTOM))
         assert n._origin_x == (800 - n.width) / 2
-        assert n._origin_y == 600 - 16 - n.height
+        assert n._origin_y == 600 - 24 - n.height
 
     def test_center_placement_recomputes_on_resize(self):
         n = self._layout(Notification(placement="top"))
         n.layout(BoxConstraints(0, 500, 0, 400))
         assert n._origin_x == (500 - n.width) / 2
-        assert n._origin_y == 16
+        assert n._origin_y == 24
 
     def test_resize_recomputes_origin(self):
         n = self._layout(Notification())
         n.layout(BoxConstraints(0, 500, 0, 400))
-        assert n._origin_x == 500 - 16 - n.width
-        assert n._origin_y == 16
+        assert n._origin_x == 500 - 24 - n.width
+        assert n._origin_y == 24
 
     def test_render_translates_to_origin(self):
         ctx = MagicMock()

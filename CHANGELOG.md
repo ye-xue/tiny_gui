@@ -322,6 +322,9 @@
 - 用户确认「P3 两项都修」：Text 新增 `italic` 与 `TextType.TERTIARY`（映射
   `text_tertiary`，`type=` / `color="tertiary"` 均可用）；Table `icon_set` 图标槽
   20 → `table_metrics()["icon_slot"]`；新增 Text 4 用例与 icon_set 宽度断言。
+- 用户确认「尝试联网核对」：按 antd 6.7.2 源码修正 4 处——Transfer 表头/条目
+  字号 14、Steps 标题/描述 16/14、Segmented 轨道/选项圆角 6/4（sm 4/2、lg 8/6）、
+  Notification offset 24；补 4 条回归用例。
 
 ## 0.20.0 - 2026-11-30
 
