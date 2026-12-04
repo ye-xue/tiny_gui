@@ -15,6 +15,7 @@
 - Index: 按索引复用的列表渲染组件（Solid Index 语义）
 - ErrorBoundary: 错误边界（子树异常 → fallback，支持 reset 恢复）
 - Provider: 上下文提供组件（create_context / use_context 的注入点）
+- ThemeScope: 子树主题作用域（对标 antd ConfigProvider / Flutter Theme）
 
 注意：Visible / Disabled 已迁移至 tiny_gui.ui.effects 模块，
 它们是"效果包装组件"（始终持有子组件，仅修改渲染/行为），
@@ -28,6 +29,7 @@ from .match import Match
 from .provider import Provider
 from .show import Show
 from .switch import Switch
+from .theme_scope import ThemeScope
 
 __all__ = [
     "Show",
@@ -37,4 +39,5 @@ __all__ = [
     "Index",
     "ErrorBoundary",
     "Provider",
+    "ThemeScope",
 ]

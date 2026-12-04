@@ -11,12 +11,13 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import switch_metrics
 from .._semantic_colors import make_variants, resolve_color
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
 from ..motion import MotionValue, dispose_motion_values, lerp_color
@@ -132,8 +133,8 @@ class Switch(FocusableMixin, Component):
     @on_change.setter
     def on_change(self, value: Optional[Callable[[bool], None]]):
         self._on_change = value
-    active_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    inactive_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    active_color: Optional[Color] = color_attr(default=None)
+    inactive_color: Optional[Color] = color_attr(default=None)
     thumb_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
@@ -162,8 +163,8 @@ class Switch(FocusableMixin, Component):
         un_checked_children: str = "",
         on_change: Optional[Callable[[bool], None]] = None,
         disabled: bool = False,
-        active_color: Optional[Color] = None,
-        inactive_color: Optional[Color] = None,
+        active_color: Optional[ColorLike] = None,
+        inactive_color: Optional[ColorLike] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         thumb_size: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -214,8 +215,8 @@ class Switch(FocusableMixin, Component):
         self.text = text
         self.checked_children = checked_children
         self.un_checked_children = un_checked_children
-        self.active_color = active_color
-        self.inactive_color = inactive_color
+        self.active_color = active_color  # type: ignore[assignment]
+        self.inactive_color = inactive_color  # type: ignore[assignment]
         self.size = self.convert_enum(size, ComponentSize)
         self.thumb_size = thumb_size
         self.font_size = font_size

@@ -11,7 +11,8 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ImageFit
 from ..layouts import Column, Row, Wrap
@@ -44,7 +45,7 @@ class Image(Component):
     # ── 声明式属性（reactive_attr）──
     fit = reactive_attr(default=ImageFit.CONTAIN, invalidates="repaint", enum=ImageFit)
     radius: float = reactive_attr(default=0, invalidates="repaint")
-    placeholder_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    placeholder_color: Optional[Color] = color_attr(default=None)
 
     # src/opacity 保留手写 property：src 含自然尺寸缓存清理，opacity 含 0~1 钳制
     _src: Optional[Union[str, bytes]]
@@ -148,7 +149,7 @@ class Image(Component):
         fit: Union[ImageFit, str] = ImageFit.CONTAIN,
         opacity: float = 1.0,
         radius: float = 0,
-        placeholder_color: Optional[Color] = None,
+        placeholder_color: Optional[ColorLike] = None,
         preview: bool = False,
         fallback: Optional[Union[str, bytes, Component]] = None,
         on_error: Optional[Callable] = None,
@@ -194,8 +195,7 @@ class Image(Component):
         self.fit = self.convert_enum(fit, ImageFit)
         self.opacity = opacity
         self.radius = radius
-        self.placeholder_color = placeholder_color
-
+        self.placeholder_color = placeholder_color  # type: ignore[assignment]
         if width is not None:
             self.preferred_width = width
         if height is not None:

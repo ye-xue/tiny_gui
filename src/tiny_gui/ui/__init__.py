@@ -34,7 +34,7 @@ from .command import Command, CommandSet
 
 # 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名，
 # Match 仅作为 Switch 的分支描述符使用；两者统一从 tiny_gui.ui.control_flow 导入
-from .control_flow import ErrorBoundary, For, Index, Provider, Show
+from .control_flow import ErrorBoundary, For, Index, Provider, Show, ThemeScope
 from .core import BoxConstraints, Component, Key
 from .display import (
     AnimatedProps,
@@ -474,6 +474,7 @@ __all__ = [
     "Index",
     "ErrorBoundary",
     "Provider",
+    "ThemeScope",
     # 效果组件（包装器：不改变子组件树，仅修改渲染/行为）
     "Opacity",
     "Transform",

@@ -23,7 +23,8 @@ from ...core.animation import Animatable
 from ...core.events import EventType
 from ...platform.window import CursorType
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..motion import should_animate
 
@@ -35,14 +36,14 @@ class _LoadingBase(Component, Animatable):
     """
 
     # ── 声明式属性（reactive_attr，子类共享）──
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
     size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     # spinning/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
 
     def __init__(
         self,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         size: Optional[int] = None,
         child: Optional[Component] = None,
         spinning: bool = False,
@@ -60,7 +61,7 @@ class _LoadingBase(Component, Animatable):
         """
         super().__init__(key=key)
 
-        self.color = color  # setter 自动处理 None → 主题 primary
+        self.color = color  # type: ignore[assignment]  # setter 自动处理 None → 主题 primary
         self.size = size
 
         self._child = child

@@ -116,7 +116,7 @@
 **四层模型（ADR 0006）**：`SeedTokens` → Map（AntD map token）→ Alias（`Theme`）→ Component（颜色 `ui/_component_tokens.py` + 尺寸 / 间距 `ui/_metrics.py`）。
 
 - **消费**：组件只读 Alias + Component token；**Map 可覆盖不可读**。颜色走 resolver（`button_colors` / `tag_colors` / `alert_colors`），尺寸 / 间距走 `_metrics.py`；禁止拼 Map token 名。语义色命名固定 `X` / `X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`，自定义 `color=` 用 `make_variants(...)` 派生。
-- **覆盖与切换**：`SeedTokens` → `Theme(seeds)` → `theme_manager.register`；`overrides` token 级覆盖（未知 key 抛 `ValueError`）；切换一律 `set_theme(注册名)`；优先级 **实例参数 > 组件覆盖 > size 档位 / schema 默认**；颜色接受 `Color` / `"#RRGGBB"`，尺寸 `int` / `float`（非 bool、有限、≥ 0）。
+- **覆盖与切换**：`SeedTokens` → `Theme(seeds)` → `theme_manager.register`；`overrides` token 级覆盖（未知 key 抛 `ValueError`）；切换一律 `set_theme(注册名)`；优先级 **实例参数 > 组件覆盖 > size 档位 / schema 默认**；尺寸 `int` / `float`（非 bool、有限、≥ 0）；实例颜色与 ThemeScope 见 §6.8
 - **动态切换**：render / layout 时动态读取（`effective_xxx`）；**禁止在类属性、模块常量或 `__init__` 默认参数中缓存主题值**；需要 `effective_xxx` 的默认参数一律 `Optional = None`。
 - **禁则**：颜色 / 字号 / 行高 / 间距 / 圆角只读 `current_theme` / resolver / `_metrics.py`，**禁止硬编码**，禁止 `_SIZE_CONFIG` / `_TYPE_PREFIX`；`disabled` **只禁交互、不覆盖语义色**（历史 bug：Rate 禁用后五颗星同色）；compact 尺寸只读 `theme.*` / `_metrics.py`。状态矩阵与状态色细则见 [GUIDE_design.md](docs/GUIDE_design.md) §3.2 与 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循)。
 
@@ -515,7 +515,7 @@ uv run pytest                          # 3. 测试（headless 默认）
 | 文档 | 内容 |
 |:---|:---|
 | [README.md](README.md) | 使用指南、组件库、快速开始 |
-| [docs/CHECKLIST_component.md](docs/CHECKLIST_component.md) | 43 项检查清单、陷阱速查、交付协议、历史事故回归、示例冒烟 |
+| [docs/CHECKLIST_component.md](docs/CHECKLIST_component.md) | 45 项检查清单、陷阱速查、交付协议、历史事故回归、示例冒烟 |
 | [docs/GUIDE_design.md](docs/GUIDE_design.md) | 全组件视觉设计规范（antd v6 基准）：全局规则、状态契约、自研组件逐项规范、验收矩阵；组件视觉设计与评审依据 |
 | [docs/GUIDE_implementation_patterns.md](docs/GUIDE_implementation_patterns.md) | 从本文移出的代码示例、实现细节、Enum / 令牌对照表 |
 | [GUIDE_layout.md](docs/GUIDE_layout.md) · [GUIDE_rendering.md](docs/GUIDE_rendering.md) · [GUIDE_animation.md](docs/GUIDE_animation.md) · [GUIDE_event.md](docs/GUIDE_event.md) · [GUIDE_event_priority.md](docs/GUIDE_event_priority.md) · [GUIDE_overlay.md](docs/GUIDE_overlay.md) · [GUIDE_perf_overlay.md](docs/GUIDE_perf_overlay.md) · [GUIDE_reactive.md](docs/GUIDE_reactive.md) · [GUIDE_lifecycle.md](docs/GUIDE_lifecycle.md) | 各主题教程 |

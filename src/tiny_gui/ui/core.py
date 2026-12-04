@@ -15,6 +15,7 @@ from ..core.logger import logger
 from ..core.reactive import Owner, create_owner, is_reactive, owner_scope, untrack
 from ..platform.rendering import IGraphicsContext
 from ..platform.window import CursorType
+from ..theme import Theme, theme_scope
 
 if TYPE_CHECKING:
     from .window import Window
@@ -297,6 +298,10 @@ class Component:
     #: 位置，剔除会误伤。
     _allows_subtree_culling = True
 
+    #: ThemeScope 注入的固定主题（仅 ThemeScope 覆盖；普通组件为 None）。
+    #: 子组件在挂载时沿 logical_parent 链解析为 ``_resolved_theme``。
+    _theme_override: Optional[Theme] = None
+
     # 显式标记：Window 子类重写为 True，用于替代 hasattr(x, 'focus_manager') 判别
     _is_window = False
 
@@ -383,6 +388,10 @@ class Component:
         # 所属 Window 缓存：mount 时由父组件推导，卸载完成后清空。
         # 组件归属必须由树解析；不得读取 active/current window 全局。
         self._owner_window: "Optional[Window]" = None
+
+        # 子树主题：挂载时沿 logical_parent 解析（ThemeScope 固定主题），
+        # 绘制 / 挂载 / 事件回调期间经 theme_scope 临时覆盖 current_theme。
+        self._resolved_theme: Optional[Theme] = None
 
         self._event_callbacks = {}
 
@@ -967,6 +976,14 @@ class Component:
         效果组件通过 ``paint_bounds`` 声明溢出（如 Shadow / Transform / Badge）。
         效果组件如需叠加变换，在 render 内完成即可（paint 的 restore 会兜底清除）。
         """
+        if self._resolved_theme is None:
+            self._paint(context)
+        else:
+            with theme_scope(self._resolved_theme):
+                self._paint(context)
+
+    def _paint(self, context: IGraphicsContext):
+        """实际绘制段（paint 的快速路径：普通组件不创建主题作用域）"""
         if not self.visible:
             return
         if self._is_outside_viewport():
@@ -975,7 +992,6 @@ class Component:
         context.translate(self.offset_x, self.offset_y)
         self.render(context)
         context.restore()
-
     # ==================== 生命周期方法 ====================
 
     def before_mount(self):
@@ -1124,9 +1140,12 @@ class Component:
                     self._owner_window = resolver() if callable(resolver) else None
 
             # 1. 捕获挂载时的 context 作用域节点（供晚到的 builder 重建恢复），
-            #    整个挂载遍历在该作用域内执行（子树沿组件树继承 context）
+            #    整个挂载遍历在该作用域内执行（子树沿组件树继承 context）；
+            #    同时解析子树主题（ThemeScope 固定主题）并在挂载期间生效，
+            #    保证 on_mount 内创建的组件读到正确主题。
+            self._resolved_theme = self._effective_theme()
             self._context_node = current_context_node()
-            with context_scope(self._context_node):
+            with theme_scope(self._resolved_theme), context_scope(self._context_node):
                 # 1. 调用挂载前钩子
                 self.before_mount()
 
@@ -1187,7 +1206,10 @@ class Component:
         在 ``owner_scope(边界 owner)`` 内构建子树，依赖 builder 内创建的
         effect 注册到该边界 owner 做错误路由（owner 链 error_handler）。
         """
-        with context_scope(self._effective_context_node()):
+        # ThemeScope 的 builder 属于「子树」，在自身主题下执行；普通组件的
+        # builder 在挂载时解析出的作用域主题下执行（晚到重建同样正确）。
+        builder_theme = self._theme_override if self._theme_override is not None else self._resolved_theme
+        with theme_scope(builder_theme), context_scope(self._effective_context_node()):
             if _keep_owner:
                 return builder(*args, **kwargs)
             if _owner is not None:
@@ -1248,6 +1270,21 @@ class Component:
             )
         return child, owner
 
+    def _effective_theme(self) -> Optional[Theme]:
+        """本组件生效的子树主题（ThemeScope 作用域）
+
+        沿 ``logical_parent``（声明链）向上找最近的 ``ThemeScope``；被浮层宿主
+        采用的子树仍继承声明处的主题（与 context 语义一致）。普通树返回
+        ``None``，表示跟随 ``theme_manager.current_theme``（全局主题）。
+        """
+        node: Optional["Component"] = self.logical_parent
+        while node is not None:
+            theme = getattr(node, "_theme_override", None)
+            if theme is not None:
+                return cast(Theme, theme)
+            node = getattr(node, "logical_parent", None)
+        return None
+
     def _effective_context_node(self) -> Optional[ContextNode]:
         """本组件生效的 context 作用域节点
 
@@ -1271,7 +1308,7 @@ class Component:
         挂载时捕获到正确的 context 节点。
         """
         if self._is_mounted and hasattr(child, "mount"):
-            with context_scope(self._effective_context_node()):
+            with theme_scope(self._resolved_theme), context_scope(self._effective_context_node()):
                 child.mount()
 
     def unmount(self):
@@ -1308,9 +1345,10 @@ class Component:
                                 type(self).__name__,
                             )
 
-                # 调用自身的卸载钩子
+                # 调用自身的卸载钩子（子树主题作用域内，与 mount / paint 一致）
                 try:
-                    self.on_unmount()
+                    with theme_scope(self._resolved_theme):
+                        self.on_unmount()
                 except Exception:
                     logger.exception("Error in on_unmount of %s", type(self).__name__)
             finally:
@@ -1451,16 +1489,17 @@ class Component:
         """
         event.current_target = self
 
-        if event.event_phase == Event.CAPTURING_PHASE:
-            callbacks = self._capture_callbacks.get(event.type)
-        else:
-            callbacks = self._event_callbacks.get(event.type)
-        if callbacks:
-            for cb in list(callbacks):
-                try:
-                    cb(event)
-                except Exception as e:
-                    logger.error("Error in event handler for %s: %s", type(self).__name__, e)
+        with theme_scope(self._resolved_theme):
+            if event.event_phase == Event.CAPTURING_PHASE:
+                callbacks = self._capture_callbacks.get(event.type)
+            else:
+                callbacks = self._event_callbacks.get(event.type)
+            if callbacks:
+                for cb in list(callbacks):
+                    try:
+                        cb(event)
+                    except Exception as e:
+                        logger.error("Error in event handler for %s: %s", type(self).__name__, e)
 
     #: 便捷事件回调注册表：(回调属性名, 事件类型)
     #: 所有便捷回调统一接收原生 ``Event``；业务回调（on_change 等）载荷由各组件定义。

@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color
 from .._component_tokens import surface_colors
 from .._empty_state import create_empty_view
 from .._focus_ring import focus_ring_bounds, paint_focus_ring, register_focusable, unregister_focusable
@@ -916,10 +917,11 @@ class Select(ThemeListenerMixin):
         return self._color_value
 
     @color.setter
-    def color(self, value: Optional[Color]):
-        if self._color_value == value:
+    def color(self, value: Optional[ColorLike]):
+        new_color = coerce_color(value)
+        if self._color_value == new_color:
             return
-        self._color_value = value
+        self._color_value = new_color
         if getattr(self, "_trigger", None) is not None:
             self._sync_trigger()
         self.request_repaint()
@@ -1334,7 +1336,7 @@ class Select(ThemeListenerMixin):
         placeholder: str = "请选择",
         on_change: Optional[Callable[[Any, Any], None]] = None,
         disabled: bool = False,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         height: Optional[int] = None,
         show_search: bool = False,
@@ -1448,7 +1450,7 @@ class Select(ThemeListenerMixin):
         self.value = value
         self.allow_clear = allow_clear
         self.max_tag_count = max_tag_count
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.size = self.convert_enum(size, ComponentSize)
         self.item_height = item_height
         self.max_visible_items = max_visible_items

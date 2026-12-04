@@ -7,6 +7,7 @@ from typing import List, Optional, Tuple
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
+from .._color import ColorLike
 from ..core import Component
 from ._loading_base import _LoadingBase
 
@@ -34,7 +35,7 @@ class SimpleLoading(_LoadingBase):
 
     def __init__(
         self,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         size: Optional[int] = None,
         child: Optional[Component] = None,
         spinning: bool = True,
@@ -159,7 +160,7 @@ class DotLoading(_LoadingBase):
 
     def __init__(
         self,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         dot_count: int = 3,
         size: Optional[int] = None,
         child: Optional[Component] = None,

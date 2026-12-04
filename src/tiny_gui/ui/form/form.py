@@ -467,15 +467,15 @@ class FormItem(Component):
 
         # label / 反馈文本（重建 root 时复用，保留当前消息与状态）
         self._label_text = Text(text="")
-        self._required_mark = Text(text="*", color="error")  # type: ignore[arg-type]
+        self._required_mark = Text(text="*", color="error")
         self._required_mark.visible = False
-        self._help_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)  # type: ignore[arg-type]
+        self._help_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)
         # help 显隐由 _HelpReveal 包装器控制（opacity + 高度裁剪）；文本自身常显，
         # 避免直接切 visible 造成逐状态布局跳变
         self._help_text.visible = True
         self._help_reveal = _HelpReveal(child=self._help_text)
         self._help_reveal.visible = False
-        self._extra_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)  # type: ignore[arg-type]
+        self._extra_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)
         self._extra_text.visible = False
 
         # 校验 help 出现 / 消失：绘制期 opacity + clip 揭示（0→1）。高度参与布局，

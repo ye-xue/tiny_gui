@@ -14,6 +14,7 @@ from typing import Any, Callable, List, Optional, Tuple, Union
 from ...core import Color
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color
 from .._metrics import statistic_metrics
 from ..core import BoxConstraints, Component
 from .text import Text
@@ -104,14 +105,8 @@ def format_countdown(remaining_seconds: float, fmt: str = "HH:mm:ss") -> str:
     return _TOKEN_PATTERN.sub(lambda match: values[match.group(0)], fmt)
 
 
-def _coerce_value_color(value: Optional[Union[Color, str]]) -> Optional[Color]:
-    if value is None:
-        return None
-    if isinstance(value, Color):
-        return value
-    if isinstance(value, str) and value.startswith("#"):
-        return Color.from_hex(value)
-    raise ValueError(f"Statistic.value_color 只接受 Color / '#RRGGBB' / None，收到 {value!r}")
+def _coerce_value_color(value: Optional[ColorLike]) -> Optional[Color]:
+    return coerce_color(value)
 
 
 def _normalize_deadline(deadline: Union[float, int, datetime]) -> float:
@@ -145,7 +140,7 @@ class Statistic(Component):
         formatter: Optional[Callable[[Any], str]] = None,
         group_separator: str = ",",
         decimal_separator: str = ".",
-        value_color: Optional[Union[Color, str]] = None,
+        value_color: Optional[ColorLike] = None,
         value_font_size: Optional[float] = None,
         loading: bool = False,
         **kwargs,
@@ -194,7 +189,7 @@ class Statistic(Component):
         self.formatter = formatter
         self.group_separator = group_separator
         self.decimal_separator = decimal_separator
-        self.value_color = _coerce_value_color(value_color)
+        self.value_color = value_color  # type: ignore[assignment]
         self.value_font_size = value_font_size
         self.title = title
         self.prefix = prefix
@@ -288,7 +283,7 @@ class Statistic(Component):
         return self._value_color
 
     @value_color.setter
-    def value_color(self, value: Optional[Union[Color, str]]):
+    def value_color(self, value: Optional[ColorLike]):
         coerced = _coerce_value_color(value)
         if self._value_color == coerced:
             return

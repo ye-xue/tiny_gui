@@ -93,6 +93,7 @@ from .ui.control_flow import (
     Index,
     Provider,
     Show,
+    ThemeScope,
 )
 
 
@@ -172,6 +173,7 @@ __all__ = [
     "Index",
     "Provider",
     "ErrorBoundary",
+    "ThemeScope",
     # 核心组件
     "App",
     "Window",

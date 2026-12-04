@@ -10,8 +10,8 @@
 
 from typing import TYPE_CHECKING, Callable, List, Optional
 
-from ...core import Color
 from ...core.logger import logger
+from .._color import ColorLike
 from .base import OverlayService
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -34,7 +34,7 @@ class ModalMaskService(OverlayService):
         child: Optional["Component"] = None,
         *,
         mask_closable: bool = False,
-        mask_color: Optional[Color] = None,
+        mask_color: Optional[ColorLike] = None,
         mask_opacity: Optional[float] = None,
         after_open_change: Optional[Callable] = None,
         owner=None,

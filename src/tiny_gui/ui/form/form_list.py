@@ -129,9 +129,9 @@ class FormList(Column):
         self._pending_restore: Optional[Dict[int, Dict[str, Any]]] = None
         self._list_rule_error: Optional[str] = None
 
-        self._error_text = Text(text="", size=ComponentSize.SMALL, color="error", wrap=True)  # type: ignore[arg-type]
+        self._error_text = Text(text="", size=ComponentSize.SMALL, color="error", wrap=True)
         self._error_text.visible = False
-        self._extra_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)  # type: ignore[arg-type]
+        self._extra_text = Text(text="", size=ComponentSize.SMALL, color="secondary", wrap=True)
         self._extra_text.visible = False
         self.add_child(self._error_text)
         self.add_child(self._extra_text)

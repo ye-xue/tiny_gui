@@ -9,11 +9,11 @@
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union, cast
 
-from ....core import Color
 from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
 from ....theme import theme_manager
+from ..._color import ColorLike
 from ..._hit_area import HIT_MIN_SIZE, expand_hit_rect
 from ..._metrics import table_metrics
 from ...core import BoxConstraints, Component
@@ -88,7 +88,7 @@ class Table(
         row_builder: Optional[Callable[[int], Dict]] = None,
         stripe: bool = False,
         bordered: bool = False,
-        background_color: Optional[Color] = None,
+        background_color: Optional[ColorLike] = None,
         border_radius: Optional[float] = None,
         row_height: Optional[float] = None,
         header_height: Optional[float] = None,
@@ -383,7 +383,7 @@ class Table(
         self.stripe = stripe
         self.bordered = bordered
         # 容器表面（F-TB-12）：默认 None = 不绘制；只影响重绘。
-        self.background_color = background_color
+        self.background_color = background_color  # type: ignore[assignment]
         self.border_radius = border_radius
         self.row_selection = cast(Any, row_selection)
         self.row_series_number = cast(Any, row_series_number)

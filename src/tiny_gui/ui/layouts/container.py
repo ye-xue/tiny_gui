@@ -7,7 +7,8 @@ from typing import List, Optional, Tuple, Union
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
 from ._align import align_offset
@@ -94,8 +95,8 @@ class Container(Component):
     margin_top: float
     margin_right: float
     margin_bottom: float
-    bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    bg_color: Optional[Color] = color_attr(default=None)
+    border_color: Optional[Color] = color_attr(default=None)
     border_width = reactive_attr(default=0, invalidates="repaint")
     # 表面角色：None = 未显式指定，渲染期取主题 border_radius；显式 0 = 直角
     border_radius: Optional[int] = reactive_attr(default=None, invalidates="repaint")
@@ -109,8 +110,8 @@ class Container(Component):
         height: Optional[int] = None,
         padding: Union[int, Tuple[int, int, int, int]] = 0,
         margin: Union[int, Tuple[int, int, int, int]] = 0,
-        color: Optional[Color] = None,
-        border_color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
+        border_color: Optional[ColorLike] = None,
         border_width: int = 0,
         border_radius: Optional[int] = None,
         alignment: Union[ContainerAlignment, str, None] = None,
@@ -150,8 +151,8 @@ class Container(Component):
         self.preferred_height = height
         self.padding = padding
         self.margin = margin
-        self.bg_color = color
-        self.border_color = border_color
+        self.bg_color = color  # type: ignore[assignment]
+        self.border_color = border_color  # type: ignore[assignment]
         self.border_width = border_width
         self.border_radius = border_radius
         self.alignment = self.convert_enum(alignment, ContainerAlignment) if alignment is not None else None

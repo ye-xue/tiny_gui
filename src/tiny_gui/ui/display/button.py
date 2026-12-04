@@ -12,6 +12,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import coerce_color, is_color_literal
 from .._component_tokens import button_colors
 from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
 from .._metrics import button_metrics, control_metrics
@@ -200,8 +201,10 @@ class Button(FocusableMixin, Component):
 
     @color.setter
     def color(self, value):
-        if isinstance(value, str) and value.strip().startswith("#"):
+        if isinstance(value, str) and is_color_literal(value):
             value = Color.from_hex(value)
+        elif isinstance(value, (tuple, list)):
+            value = coerce_color(value)
         if value is not None and self._danger:
             raise ValueError("Button color 与 danger=True 不能同时设置")
         custom = value if isinstance(value, Color) else None

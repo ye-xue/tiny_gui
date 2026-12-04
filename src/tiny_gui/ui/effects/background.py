@@ -14,7 +14,8 @@ from typing import Optional
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr, reactive_attr
 from ..core import Component
 from ._base import _SingleChildEffectBase
 
@@ -39,17 +40,17 @@ class Background(_SingleChildEffectBase):
     """
 
     # ── 声明式属性（reactive_attr）──
-    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    background_color: Optional[Color] = color_attr(default=None)
     radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
-    border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_color: Optional[Color] = color_attr(default=None)
     border_width = reactive_attr(default=0.0, invalidates="repaint")
 
     def __init__(
         self,
         child: Optional[Component] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         radius: Optional[float] = None,
-        border_color: Optional[Color] = None,
+        border_color: Optional[ColorLike] = None,
         border_width: float = 0.0,
         **kwargs,
     ):
@@ -62,9 +63,9 @@ class Background(_SingleChildEffectBase):
             border_width: 描边宽度（默认 0 不描边；支持 Signal/Memo getter）
         """
         super().__init__(child=child, **kwargs)
-        self.background_color = color
+        self.background_color = color  # type: ignore[assignment]
         self.radius = radius
-        self.border_color = border_color
+        self.border_color = border_color  # type: ignore[assignment]
         self.border_width = border_width
 
     @property

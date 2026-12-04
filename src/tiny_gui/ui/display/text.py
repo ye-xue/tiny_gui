@@ -10,6 +10,7 @@ from ...core.logger import logger
 from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap_to_cluster_boundary
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color, is_color_literal
 from .._metrics import text_metrics
 from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
@@ -53,9 +54,11 @@ class Text(Component):
         return self._color if self._color is not None else self._color_token
 
     @color.setter
-    def color(self, value: Optional[Union[Color, str]]):
-        if isinstance(value, str) and value.strip().startswith("#"):
+    def color(self, value: Optional[ColorLike]):
+        if isinstance(value, str) and is_color_literal(value):
             value = Color.from_hex(value)
+        elif isinstance(value, (tuple, list)):
+            value = coerce_color(value)
         if isinstance(value, Color):
             custom, token = value, None
         elif value is None:
@@ -219,7 +222,7 @@ class Text(Component):
         wrap: bool = False,
         ellipsis: bool = False,
         selectable: bool = True,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         line_height: Optional[float] = None,
         key=None,
     ):

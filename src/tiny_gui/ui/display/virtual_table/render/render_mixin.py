@@ -15,7 +15,7 @@ from ...._empty_state import (
 )
 from ...._focus_ring import focus_ring_bounds, paint_focus_ring
 from ...._metrics import empty_metrics, table_metrics
-from ....attributes import reactive_attr
+from ....attributes import color_attr, reactive_attr
 from ....core import BoxConstraints, Component
 from ....enums import (
     TableCellType,
@@ -106,7 +106,7 @@ class VirtualTableRenderMixin:
     # ===== 容器表面（F-TB-12）=====
     # 默认 None = 不绘制（视觉零变化）；只重绘、不参与布局 / 命中。
     # 样式参数由组件构造器写入，render / 测试统一经 effective_border_radius 读取。
-    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    background_color: Optional[Color] = color_attr(default=None)
     border_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
 
     @property

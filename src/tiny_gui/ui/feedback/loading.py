@@ -9,6 +9,7 @@ from ...core import Color, Font, Rect
 from ...core.animation import AnimationFrame
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._metrics import loading_metrics
 from ..attributes import reactive_attr
 from ..core import Component
@@ -51,7 +52,7 @@ class Spin(_LoadingBase):
 
     def __init__(
         self,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         line_width: int = 2,
         size: Optional[int] = None,
         child: Optional[Component] = None,

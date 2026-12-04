@@ -520,6 +520,44 @@ theme_manager.set_theme("light-compact")
 - **组件零改动原则**：组件只读 `theme.height_*` / `font_size_*` / metrics；严禁硬编码尺寸，
   否则 compact 切主题不会生效。
 
+### 6.8 实例颜色与子树主题（P0 / P1）
+
+**颜色输入（P0）**：所有颜色参数统一经 `ui/_color.py`：
+
+| 输入 | 入口 | 规则 |
+|:---|:---|:---|
+| `reactive_attr` 声明 | `color_attr(default=None)` | 赋值 / Signal 解析后统一 `coerce_color` → `Color` |
+| 手写 property | setter 内 `coerce_color(value)` | 先归一化，再走相等守卫 / 失效通知 |
+| 颜色列表 | `Chart.colors` 用 `coerce_color_list` | 逐项归一化 |
+
+- 接受 `Color` / `"#RGB"` / `"#RRGGBB"` / `"#RRGGBBAA"` / `"rgb(...)"` / `"rgba(...)"` / RGB(A) 元组/列表；
+- 非法输入在**赋值时**抛 `ValueError`（消息带 `_ERROR_HINT`），禁止把字符串留到绘制期；
+- `effective_xxx` 必须声明并返回 `Color`；
+- 同时接受语义色名（`"primary"` / `"success"`）的仅 Button / Tag / Text / TimelineItem，
+  用 `is_color_literal()` 区分字面量与语义名；
+- 新增颜色参数时**不得**再写 `reactive_attr(default=None)` + 裸 `Color` 注解，使用 `color_attr`。
+
+**子树主题（P1）**：`ThemeScope`（`ui/control_flow/theme_scope.py`）对标 antd
+`ConfigProvider` / Flutter `Theme`：
+
+```python
+brand = Theme(SeedTokens(name="brand", color_primary="rgb(114, 46, 209)"))
+ThemeScope(theme=brand, child=lambda: Page())
+```
+
+实现契约：
+
+- `theme/manager.py` 维护 `_scoped_themes` 栈；`theme_scope(theme)` 空操作或压栈，
+  `current_theme` 返回栈顶；`ThemeScope` 在挂载 / 布局 / 绘制 / 事件分发边界压栈；
+- 组件**不感知**作用域：仍读 `theme_manager.current_theme`；`Component.mount` 沿
+  `logical_parent` 解析 `_resolved_theme`（浮层子树继承声明处主题），
+  `Component.paint` / `handle_event` / EventDispatcher 按 `_resolved_theme` 恢复；
+- `ThemeManager._notify` 按监听器 owner 的 `_resolved_theme` 包一层作用域，
+  全局 `set_theme` 不会让作用域内组件用全局主题重建；
+- `ui/_metrics.py` 度量缓存按主题 identity 分槽（`id(theme)` + 值内强引用），
+  避免全局 / 作用域主题同帧交替时反复重建；
+- 已知限制：`font_family` 是进程级默认族；作用域主题不改变字体族。
+
 ---
 
 ## 7. 平台后端现状

@@ -11,6 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import Theme, theme_manager
+from .._color import coerce_color, is_color_literal
 from .._component_tokens import tag_close_hover_bg, tag_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds, register_focusable, unregister_focusable
 from .._hit_area import contains_hit, expand_hit_rect
@@ -83,8 +84,10 @@ class Tag(FocusableMixin, Component):
 
     @color.setter
     def color(self, value):
-        if isinstance(value, str) and value.strip().startswith("#"):
+        if isinstance(value, str) and is_color_literal(value):
             value = Color.from_hex(value)
+        elif isinstance(value, (tuple, list)):
+            value = coerce_color(value)
         custom = value if isinstance(value, Color) else None
         token = None if custom is not None else (None if value is None else self.convert_enum(value, ButtonColor))
         if self._custom_color == custom and self.color_token == token:
@@ -249,7 +252,6 @@ class Tag(FocusableMixin, Component):
         # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）
         self.preferred_height = height
         self.color = color
-
         self.checkable = checkable
         self.checked = checked
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)

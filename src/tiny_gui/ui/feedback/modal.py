@@ -10,7 +10,8 @@ from ...core import Color
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..overlay.component import _AnimatedOverlayBase
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
@@ -48,7 +49,7 @@ class ModalMask(_AnimatedOverlayBase):
 
     # ── 声明式属性（reactive_attr）──
     mask_closable = reactive_attr(default=False, invalidates=None)
-    mask_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    mask_color: Optional[Color] = color_attr(default=None)
 
     # visible/mask_opacity 保留手写 property：visible 代理动画状态，mask_opacity 含值钳制
 
@@ -76,7 +77,7 @@ class ModalMask(_AnimatedOverlayBase):
         self,
         child: Optional[Component] = None,
         mask_closable: bool = False,
-        mask_color: Optional[Color] = None,
+        mask_color: Optional[ColorLike] = None,
         mask_opacity: Optional[float] = None,
         on_mask_click: Optional[Callable] = None,
         after_open_change: Optional[Callable[[bool], None]] = None,
@@ -108,8 +109,7 @@ class ModalMask(_AnimatedOverlayBase):
         # Modal 默认不可见（覆盖基类 _visible = True）
         self.mask_closable = mask_closable
         self.mask_opacity = mask_opacity
-        self.mask_color = mask_color
-
+        self.mask_color = mask_color  # type: ignore[assignment]
         if child:
             self.add_child(child)
 

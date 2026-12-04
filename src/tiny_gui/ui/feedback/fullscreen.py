@@ -9,9 +9,10 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._metrics import modal_metrics
 from .._single_child import SingleChildPropertyMixin
-from ..attributes import reactive_attr
+from ..attributes import color_attr
 from ..core import BoxConstraints, Component
 from ..display.icon import Icon
 from ..display.icons import Close
@@ -54,7 +55,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
     default_layer = "fullscreen"
 
     # ── 声明式属性（reactive_attr）──
-    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    background_color: Optional[Color] = color_attr(default=None)
 
     # active 保留手写 property：setter 含进入/退出全屏副作用与回调；
     # visible 为 active 的代理
@@ -64,7 +65,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         child: Optional[Component] = None,
         active=False,
         close_on_esc: bool = True,
-        background_color: Optional[Color] = None,
+        background_color: Optional[ColorLike] = None,
         on_enter: Optional[Callable] = None,
         on_exit: Optional[Callable] = None,
         **kwargs,
@@ -114,7 +115,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         self.on(EventType.KEY_DOWN, self._handle_key_down, capture=True)
 
         # property 参数 — descriptor / 包装 setter 自动处理响应式绑定
-        self.background_color = background_color
+        self.background_color = background_color  # type: ignore[assignment]
         self.active = active
 
     @property

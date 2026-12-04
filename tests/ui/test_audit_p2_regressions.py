@@ -1348,10 +1348,11 @@ class TestFinalSweep:
         assert empty_hit is not tree
 
     def test_effects_disabled_blocks_child_hit(self):
+        from tiny_gui.core import Color
         from tiny_gui.ui import Text
         from tiny_gui.ui.effects import Border
 
-        effect = Border(child=Text("x"), color="primary")
+        effect = Border(child=Text("x"), color=Color.from_hex("#1677ff"))
         effect.layout(BoxConstraints.loose(100, 100))
         effect.set_bounds_internal(0, 0, effect.width, effect.height)
         child = effect.child

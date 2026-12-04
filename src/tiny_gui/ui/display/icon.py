@@ -11,6 +11,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color
 from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import icon_metrics
@@ -57,7 +58,7 @@ class Icon(FocusableMixin, Component):
         text: str = "",
         svg: str = "",
         size: Optional[float] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         **kwargs,
     ):
         """
@@ -83,11 +84,10 @@ class Icon(FocusableMixin, Component):
         # property 参数走 setter
         self.text = text
         self.size = size  # type: ignore[assignment]  # None = 跟随 icon metrics
-        self.color = color
-
+        self.color = color  # type: ignore[assignment]
         # svg 参数快捷方式：自动创建 Svg 子组件
         if svg:
-            self._svg_widget = Svg(svg=svg, color=color)
+            self._svg_widget = Svg(svg=svg, color=self._color)
             self.add_child(self._svg_widget)
         else:
             self._svg_widget = None
@@ -259,8 +259,8 @@ class Icon(FocusableMixin, Component):
         return self._color
 
     @color.setter
-    def color(self, value):
-        new_color = value
+    def color(self, value: Optional[ColorLike]):
+        new_color = coerce_color(value)
         if getattr(self, "_color", None) != new_color:
             self._color = new_color
             w = self._get_svg_widget()

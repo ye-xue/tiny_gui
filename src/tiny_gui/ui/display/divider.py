@@ -22,8 +22,9 @@ from ...core.logger import logger
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._metrics import divider_metrics
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, DividerOrientation, DividerTitlePlacement, DividerVariant
 
@@ -38,7 +39,7 @@ class Divider(Component):
     title_placement = reactive_attr(
         default=DividerTitlePlacement.CENTER, invalidates="repaint", enum=DividerTitlePlacement
     )
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
 
     def __init__(
         self,
@@ -52,7 +53,7 @@ class Divider(Component):
         margin_vertical: Optional[int] = None,
         margin_horizontal: Optional[int] = None,
         title_padding: Optional[int] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         **kwargs,
     ):
         """
@@ -85,7 +86,7 @@ class Divider(Component):
         self._margin_vertical = margin_vertical
         self._margin_horizontal = margin_horizontal
         self._text_padding = title_padding
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         # 布局阶段缓存的文字测量结果（render 只读缓存，不逐帧测量平台）
         self._text_metrics: Optional[Tuple[float, float]] = None
 

@@ -1,5 +1,38 @@
 # Changelog
 
+## 未发布 — 实例颜色与子树主题（P0 / P1，2026-12-04）
+
+### P0 颜色输入统一（ColorLike）
+
+- 新增 `ui/_color.py`：`ColorLike` / `coerce_color` / `coerce_color_list` /
+  `is_color_literal`，颜色参数在**赋值时**归一化为 `Color`，非法值立即
+  `ValueError`，不再把字符串留到绘制期。
+- `reactive_attr` 新增 `coerce=` 参数与 `color_attr()` 工厂；所有颜色属性
+  （Badge / Divider / Progress / Svg / Image / Chart / Table / Checkbox /
+  Radio / Rate / Slider / Switch / Select / Tabs / Alert / Tooltip / Spin /
+  ModalMask / Fullscreen / Console / Container / Background / Border / Shadow /
+  Disabled 等）统一经该入口，支持 `Color` / `#RGB` / `#RRGGBB` /
+  `#RRGGBBAA` / `rgb()` / `rgba()` / RGB(A) 元组。
+- 手写颜色 setter（Button / Tag / Text / TimelineItem / Avatar / Icon /
+  Alert / Select / Tooltip / ConsoleLine）补 `rgb()` 字面量与响应式支持；
+  `effective_xxx` 统一返回 `Color`。
+- 测试：`tests/ui/test_color_inputs.py`（覆盖 40+ 颜色参数与 Signal 绑定），
+  更新 `tests/ui/test_color_params.py` 的字符串契约。
+
+### P1 子树主题 ThemeScope
+
+- 新增 `ThemeScope(theme=Theme | 注册名, child=builder)`（控制流组件，
+  布局透传）；子树内挂载 / 布局 / 绘制 / 事件回调读
+  `theme_manager.current_theme` 得到作用域主题，全局与其它子树不变。
+- `theme/manager.py` 新增 `theme_scope()` 作用域栈与 `ThemeManager.get()`；
+  `Component` 在挂载时沿 `logical_parent` 解析 `_resolved_theme`，绘制 /
+  事件分发 / 主题变更通知按作用域恢复；浮层子树继承声明处主题。
+- `ui/_metrics.py` 度量缓存改为按主题 identity 分槽，避免全局 / 作用域主题
+  同帧交替时反复重建。
+- 测试：`tests/theme/test_theme_scope.py`（渲染 / 布局 / 挂载 / 事件 /
+  嵌套 / 全局切换 / 动态子组件 / 浮层继承 / 注册名 / 非法主题）。
+- 文档：README「实例级颜色」「子树主题」、GUIDE §6.8、AGENTS §6。
+
 ## 未发布 — 视觉审计修复（2026-12-01 起）
 
 > 依据 [`docs/AUDIT_design_2026-11-30.md`](docs/AUDIT_design_2026-11-30.md) §10 批次与 §12.4 DoD

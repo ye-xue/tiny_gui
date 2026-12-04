@@ -1,6 +1,6 @@
 # 组件开发检查清单（AGENTS.md 配套）
 
-> 本文件是 [`AGENTS.md`](../AGENTS.md) 的执行清单：**完整 43 项检查清单 + 20 条常见陷阱 +
+> 本文件是 [`AGENTS.md`](../AGENTS.md) 的执行清单：**完整 45 项检查清单 + 20 条常见陷阱 +
 > 新建组件交付协议**。规则全文见 AGENTS 对应 §；示例与 ✅/❌ 见
 > [`GUIDE_implementation_patterns.md`](GUIDE_implementation_patterns.md)。
 >
@@ -32,6 +32,8 @@
 | Property 定义 | 机械样板属性用 `reactive_attr`（枚举带 `enum=`、Optional/float 显式注解）；含额外逻辑保留手写 property | §12 |
 | 尺寸参数命名 | 用户可配置尺寸用 `preferred_width` / `preferred_height` 或专用名（如 `Modal(panel_width=...)`），禁止与基类 `width`/`height` 同名 | §11、§17 |
 | 颜色转换 | 用 `Color.from_hex()` / `Color.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
+| 颜色参数 | 颜色参数经 `color_attr` / `coerce_color` 归一化为 `Color`（Color / hex / rgb / 元组）；非法值赋值即 `ValueError`；`effective_xxx` 恒返回 `Color` | §6 / GUIDE §6.8 |
+| 子树主题 | `ThemeScope` 只影响子树；组件仍读 `theme_manager.current_theme`；禁止在组件内缓存 / 快照主题 | §6 / GUIDE §6.8 |
 | 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y`（虚拟滚动视口外未布局条目例外，见 §19） | §19 |
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |

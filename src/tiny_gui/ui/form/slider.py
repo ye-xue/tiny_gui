@@ -11,11 +11,12 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import slider_metrics
 from .._semantic_colors import resolve_color
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
 from ..motion import MotionValue, dispose_motion_values, lerp_color
@@ -45,7 +46,7 @@ class Slider(FocusableMixin, Component):
     # ── 声明式属性（reactive_attr）──
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     show_value = reactive_attr(default=False, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
     thumb_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     track_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
@@ -180,7 +181,7 @@ class Slider(FocusableMixin, Component):
         on_change: Optional[Callable[[float], None]] = None,
         show_value: bool = False,
         disabled: bool = False,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         track_height: Optional[int] = None,
         thumb_size: Optional[int] = None,
@@ -242,7 +243,7 @@ class Slider(FocusableMixin, Component):
         if marks is not None:
             self.marks = marks
         self.value = value
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.size = self.convert_enum(size, ComponentSize)
         self.thumb_size = thumb_size
         self.font_size = font_size

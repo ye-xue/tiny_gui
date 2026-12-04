@@ -252,7 +252,7 @@ if __name__ == "__main__":
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `For` / `Index` / `Provider` / `ErrorBoundary`；`Switch` / `Match` 成对从 `tiny_gui.ui.control_flow` 导入）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Row` / `Column` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Switch`（表单） / `Modal` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
+| `from tiny_gui import ...` | 常用且核心 API：响应式原语 / `create_store` / `create_selector` / `create_context`、控制流（`Show` / `For` / `Index` / `Provider` / `ErrorBoundary` / `ThemeScope`；`Switch` / `Match` 成对从 `tiny_gui.ui.control_flow` 导入）、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Row` / `Column` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `ScrollView` / `Text` / `Button` / `Input` / `Checkbox` / `Switch`（表单） / `Modal` / `Message` / `Overlay` / `RouterView`）+ `render()` | `from tiny_gui import create_store, render` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、Table、Tree 等；`ClipPath` / `Shadow` / `Border` / `Background` 从 `tiny_gui.ui.effects` 导入） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、定时器、焦点管理、响应式等） | `from tiny_gui.core import Router, create_signal` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
@@ -409,6 +409,7 @@ if __name__ == "__main__":
 | For | 循环渲染 | `For(each=todos, builder=lambda item: Text(text=item))` |
 | Show | 条件渲染（支持 fallback / keyed） | `Show(when=flag, builder=lambda: Text(text="内容"), fallback=lambda: Text(text="占位"))` |
 | Switch + Match | 多分支 | `Switch(cases=[Match(when=cond, builder=lambda: Text(text="A")), Match(when=None, builder=lambda: Text(text="else"))])` |
+| ThemeScope | 子树主题（对标 antd `ConfigProvider` / Flutter `Theme`） | `ThemeScope(theme=my_theme, child=lambda: Page())` |
 
 > 💡 配合 `create_signal(list)` 使用：`set_todos(todos() + [item])` 构造新列表触发更新。For 自动响应信号变化。
 > 控制流 `Switch` 与 `Match` 从 `tiny_gui.ui.control_flow` 导入；顶层 `tiny_gui.Switch`
@@ -507,6 +508,43 @@ theme_manager.set_theme('light-compact')
 
 优先级：**实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**。
 `components` 的未知组件 / key / 类型会抛 `ValueError`。
+
+### 实例级颜色（ColorLike）
+
+所有组件颜色参数统一接受 `Color` 或颜色字面量：`"#RGB"` / `"#RRGGBB"` /
+`"#RRGGBBAA"` / `"rgb(...)"` / `"rgba(...)"` / RGB(A) 元组；赋值时归一化为
+`Color`，非法值立即抛 `ValueError`，`effective_xxx` 恒返回 `Color`。语义色名
+（`"primary"` / `"success"` 等）仍只在 Button / Tag / Text / Timeline 等
+「语义色」参数上有效。
+
+```python
+Button("提交", color="#722ed1")            # 只影响该实例
+Tag("自定义", color="rgb(114, 46, 209)")
+Rate(color=Color.from_hex("#fa8c16"))     # 等价写法
+Rate(color="#fa8c16")                     # P0 起同样可用
+```
+
+### 子树主题（ThemeScope）
+
+`ThemeScope` 把固定主题作用到子树（对标 antd `ConfigProvider` / Flutter
+`Theme`）：子树内挂载 / 布局 / 绘制 / 事件回调读到的
+`theme_manager.current_theme` 都是作用域主题，全局主题与其它子树不受影响；
+主题沿 `logical_parent` 继承，浮层子树同样生效。
+
+```python
+from tiny_gui.theme import SeedTokens, Theme
+from tiny_gui.ui import ThemeScope
+
+brand = Theme(SeedTokens(name="brand", color_primary="#722ed1"))
+ThemeScope(theme=brand, child=lambda: Page())     # 只影响 Page 子树
+# 也可以引用已注册主题名：ThemeScope(theme="brand", ...)
+```
+
+- 全局 `theme_manager.set_theme(...)` 不改变作用域主题；作用域内组件的主题变更
+  通知会在作用域主题下重建（不会误用全局主题）。
+- 运行期 `scope.theme = ...` 会重建子树；`ThemeScope(theme=...)` 的 `theme`
+  必须是 `Theme` 或已注册主题名。
+- 限制：`font_family` 是进程级默认族，不随子树主题切换。
 
 ### 组件领域枚举 ⭐
 

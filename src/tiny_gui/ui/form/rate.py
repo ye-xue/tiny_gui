@@ -12,11 +12,12 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import rate_metrics
 from .._semantic_colors import resolve_color
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
 from ..motion import MotionValue, lerp_color
@@ -49,8 +50,8 @@ class Rate(FocusableMixin, Component):
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     allow_half = reactive_attr(default=False, invalidates="repaint")
     read_only = reactive_attr(default=False, invalidates="repaint")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    void_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
+    void_color: Optional[Color] = color_attr(default=None)
     star_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     gap: Optional[int] = reactive_attr(default=None, invalidates="layout")
     # character 保留手写 property：图标字符参与 render 文本绘制；旧实现另有未使用的
@@ -127,8 +128,8 @@ class Rate(FocusableMixin, Component):
         allow_half: bool = False,
         read_only: bool = False,
         disabled: bool = False,
-        color: Optional[Color] = None,
-        void_color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
+        void_color: Optional[ColorLike] = None,
         character: str = "★",
         on_change: Optional[Callable[[float], None]] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
@@ -174,11 +175,11 @@ class Rate(FocusableMixin, Component):
         self.allow_half = allow_half
         self.read_only = read_only
         self.value = value
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.size = self.convert_enum(size, ComponentSize)
         self.star_size = star_size
         self.gap = gap
-        self.void_color = void_color
+        self.void_color = void_color  # type: ignore[assignment]
         self.character = character
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)

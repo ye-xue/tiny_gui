@@ -10,6 +10,7 @@ from ...core import Color, Font, Rect
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext, ImageDrawResult
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color
 from .._metrics import avatar_metrics
 from .._semantic_colors import resolve_color
 from ..attributes import reactive_attr
@@ -100,15 +101,8 @@ class Avatar(Component):
 
     @staticmethod
     def _normalize_color(value) -> Optional[Color]:
-        if value is None or isinstance(value, Color):
-            return value
-        if isinstance(value, str):
-            return Color.from_hex(value)
-        if isinstance(value, (tuple, list)) and len(value) in (3, 4):
-            return Color(*[int(part) for part in value])
-        raise TypeError(
-            f"Avatar 颜色必须是 Color / '#RRGGBB' / RGB(A) 元组，收到 {type(value).__name__}"
-        )
+        # P0：统一颜色输入（Color / hex / rgb / RGB(A) 元组）
+        return coerce_color(value)
 
     @property
     def color(self) -> Optional[Color]:
@@ -149,8 +143,8 @@ class Avatar(Component):
         self,
         text: str = "",
         src: Optional[Union[str, bytes]] = None,
-        color: Optional[Color] = None,
-        text_color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
+        text_color: Optional[ColorLike] = None,
         shape: Union[AvatarShape, str] = AvatarShape.CIRCLE,
         size: Optional[Union[int, ComponentSize, str]] = None,
         font_size: Optional[int] = None,
@@ -179,8 +173,8 @@ class Avatar(Component):
 
         self.text = text
         self.src = src
-        self.color = color
-        self.text_color = text_color
+        self.color = color  # type: ignore[assignment]
+        self.text_color = text_color  # type: ignore[assignment]
         self.shape = self.convert_enum(shape, AvatarShape)
         self.size = self.convert_enum(size, ComponentSize) if isinstance(size, str) else size
         self.font_size = font_size

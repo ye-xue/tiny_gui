@@ -22,13 +22,14 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color
 from .._component_tokens import console_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import console_metrics, control_metrics
 from .._semantic_colors import resolve_type_color
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ConsoleType, ScrollbarMode, ScrollDirection
 
@@ -49,21 +50,30 @@ _COPY_FEEDBACK_MESSAGE_KEY = "console-copy"
 class ConsoleLine:
     """控制台中的一行内容"""
 
+    _color: Optional[Color]
 
     def __init__(
         self,
         text: str,
         type: Optional[ConsoleType] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         bold: bool = False,
         font_size: Optional[int] = None,
     ):
         self.text = text
         self.type = type
-        # color 为 Color 实例（None 表示按 type 派生）
-        self.color = color
+        # color 归一化为 Color 实例（None 表示按 type 派生）
+        self.color = color  # type: ignore[assignment]
         self.bold = bold
         self.font_size = font_size
+
+    @property
+    def color(self) -> Optional[Color]:
+        return self._color
+
+    @color.setter
+    def color(self, value: Optional[ColorLike]):
+        self._color = coerce_color(value)
 
     @property
     def display_text(self) -> str:
@@ -622,8 +632,8 @@ class Console(FocusableMixin, Component):
     selectable = reactive_attr(default=True, invalidates=None)
     #: 复制成功轻提示（F-CON-07）：关闭后复制行为不变，仅不弹 Message。
     show_copy_feedback: bool = reactive_attr(default=True, invalidates=None)
-    bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    border_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    bg_color: Optional[Color] = color_attr(default=None)
+    border_color: Optional[Color] = color_attr(default=None)
     border_width: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     border_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     padding_x = reactive_attr(default=8, invalidates="layout")
@@ -641,8 +651,8 @@ class Console(FocusableMixin, Component):
         mono: bool = False,
         show_copy_feedback: bool = True,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-        bg_color: Optional[Color] = None,
-        border_color: Optional[Color] = None,
+        bg_color: Optional[ColorLike] = None,
+        border_color: Optional[ColorLike] = None,
         border_width: Optional[float] = None,
         border_radius: Optional[float] = None,
         padding_x: Optional[int] = None,
@@ -680,8 +690,8 @@ class Console(FocusableMixin, Component):
         self.selectable = selectable
         self.show_copy_feedback = show_copy_feedback
         self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-        self.bg_color = bg_color
-        self.border_color = border_color
+        self.bg_color = bg_color  # type: ignore[assignment]
+        self.border_color = border_color  # type: ignore[assignment]
         self.border_width = border_width
         self.border_radius = border_radius
 
@@ -1051,7 +1061,7 @@ class Console(FocusableMixin, Component):
         self,
         text: str = "",
         type: Optional[Union[ConsoleType, str]] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         bold: bool = False,
         font_size: Optional[int] = None,
     ):

@@ -23,6 +23,7 @@ from typing import List
 
 from ...core.events import Event, EventType, MouseEvent, MouseInputEvent
 from ...core.logger import logger
+from ...theme import theme_scope
 
 
 def handler_name(callback) -> str:
@@ -55,17 +56,18 @@ class EventDispatcher:
             event.current_target = target
             callbacks = target._event_callbacks.get(event.type)
             if callbacks:
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error(
-                            "Error in target handler for %s (%s): %s",
-                            type(target).__name__,
-                            handler_name(cb),
-                            e,
-                            exc_info=True,
-                        )
+                with theme_scope(getattr(target, "_resolved_theme", None)):
+                    for cb in list(callbacks):
+                        try:
+                            cb(event)
+                        except Exception as e:
+                            logger.error(
+                                "Error in target handler for %s (%s): %s",
+                                type(target).__name__,
+                                handler_name(cb),
+                                e,
+                                exc_info=True,
+                            )
 
         if bubble and not event.is_stopped:
             self._dispatch_bubbling(event, target)
@@ -92,17 +94,18 @@ class EventDispatcher:
 
             callbacks = component._capture_callbacks.get(event.type)
             if callbacks:
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error(
-                            "Error in capture handler for %s (%s): %s",
-                            type(component).__name__,
-                            handler_name(cb),
-                            e,
-                            exc_info=True,
-                        )
+                with theme_scope(getattr(component, "_resolved_theme", None)):
+                    for cb in list(callbacks):
+                        try:
+                            cb(event)
+                        except Exception as e:
+                            logger.error(
+                                "Error in capture handler for %s (%s): %s",
+                                type(component).__name__,
+                                handler_name(cb),
+                                e,
+                                exc_info=True,
+                            )
 
     def _dispatch_bubbling(self, event, target) -> None:
         """冒泡阶段：从目标向上传播回根（on() 回调）
@@ -119,17 +122,18 @@ class EventDispatcher:
 
             callbacks = current._event_callbacks.get(event.type)
             if callbacks:
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error(
-                            "Error in bubble handler for %s (%s): %s",
-                            type(current).__name__,
-                            handler_name(cb),
-                            e,
-                            exc_info=True,
-                        )
+                with theme_scope(getattr(current, "_resolved_theme", None)):
+                    for cb in list(callbacks):
+                        try:
+                            cb(event)
+                        except Exception as e:
+                            logger.error(
+                                "Error in bubble handler for %s (%s): %s",
+                                type(current).__name__,
+                                handler_name(cb),
+                                e,
+                                exc_info=True,
+                            )
 
             current = current.logical_parent
 
@@ -146,17 +150,18 @@ class EventDispatcher:
                 event.target = component
                 event.current_target = component
                 event.event_phase = Event.AT_TARGET
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error(
-                            "Error in key handler for %s (%s): %s",
-                            type(component).__name__,
-                            handler_name(cb),
-                            e,
-                            exc_info=True,
-                        )
+                with theme_scope(getattr(component, "_resolved_theme", None)):
+                    for cb in list(callbacks):
+                        try:
+                            cb(event)
+                        except Exception as e:
+                            logger.error(
+                                "Error in key handler for %s (%s): %s",
+                                type(component).__name__,
+                                handler_name(cb),
+                                e,
+                                exc_info=True,
+                            )
                 if getattr(event, "is_stopped", False):
                     return True
 

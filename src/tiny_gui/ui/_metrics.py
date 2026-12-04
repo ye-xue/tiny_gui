@@ -584,8 +584,10 @@ METRICS_SCHEMAS: Dict[str, Dict[ComponentSize, Dict[str, Type[int]]]] = {
 for _component, _schema in COMPONENT_METRICS_SCHEMA.items():
     METRICS_SCHEMAS[_component] = METRICS_SCHEMAS[_schema]
 
-_cache_theme: Optional[Theme] = None
-_cache_tables: Optional[Dict[str, _Metrics]] = None
+# 按主题 identity 缓存三档度量：ThemeScope 子树与全局主题可能在同一帧内交替
+# 读取，单槽缓存会反复重建；这里按 id(theme) 分槽（值里保留 theme 引用，
+# 避免 id 复用）。主题数量有限，缓存不设上限。
+_metrics_cache: Dict[int, Tuple[Theme, Dict[str, _Metrics]]] = {}
 
 
 def _build(theme: Theme) -> Dict[str, _Metrics]:
@@ -1764,14 +1766,13 @@ def _apply_overrides(table: _Metrics, schema_name: str, component: str, override
 
 
 def _table(name: str, component: Optional[str] = None) -> _Metrics:
-    global _cache_theme, _cache_tables
-
     theme = theme_manager.current_theme
-    tables = _cache_tables
-    if _cache_theme is not theme or tables is None:
+    entry = _metrics_cache.get(id(theme))
+    if entry is None or entry[0] is not theme:
         tables = _build(theme)
-        _cache_theme = theme
-        _cache_tables = tables
+        _metrics_cache[id(theme)] = (theme, tables)
+    else:
+        tables = entry[1]
     table = tables[name]
 
     if not component:

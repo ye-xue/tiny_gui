@@ -11,12 +11,13 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import checkbox_metrics
 from .._semantic_colors import make_variants
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import (
     ComponentSize,
@@ -80,7 +81,7 @@ class CheckboxGroup(Column):
     # ── 声明式属性（reactive_attr）──
     box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
 
     # value 保留手写 property：setter 含子项同步 + on_change 回调
     _group_value: List[str]
@@ -98,7 +99,7 @@ class CheckboxGroup(Column):
         size: Optional[Union[ComponentSize, str]] = None,
         box_size: Optional[int] = None,
         font_size: Optional[int] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         show_select_all: bool = False,
         select_all_label: str = "全选",
         options: Optional[List[Union[str, dict]]] = None,
@@ -158,8 +159,7 @@ class CheckboxGroup(Column):
         self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.box_size = box_size
         self.font_size = font_size
-        self.color = color
-
+        self.color = color  # type: ignore[assignment]
         self._sync_children()
 
     def on_mount(self):
@@ -360,7 +360,7 @@ class Checkbox(FocusableMixin, Component):
     text = reactive_attr(default="", invalidates="layout")
     value = reactive_attr(default="", invalidates="repaint")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
     box_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
 
     # checked / indeterminate 保留手写 property：setter 驱动勾选 mark / 框底色过渡
@@ -435,7 +435,7 @@ class Checkbox(FocusableMixin, Component):
         indeterminate: bool = False,
         on_change: Optional[Callable[[bool], None]] = None,
         disabled: bool = False,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         size: Optional[Union[ComponentSize, str]] = None,
         box_size: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -487,7 +487,7 @@ class Checkbox(FocusableMixin, Component):
         self.value = value if value is not None else text
         self.text = text
         self.disabled = disabled
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.box_size = box_size
         self.font_size = font_size

@@ -10,9 +10,10 @@ from ...core.animation import AnimationController, CurvedAnimation, Curves, Twee
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._metrics import progress_metrics
 from .._semantic_colors import resolve_color
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ProgressStatus, ProgressType
 from ..motion import animation_manager_of, motion_duration, should_animate
@@ -43,8 +44,8 @@ class Progress(Component):
     size = reactive_attr(default=ComponentSize.MEDIUM, invalidates="layout", enum=ComponentSize)
     type = reactive_attr(default=ProgressType.LINE, invalidates="layout", enum=ProgressType)
     show_info = reactive_attr(default=True, invalidates="layout")
-    stroke_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    rail_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    stroke_color: Optional[Color] = color_attr(default=None)
+    rail_color: Optional[Color] = color_attr(default=None)
     stroke_width: Optional[int] = reactive_attr(default=None, invalidates="repaint")
     bar_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     circle_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
@@ -109,8 +110,8 @@ class Progress(Component):
         type: Union[ProgressType, str] = ProgressType.LINE,
         indeterminate: bool = False,
         show_info: bool = True,
-        stroke_color: Optional[Color] = None,
-        rail_color: Optional[Color] = None,
+        stroke_color: Optional[ColorLike] = None,
+        rail_color: Optional[ColorLike] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         stroke_width: Optional[int] = None,
         bar_height: Optional[int] = None,
@@ -152,8 +153,8 @@ class Progress(Component):
         self.percent = percent
         self.indeterminate = indeterminate
         self.show_info = show_info
-        self.stroke_color = stroke_color
-        self.rail_color = rail_color
+        self.stroke_color = stroke_color  # type: ignore[assignment]
+        self.rail_color = rail_color  # type: ignore[assignment]
         self.size = self.convert_enum(size, ComponentSize)
         self.stroke_width = stroke_width
         self.bar_height = bar_height

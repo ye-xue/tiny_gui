@@ -10,7 +10,8 @@ from typing import Any, Dict, List, Optional, Tuple, cast
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr
 from ..core import BoxConstraints, Component
 
 
@@ -44,11 +45,11 @@ class Svg(Component):
     DEFAULT_VIEW_BOX = 24.0
 
     # ── 声明式属性（reactive_attr）──
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
 
     _preparsed_cache: Optional[List[List[Tuple[Any, ...]]]]
 
-    def __init__(self, svg: str = "", color: Optional[Color] = None, **kwargs):
+    def __init__(self, svg: str = "", color: Optional[ColorLike] = None, **kwargs):
         """
         Args:
             svg: SVG 内容字符串
@@ -57,8 +58,7 @@ class Svg(Component):
         super().__init__(**kwargs)
 
         self.svg = svg
-        self.color = color
-
+        self.color = color  # type: ignore[assignment]
     @property
     def svg(self) -> str:
         return self._svg if hasattr(self, "_svg") else ""

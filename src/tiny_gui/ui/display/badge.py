@@ -10,8 +10,9 @@ from ...core.animation import Animatable, AnimationController, CurvedAnimation, 
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
+from .._color import ColorLike
 from .._metrics import badge_metrics
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import BadgeStatus
 from ..motion import animation_manager_of, motion_curve, motion_duration
@@ -124,7 +125,7 @@ class Badge(Component, Animatable):
             return
         self._overflow_count = value
         self.request_repaint()
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
     font_size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
 
     def __init__(
@@ -134,7 +135,7 @@ class Badge(Component, Animatable):
         dot: bool = False,
         hidden: bool = False,
         child: Optional[Component] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         font_size: Optional[int] = None,
         status: Optional[Union[BadgeStatus, str]] = None,
         text: str = "",
@@ -182,7 +183,7 @@ class Badge(Component, Animatable):
         self._processing_ctrl.repeat(times=0, auto_reverse=False)
         self._processing_curved = CurvedAnimation(self._processing_ctrl, Curves.ease_in_out)
         self._processing_active = False
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.font_size = font_size
         self.count = count
         self.overflow_count = overflow_count

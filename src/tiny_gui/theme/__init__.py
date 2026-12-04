@@ -28,7 +28,7 @@
     theme_manager.set_theme("my")
 """
 
-from .manager import ThemeManager, theme_manager
+from .manager import ThemeManager, current_scoped_theme, theme_manager, theme_scope
 from .palette import generate_neutral_palette, generate_palette
 from .theme import SeedTokens, Theme
 
@@ -37,6 +37,8 @@ __all__ = [
     "SeedTokens",
     "ThemeManager",
     "theme_manager",
+    "theme_scope",
+    "current_scoped_theme",
     "generate_palette",
     "generate_neutral_palette",
 ]

@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color, is_color_literal
 from .._metrics import timeline_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
@@ -22,7 +23,7 @@ class TimelineItem:
         title: str,
         content: str = "",
         timestamp: str = "",
-        color: Optional[Union[Color, str]] = "primary",
+        color: Optional[ColorLike] = "primary",
     ):
         """
         Args:
@@ -34,16 +35,18 @@ class TimelineItem:
         self.title = title
         self.content = content
         self.timestamp = timestamp
-        self.color = color
+        self.color = color  # type: ignore[assignment]
 
     @property
     def color(self) -> Optional[Union[Color, str]]:
         return self._color
 
     @color.setter
-    def color(self, value: Optional[Union[Color, str]]):
-        if isinstance(value, str) and value.strip().startswith("#"):
+    def color(self, value: Optional[ColorLike]):
+        if isinstance(value, str) and is_color_literal(value):
             value = Color.from_hex(value)
+        elif isinstance(value, (tuple, list)):
+            value = coerce_color(value)
         elif isinstance(value, str):
             normalized = value.strip().lower()
             if normalized not in ("primary", "success", "warning", "danger", "info", "error", "default"):

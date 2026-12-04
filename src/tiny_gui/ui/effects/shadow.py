@@ -27,7 +27,8 @@ from typing import Dict, Optional, Tuple
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr, reactive_attr
 from ..core import Component
 from ._base import _SingleChildEffectBase
 
@@ -78,7 +79,7 @@ class Shadow(_SingleChildEffectBase):
     """
 
     # ── 声明式属性（reactive_attr）──
-    shadow_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    shadow_color: Optional[Color] = color_attr(default=None)
     shadow_offset_x: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     shadow_offset_y: Optional[float] = reactive_attr(default=None, invalidates="repaint")
     blur_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
@@ -88,7 +89,7 @@ class Shadow(_SingleChildEffectBase):
         self,
         child: Optional[Component] = None,
         shadow: str = "light",
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         offset_x: Optional[float] = None,
         offset_y: Optional[float] = None,
         blur_radius: Optional[float] = None,
@@ -109,7 +110,7 @@ class Shadow(_SingleChildEffectBase):
         # 手写 property 的私有字段先于 setter 初始化（相等守卫会读取）
         self._shadow: str = "light"
         self.shadow = shadow
-        self.shadow_color = color
+        self.shadow_color = color  # type: ignore[assignment]
         self.shadow_offset_x = offset_x
         self.shadow_offset_y = offset_y
         self.blur_radius = blur_radius

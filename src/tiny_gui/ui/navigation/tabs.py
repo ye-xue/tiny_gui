@@ -13,12 +13,13 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin
 from .._hit_area import HIT_MIN_SIZE, expand_hit_rect
 from .._metrics import tabs_metrics
 from .._semantic_colors import make_variants, resolve_color
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, TabPosition, TabType
 from ..motion import MotionValue, animation_manager_of, lerp_color, motion_curve, motion_duration
@@ -363,7 +364,7 @@ class Tabs(FocusableMixin, Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    color: Optional[Color] = reactive_attr(default=None, invalidates="layout")
+    color: Optional[Color] = color_attr(default=None, invalidates="layout")
     tab_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     indicator_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
     tab_position = reactive_attr(default=TabPosition.TOP, invalidates="layout", enum=TabPosition)
@@ -594,7 +595,7 @@ class Tabs(FocusableMixin, Component):
         items: Optional[List[TabItem]] = None,
         active_key: Optional[str] = None,
         on_change: Optional[Callable[[str], None]] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         size: Union[ComponentSize, str] = ComponentSize.MEDIUM,
         tab_height: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -650,7 +651,7 @@ class Tabs(FocusableMixin, Component):
 
         # property 参数走 setter（color/tab_height/font_size/indicator_height 需在 _rebuild_tab_titles 之前赋值；
         # size setter 会触发 _rebuild_tab_titles，须在其后）
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.tab_height = tab_height
         self.font_size = font_size
         self.indicator_height = indicator_height

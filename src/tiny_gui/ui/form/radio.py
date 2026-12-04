@@ -10,12 +10,13 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike
 from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import radio_metrics
 from .._semantic_colors import make_variants
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import (
     ComponentSize,
@@ -56,7 +57,7 @@ class RadioGroup(Column):
     # ── 声明式属性（reactive_attr）──
     dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
 
     # value 保留手写 property：setter 含子项同步 + on_change 回调
     # 例外：super().__init__() 内 _FlexContainer 会调用重写的 self.add_child()，
@@ -73,7 +74,7 @@ class RadioGroup(Column):
         size: Optional[Union[ComponentSize, str]] = None,
         dot_size: Optional[int] = None,
         font_size: Optional[int] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         spacing: Optional[int] = None,
         children: Optional[List[Component]] = None,
         options: Optional[List[Union[str, dict]]] = None,
@@ -112,8 +113,7 @@ class RadioGroup(Column):
         self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.dot_size = dot_size
         self.font_size = font_size
-        self.color = color
-
+        self.color = color  # type: ignore[assignment]
     def on_mount(self):
         super().on_mount()
         theme_manager.add_listener(self._on_theme_changed)
@@ -293,7 +293,7 @@ class Radio(FocusableMixin, Component):
     text = reactive_attr(default="", invalidates="layout")
     dot_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
     font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
-    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    color: Optional[Color] = color_attr(default=None)
 
     # checked 保留手写 property：setter 驱动圆点缩放 / 边框色过渡
     _checked: bool
@@ -354,7 +354,7 @@ class Radio(FocusableMixin, Component):
         checked: bool = False,
         on_change: Optional[Callable[[bool], None]] = None,
         disabled: bool = False,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         size: Optional[Union[ComponentSize, str]] = None,
         dot_size: Optional[int] = None,
         font_size: Optional[int] = None,
@@ -392,7 +392,7 @@ class Radio(FocusableMixin, Component):
         self._size = None
 
         # property/descriptor 参数走 setter
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.dot_size = dot_size
         self.font_size = font_size

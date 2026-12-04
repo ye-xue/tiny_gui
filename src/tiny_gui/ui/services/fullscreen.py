@@ -10,7 +10,7 @@
 
 from typing import TYPE_CHECKING, Callable, Optional
 
-from ...core import Color
+from .._color import ColorLike
 from .base import OverlayService
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -34,7 +34,7 @@ class FullscreenService(OverlayService):
         *,
         on_exit: Optional[Callable] = None,
         close_on_esc: bool = True,
-        background_color: Optional[Color] = None,
+        background_color: Optional[ColorLike] = None,
         owner=None,
     ) -> "Fullscreen":
         """进入全屏（首次创建实例，之后复用并可按需替换 ``child``）。

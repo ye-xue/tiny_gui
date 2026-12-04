@@ -9,6 +9,7 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color
 from .._component_tokens import alert_colors
 from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
@@ -58,7 +59,7 @@ class _FeedbackCloseButton(FocusableMixin, Component):
         self,
         *,
         size: float,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         owner: Optional[Component] = None,
         on_click: Optional[Callable] = None,
         **kwargs,
@@ -67,9 +68,9 @@ class _FeedbackCloseButton(FocusableMixin, Component):
         self._owner = owner
         self._hovered = False
         self._pressed = False
-        self._base_color = color
+        self._base_color = coerce_color(color)
         # 视觉仍是既有 Close 图标（含 Svg 子组件），不改变 Alert / Message 的外观
-        self._icon = Close(size=float(size), color=color)
+        self._icon = Close(size=float(size), color=self._base_color)
         self.add_child(self._icon)
         self._init_focusable()
         self.on(EventType.KEY_DOWN, self._handle_key_down)
@@ -97,10 +98,11 @@ class _FeedbackCloseButton(FocusableMixin, Component):
         return self._base_color
 
     @color.setter
-    def color(self, value: Optional[Color]):
-        if self._base_color == value:
+    def color(self, value: Optional[ColorLike]):
+        new_color = coerce_color(value)
+        if self._base_color == new_color:
             return
-        self._base_color = value
+        self._base_color = new_color
         self._apply_state_color()
 
     # ── 交互状态 ──
@@ -258,10 +260,11 @@ class Alert(Component):
         return self._color
 
     @color.setter
-    def color(self, value: Optional[Color]):
-        if self._color == value:
+    def color(self, value: Optional[ColorLike]):
+        new_color = coerce_color(value)
+        if self._color == new_color:
             return
-        self._color = value
+        self._color = new_color
         self._rebuild()
 
     @property
@@ -383,7 +386,7 @@ class Alert(Component):
         banner: bool = False,
         action: Optional[Component] = None,
         on_close: Optional[Callable] = None,
-        color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
         **kwargs,
     ):
         """
@@ -428,7 +431,7 @@ class Alert(Component):
         )
 
         # property 参数走 setter（descriptor 无重建副作用，可安全在 _rebuild 前赋值）
-        self.color = color
+        self.color = color  # type: ignore[assignment]
         self.center = center
 
         self._rebuild()

@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color
 from .._metrics import tooltip_metrics
 from .._single_child import SingleChildPropertyMixin
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
@@ -158,10 +159,11 @@ class Tooltip(SingleChildPropertyMixin, Component):
         return self._bg_color_value
 
     @bg_color.setter
-    def bg_color(self, value: Optional[Color]):
-        if self._bg_color_value == value:
+    def bg_color(self, value: Optional[ColorLike]):
+        new_color = coerce_color(value)
+        if self._bg_color_value == new_color:
             return
-        self._bg_color_value = value
+        self._bg_color_value = new_color
         self._request_bubble_repaint()
 
     @property
@@ -169,10 +171,11 @@ class Tooltip(SingleChildPropertyMixin, Component):
         return self._text_color_value
 
     @text_color.setter
-    def text_color(self, value: Optional[Color]):
-        if self._text_color_value == value:
+    def text_color(self, value: Optional[ColorLike]):
+        new_color = coerce_color(value)
+        if self._text_color_value == new_color:
             return
-        self._text_color_value = value
+        self._text_color_value = new_color
         self._request_bubble_repaint()
 
     @property
@@ -214,8 +217,8 @@ class Tooltip(SingleChildPropertyMixin, Component):
         child: Optional[Component] = None,
         placement: Union[TooltipPosition, str] = TooltipPosition.TOP,
         mouse_enter_delay: float = 0.1,
-        color: Optional[Color] = None,
-        text_color: Optional[Color] = None,
+        color: Optional[ColorLike] = None,
+        text_color: Optional[ColorLike] = None,
         font_size: Optional[int] = None,
         open: bool = False,
         component: Optional[Component] = None,
@@ -271,8 +274,8 @@ class Tooltip(SingleChildPropertyMixin, Component):
         if open:
             self.open = True
         self._child = child
-        self.bg_color = color
-        self.text_color = text_color
+        self.bg_color = color  # type: ignore[assignment]
+        self.text_color = text_color  # type: ignore[assignment]
         self.font_size = font_size
 
         if self._child:

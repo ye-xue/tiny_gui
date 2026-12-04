@@ -22,7 +22,8 @@ from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.window import CursorType
 from ...theme import theme_manager
-from ..attributes import reactive_attr
+from .._color import ColorLike
+from ..attributes import color_attr
 from ..core import BoxConstraints, Component
 
 
@@ -46,7 +47,7 @@ class Disabled(Component):
     """
 
     # ── 声明式属性（reactive_attr）──
-    mask_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    mask_color: Optional[Color] = color_attr(default=None)
 
     # disabled 保留手写 property：setter 需同步子组件 enabled 状态
     _disabled: bool
@@ -58,7 +59,7 @@ class Disabled(Component):
         disabled: bool = True,
         child: Optional[Component] = None,
         children: Optional[List[Component]] = None,
-        mask_color: Optional[Color] = None,
+        mask_color: Optional[ColorLike] = None,
         mask_opacity: float = 0.05,
         key=None,
     ):
@@ -95,7 +96,7 @@ class Disabled(Component):
 
         # property 参数走 setter，触发响应式绑定和子组件状态更新
         # Color 实例直接持有，渲染层无需再做 Color.from_hex 转换
-        self.mask_color = mask_color
+        self.mask_color = mask_color  # type: ignore[assignment]
         # mask_opacity setter 有 max/min 钳制，必须走 setter
         self.mask_opacity = mask_opacity
         self._propagation_ready = True

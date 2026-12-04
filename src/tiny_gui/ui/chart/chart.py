@@ -12,11 +12,12 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from .._color import ColorLike, coerce_color, coerce_color_list
 from .._component_tokens import chart_colors
 from .._empty_state import EMPTY_DESCRIPTION, create_empty_view, create_error_view, create_loading_view
 from .._metrics import chart_metrics
 from .._semantic_colors import make_variants
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ChartIndexAxis, ChartType
 from ..feedback.tooltip import Tooltip
@@ -79,10 +80,10 @@ class Chart(Component):
     show_percent = reactive_attr(default=True, invalidates="repaint")
     line_width: float = reactive_attr(default=2.0, invalidates="repaint")
     inner_radius_ratio: float = reactive_attr(default=0.5, invalidates="repaint")
-    grid_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    grid_color: Optional[Color] = color_attr(default=None)
     tooltip = reactive_attr(default=True, invalidates="repaint")
     legend = reactive_attr(default=True, invalidates="repaint")
-    background_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    background_color: Optional[Color] = color_attr(default=None)
     stacked = reactive_attr(default=False, invalidates="repaint")
     index_axis = reactive_attr(
         default=ChartIndexAxis.X, invalidates="repaint", enum=ChartIndexAxis
@@ -145,10 +146,10 @@ class Chart(Component):
         return self._colors
 
     @colors.setter
-    def colors(self, val: Optional[List[Color]]):
-        # 仅接受 Color 实例列表；None 使用默认配色（默认配色随主题切换重新派生）
+    def colors(self, val: Optional[List[ColorLike]]):
+        # None 使用默认配色（默认配色随主题切换重新派生）；显式列表逐项归一化为 Color
         self._colors_explicit = val is not None
-        self._colors = self._default_colors() if val is None else list(val)
+        self._colors = self._default_colors() if val is None else cast(List[Color], coerce_color_list(val))
         self.request_repaint()
 
     @property
@@ -333,7 +334,7 @@ class Chart(Component):
         data: Optional[List] = None,
         datasets: Optional[List[Dict[str, Any]]] = None,
         labels: Optional[List[str]] = None,
-        colors: Optional[List[Color]] = None,
+        colors: Optional[List[ColorLike]] = None,
         fill: bool = False,
         smooth: bool = False,
         show_dots: bool = True,
@@ -353,7 +354,7 @@ class Chart(Component):
         legend: bool = True,
         title: str = "",
         subtitle: str = "",
-        background_color: Optional[Color] = None,
+        background_color: Optional[ColorLike] = None,
         stacked: bool = False,
         index_axis: Union[ChartIndexAxis, str] = ChartIndexAxis.X,
         scales: Optional[Dict[str, Any]] = None,
@@ -420,7 +421,9 @@ class Chart(Component):
         self.data = data
         self.labels = labels or []
         self._colors_explicit = colors is not None
-        self._colors = colors if colors is not None else self._default_colors()
+        self._colors = (
+            cast(List[Color], coerce_color_list(colors)) if colors is not None else self._default_colors()
+        )
         self.fill = fill
         self.smooth = smooth
         self.show_dots = show_dots
@@ -446,7 +449,7 @@ class Chart(Component):
         self.legend = legend
         self.title = title
         self.subtitle = subtitle
-        self.background_color = background_color
+        self.background_color = background_color  # type: ignore[assignment]
         self.stacked = stacked
         self.index_axis = self.convert_enum(index_axis, ChartIndexAxis)
         self.scales = scales or {}
@@ -534,7 +537,7 @@ class Chart(Component):
         if index < len(self._datasets):
             ds_color = self._datasets[index].get("color")
             if ds_color:
-                return cast(Color, ds_color)
+                return cast(Color, coerce_color(ds_color))
         return self._colors[index % len(self._colors)]
 
     def _get_series_name(self, index: int) -> str:
@@ -546,7 +549,7 @@ class Chart(Component):
         if series_index < len(self._datasets):
             point_colors = self._datasets[series_index].get("point_colors", [])
             if point_index < len(point_colors) and point_colors[point_index]:
-                return cast(Color, point_colors[point_index])
+                return cast(Color, coerce_color(point_colors[point_index]))
         return None
 
     def _get_bar_color(self, series_index: int, group_index: int) -> Optional[Color]:
@@ -1214,8 +1217,7 @@ class Chart(Component):
         ref_width = ref.get("width", 1.5)
         ratio = (ref_val - min_val) / val_range
         y_pos = plot_y + plot_h - ratio * plot_h
-        # ref_color 应为 Color 实例（默认 theme_manager.current_theme.error）
-        ref_line_color = ref_color
+        ref_line_color = coerce_color(ref_color)
         if ref_style == "dashed":
             x = plot_x
             while x < plot_x + plot_w:

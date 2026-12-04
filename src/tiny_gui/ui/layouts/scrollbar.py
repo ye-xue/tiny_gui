@@ -10,7 +10,7 @@ from ...core.animation import AnimationController, CurvedAnimation, Curves, Twee
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._metrics import scrollbar_metrics
-from ..attributes import reactive_attr
+from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection
 from ..motion import animation_manager_of, motion_curve, motion_duration, should_animate
@@ -63,9 +63,9 @@ class Scrollbar(Component):
     # mode 保留手写 property：setter 需复位 AUTO 淡出状态并启停自动隐藏 timer
     _mode: ScrollbarMode
     # 组件级颜色覆盖（None = antd 默认 fill_secondary / fill）
-    thumb_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    thumb_hover_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
-    track_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    thumb_color: Optional[Color] = color_attr(default=None)
+    thumb_hover_color: Optional[Color] = color_attr(default=None)
+    track_color: Optional[Color] = color_attr(default=None)
     # 逻辑像素为浮点（AGENTS §2 / VT16）：默认值显式用 0.0，避免 reactive_attr
     # 被推断成 int 后拒绝 update_scroll_state 的 float 入参。
     scroll_offset = reactive_attr(default=0.0, invalidates="repaint")

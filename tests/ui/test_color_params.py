@@ -1,13 +1,16 @@
-"""测试颜色系统重构：组件颜色参数直接使用 Color 对象
+"""测试颜色系统重构：组件颜色参数统一接受 Color / 颜色字面量
 
 覆盖提交 3fd408a / 10a9c7f 中未测试的组件颜色参数类型变更：
 - Alert.color / effective_color
 - Container.color(bg_color) / border_color / gradient
 - 表单组件 Checkbox / Radio / Rate / Slider / Switch 接受 Color 对象
 - 反馈组件 Loading / Modal / Tooltip 接受 Color 对象
-- _resolve_color 已移除（Container 直接存储 Color，不做字符串转换）
+- P0：颜色参数接受 Color / "#RRGGBB" / "rgb(...)" / RGB(A) 元组，
+  赋值时统一归一化为 Color（Container 不再保留原始字符串）。
 """
 
+
+import pytest
 
 from tiny_gui.core import Color
 from tiny_gui.theme import theme_manager
@@ -136,16 +139,16 @@ class TestContainerColor:
         assert c.border_width == 2
         assert c.border_radius == 8
 
-    def test_no_resolve_color_string_conversion(self):
-        """Container 不应自动将字符串转换为 Color（_resolve_color 已移除）
-
-        传入字符串时应直接存储字符串（或由调用方负责转换），
-        不再做隐式解析。
-        """
+    def test_color_string_is_normalized(self):
+        """P0：Container 颜色参数接受颜色字面量并在赋值时归一化为 Color"""
         c = Container(color="#FF0000")
-        # 字符串应原样存储，不会被 _resolve_color 转换为 Color
-        assert c.bg_color == "#FF0000"
-        assert not isinstance(c.bg_color, Color)
+        assert c.bg_color == Color.from_hex("#FF0000")
+        assert isinstance(c.bg_color, Color)
+
+    def test_invalid_color_string_raises(self):
+        """非法颜色字符串在赋值时抛 ValueError（不留到绘制期）"""
+        with pytest.raises(ValueError, match="颜色必须是"):
+            Container(color="not-a-color")
 
     def test_border_width_setter(self):
         c = Container()
