@@ -98,6 +98,33 @@ $env:TINY_GUI_REAL_WINDOW_TESTS = "1"
 3. 记录关闭前后的 Direct2D 工厂引用计数（`d2d_renderer._d2d_factory_refcount`）与句柄数；
 4. 预期：最后一个渲染器 `shutdown()` 后引用计数回到基线；句柄数不随循环线性增长。
 
+### M8. ComponentToken Phase 3 视觉回归（light / dark / compact）
+
+Phase 3 已完成 headless 组件×主题矩阵（`tests/theme/test_component_tokens_phase3.py`）；
+真实后端截图按下面步骤在 Windows 图形会话执行：
+
+1. `uv run python examples\demo_complete.py`，切 light / dark 各截一张全窗图；
+2. 按 [GUIDE §6.7](GUIDE_implementation_patterns.md#67-compact-紧凑主题antd-compactalgorithm-等价)
+   注册并切紧凑主题（`Theme(SeedTokens(name="light-compact", compact=True))`），再截图；
+3. 自定义组件覆盖，确认**默认视觉不变、覆盖生效**：
+
+```python
+SeedTokens(components={
+    "Checkbox": {"checked_bg": "#722ed1", "border_radius": 6},
+    "Tooltip": {"bg": "#1f1f1f", "font_size": 13},
+    "Splitter": {"bar": "#d9d9d9", "bar_active": "#722ed1"},
+    "Collapse": {"header_bg": "#fafafa", "header_bg_hover": "#f5f5f5"},
+})
+```
+
+4. 对照检查：表单状态控件（Checkbox / Radio / Switch / Slider / Rate）、展示
+   （Avatar / Badge / Collapse / Empty / Skeleton）、导航与反馈（Breadcrumb /
+   Dropdown / Tooltip / Popover / Splitter）在三种主题下无颜色 / 圆角 / 字号跳变；
+5. raw style 语义色：Table `cell_style={"color": "success"}` 与
+   `row_classes={"bg_color": "warning_bg"}` 随主题切换保持一致。
+
+预期：默认值不变；覆盖只影响目标组件；非法 token 在日志出现 warning 但界面不崩。
+
 ## 3. 判定与记录
 
 - 任一场景失败：记录 Windows 版本、显卡型号/驱动、DPI 布局、后端（`TINY_GUI_RENDERER`）、日志片段，并在「0.8 浮层发布验证记录」补链接；

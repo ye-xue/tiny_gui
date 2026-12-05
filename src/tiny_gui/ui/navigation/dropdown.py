@@ -12,8 +12,7 @@ from typing import Any, Callable, FrozenSet, List, Optional, Tuple, Union, cast
 from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
-from .._metrics import dropdown_metrics
+from .._metrics import dropdown_metrics, resolve_component_tokens
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..core import BoxConstraints, Component
 from ..enums import TriggerMode
@@ -74,12 +73,12 @@ class _DropdownPanel(AnchoredPanel):
         在每次 layout 重新读取，不能在构造期把 ``current_theme`` 快照进 Container。
         表面语言 = bg_elevated + 次级阴影 + 表面圆角（阴影由面板自身绘制）。
         """
-        theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Dropdown")
         container = self.container
-        container.bg_color = theme.bg_elevated
+        container.bg_color = tokens["panel_bg"]
         container.border_color = None
         container.border_width = 0
-        container.border_radius = theme.border_radius_lg
+        container.border_radius = int(tokens["border_radius"])
         container.padding = dropdown_metrics()["padding"]
 
     def _on_overlay_outside_press(self, x: float, y: float):
@@ -99,7 +98,7 @@ class _DropdownPanel(AnchoredPanel):
         paint_shadow_group(
             context,
             Rect(0.0, 0.0, self.width, self.height),
-            float(theme_manager.current_theme.border_radius_lg),
+            float(resolve_component_tokens("Dropdown")["border_radius"]),
         )
         self.container.paint(context)
 

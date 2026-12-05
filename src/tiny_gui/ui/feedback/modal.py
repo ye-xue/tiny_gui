@@ -4,13 +4,13 @@ ModalMask 模态遮罩组件（组合式架构）
 作为 Dialog、Drawer 等覆盖层组件的基础
 """
 
-from typing import Callable, Optional, Tuple
+from typing import Callable, Optional, Tuple, cast
 
 from ...core import Color
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
 from .._color import ColorLike
+from .._metrics import resolve_component_tokens
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..overlay.component import _AnimatedOverlayBase
@@ -153,10 +153,10 @@ class ModalMask(_AnimatedOverlayBase):
 
     @property
     def effective_mask_color(self) -> Color:
-        """最终生效的遮罩颜色（未指定时使用主题 bg_mask）。"""
+        """最终生效的遮罩颜色（未指定时读组件 token ``mask``，默认 ``bg_mask``）。"""
         if self.mask_color is not None:
             return self.mask_color
-        return theme_manager.current_theme.bg_mask
+        return cast(Color, resolve_component_tokens("ModalMask")["mask"])
 
     def _handle_mouse_down(self, event):
         if not hasattr(event, "mouse") or not event.mouse:

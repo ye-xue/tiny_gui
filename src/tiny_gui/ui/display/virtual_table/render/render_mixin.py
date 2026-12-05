@@ -6,6 +6,7 @@ from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
+from ...._color import resolve_style_color
 from ...._empty_state import (
     EMPTY_DESCRIPTION,
     EMPTY_GRAPHIC,
@@ -39,6 +40,15 @@ DEFAULT_EMPTY_NEXT_STEP = "调整筛选条件或添加数据后可显示"
 def _empty_icon_size() -> float:
     """空态图形边长：与 ``Empty`` / ``draw_empty_state`` 同源于 ``empty_metrics()``。"""
     return float(empty_metrics()["icon_size"])
+
+
+def _row_series_color(value: Any, fallback: Color) -> Color:
+    """行序号 raw style 颜色：语义 token 名 / 字面量 → ``Color``，非法值告警回退。"""
+    try:
+        return resolve_style_color(value, default=fallback) or fallback
+    except ValueError as exc:
+        logger.warning("RowSeriesNumber 样式颜色无效：%s", exc)
+        return fallback
 
 
 def _parse_empty_tip_content(empty_tip: Any) -> Tuple[str, Optional[str], EmptyGraphicSpec]:
@@ -1944,7 +1954,7 @@ class VirtualTableRenderMixin:
                 header_style = config.resolve_header_style()
                 raw_color = header_style.get("color")
                 if raw_color:
-                    text_color = Color.from_hex(raw_color)
+                    text_color = _row_series_color(raw_color, text_color)
 
         if col.cell_type == TableCellType.CHECKBOX:
             self._render_header_checkbox(context, col, cx, header_y, col_width, row_height)
@@ -2152,9 +2162,13 @@ class VirtualTableRenderMixin:
             style = self._row_style(row_idx, row_data or {})
             bg = style.get("bg_color")
             if bg is not None:
-                if isinstance(bg, str) and bg.startswith("#"):
-                    bg = Color.from_hex(bg)
-                context.draw_rectangle(row_rect, fill_color=bg)
+                try:
+                    resolved_bg = resolve_style_color(bg)
+                except ValueError as exc:
+                    logger.warning("row_classes 颜色无效（row=%s）：%s", row_idx, exc)
+                else:
+                    if resolved_bg is not None:
+                        context.draw_rectangle(row_rect, fill_color=resolved_bg)
 
     def _render_state_view(self: "VirtualTableHost", context: IGraphicsContext) -> None:
         """绘制 loading / error 状态子视图（行之上、边框之下）。

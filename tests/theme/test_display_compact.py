@@ -49,8 +49,28 @@ _PROGRESS_BASELINE = {
     _MEDIUM: {"bar_height": 8, "circle_size": 120},
     _LARGE: {"bar_height": 12, "circle_size": 160},
 }
-_BADGE_BASELINE = {"count_size": 16, "dot_size": 6, "offset": 4, "text_width_ratio": 70}
-_EMPTY_BASELINE = {"icon_size": 48, "padding": 16}
+_BADGE_BASELINE = {
+    "count_size": 16,
+    "dot_size": 6,
+    "offset": 4,
+    "text_width_ratio": 70,
+    # Phase 3 ComponentToken：字号 / 字重 / 内边距
+    "font_size": 12,
+    "font_weight": 600,
+    "padding": 4,
+}
+_EMPTY_BASELINE = {
+    "icon_size": 48,
+    "padding": 16,
+    # Phase 3 ComponentToken：图形 / 文案几何与字号
+    "gap": 8,
+    "description_font_size": 16,
+    "details_font_size": 12,
+    "border_width": 1,
+    "graphic_radius": 4,
+    "description_weight": 400,
+    "details_weight": 400,
+}
 _DIVIDER_BASELINE = {
     "margin_vertical": 24,
     "margin_vertical_with_title": 16,
@@ -61,6 +81,11 @@ _DIVIDER_BASELINE = {
     "line_width": 1,
     "dash_on": 5,
     "dash_off": 3,
+    # Phase 3 ComponentToken：标题字号 / 字重（plain 档单独成 key）
+    "title_font_size": 16,
+    "plain_title_font_size": 14,
+    "title_font_weight": 600,
+    "plain_title_font_weight": 400,
 }
 
 
@@ -120,7 +145,10 @@ def _schema_getters():
 class TestNonCompactBaseline:
     def test_avatar_baseline_unchanged(self, default_theme):
         assert [avatar_metrics(size)["size"] for size in _SIZES] == [24, 32, 40]
-        assert set(avatar_metrics(_MEDIUM)) == {"size"}
+        # Phase 3：Avatar 增加圆角 / 字重 token（默认值 = 迁移前直读 Alias）
+        assert set(avatar_metrics(_MEDIUM)) == {"size", "border_radius", "text_weight"}
+        assert avatar_metrics(_MEDIUM)["border_radius"] == 4
+        assert avatar_metrics(_MEDIUM)["text_weight"] == 600
 
     def test_card_baseline_unchanged(self, default_theme):
         assert card_metrics() == {

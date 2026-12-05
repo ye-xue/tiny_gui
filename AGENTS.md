@@ -1,6 +1,6 @@
 # Tiny GUI 开发要求
 
-> 最后校验：2026-12-02（tiny_gui 0.20.0；视觉审计 P0–P2 收口；对齐 antd v6 动效体系与 Menu 交互；完整检查清单/陷阱/Enum 下沉 docs，
+> 最后校验：2026-12-05（tiny_gui 0.20.0；ComponentToken 全覆盖；对齐 antd v6 动效体系与 Menu 交互；完整检查清单/陷阱/Enum 下沉 docs，
 > 本文只保留不可协商的架构契约与禁则；细节见文末「文档索引」）
 > 规则与代码冲突时以代码为准，并回来修正本文。
 > 文档叙事：用户叙事只用「内容 / 浮层 / 层 / 服务」；`OverlayHost` 等宿主概念只出现在架构 /
@@ -113,12 +113,13 @@
 > [GUIDE_design.md](docs/GUIDE_design.md) §2/§3 为**唯一来源**；本节只保留令牌架构与不可协商的
 > 实现禁则。冲突时：ADR 0006（令牌架构）> 本节（令牌契约与禁则）> GUIDE_design（视觉细则）。
 
-**四层模型（ADR 0006）**：`SeedTokens` → Map（AntD map token）→ Alias（`Theme`）→ Component（颜色 `ui/_component_tokens.py` + 尺寸 / 间距 `ui/_metrics.py`）。
+**四层模型**：`SeedTokens` → Map → Alias → Component。
 
 - **消费**：组件只读 Alias + Component token；**Map 可覆盖不可读**。颜色走 resolver（`button_colors` / `tag_colors` / `alert_colors`），尺寸 / 间距走 `_metrics.py`；禁止拼 Map token 名。语义色命名固定 `X` / `X_bg` / `X_bg_hover` / `X_border` / `X_border_hover` / `X_hover` / `X_active` / `X_text*`，自定义 `color=` 用 `make_variants(...)` 派生。
+- **ComponentToken**：组件经 `resolve_component_tokens()` 读 token；`TOKEN_META` 覆盖每个 schema key，新增 key 补测试；raw style 颜色走 `resolve_style_color()`；antd parity 锁 6.6.8。
 - **覆盖与切换**：`SeedTokens` → `Theme(seeds)` → `theme_manager.register`；`overrides` token 级覆盖（未知 key 抛 `ValueError`）；切换一律 `set_theme(注册名)`；优先级 **实例参数 > 组件覆盖 > size 档位 / schema 默认**；尺寸 `int` / `float`（非 bool、有限、≥ 0）；实例颜色与 ThemeScope 见 §6.8
-- **动态切换**：render / layout 时动态读取（`effective_xxx`）；**禁止在类属性、模块常量或 `__init__` 默认参数中缓存主题值**；需要 `effective_xxx` 的默认参数一律 `Optional = None`。
-- **禁则**：颜色 / 字号 / 行高 / 间距 / 圆角只读 `current_theme` / resolver / `_metrics.py`，**禁止硬编码**，禁止 `_SIZE_CONFIG` / `_TYPE_PREFIX`；`disabled` **只禁交互、不覆盖语义色**（历史 bug：Rate 禁用后五颗星同色）；compact 尺寸只读 `theme.*` / `_metrics.py`。状态矩阵与状态色细则见 [GUIDE_design.md](docs/GUIDE_design.md) §3.2 与 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循)。
+- **动态切换**：render / layout 时动态读取；禁止在类属性 / 模块常量 / `__init__` 默认参数缓存主题值；`effective_xxx` 默认参数一律 `Optional = None`。
+- **禁则**：颜色 / 字号 / 行高 / 间距 / 圆角只读 `current_theme` / resolver / `_metrics.py`，**禁止硬编码**，禁止 `_SIZE_CONFIG` / `_TYPE_PREFIX`；`disabled` **只禁交互、不覆盖语义色**；compact 尺寸只读 `theme.*` / `_metrics.py`。状态矩阵与状态色细则见 [GUIDE_design.md](docs/GUIDE_design.md) §3.2 与 [GUIDE §6.3](docs/GUIDE_implementation_patterns.md#63-组件状态矩阵新增改组件必须遵循)。
 
 ### 7. 平台无关性目标
 

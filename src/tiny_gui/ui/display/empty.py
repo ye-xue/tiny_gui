@@ -6,7 +6,7 @@ from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._empty_state import EMPTY_GRAPHIC, EmptyImageSpec, draw_empty_graphic
-from .._metrics import empty_metrics
+from .._metrics import empty_metrics, resolve_component_tokens
 from ..core import BoxConstraints, Component
 from ..layouts import Column
 from .icon import Icon
@@ -74,7 +74,7 @@ class Empty(Column):
         key=None,
         **kwargs,
     ):
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Empty")
         # 默认图形 = 共享矢量插画哨兵（与 draw_empty_state 同一实现）；
         # 显式传字符串 / Component / None 时按调用方意图绘制。
         self._image: EmptyImageSpec = image
@@ -82,8 +82,8 @@ class Empty(Column):
         self._details = details
         self._description_widget = Text(
             text=description,
-            font_size=t.font_size_lg,
-            color=t.text_secondary,
+            font_size=int(tokens["description_font_size"]),
+            color=tokens["description"],
             selectable=False,
         )
         self._details_widget: Optional[Text] = None
@@ -97,8 +97,8 @@ class Empty(Column):
         if details:
             self._details_widget = Text(
                 text=details,
-                font_size=t.font_size_sm,
-                color=t.text_tertiary,
+                font_size=int(tokens["details_font_size"]),
+                color=tokens["details"],
                 selectable=False,
             )
             parts.append(self._details_widget)
@@ -107,7 +107,7 @@ class Empty(Column):
 
         super().__init__(
             children=parts,
-            spacing=t.spacing_xs,
+            spacing=int(tokens["gap"]),
             padding=empty_metrics()["padding"],
             main_axis_align="center",
             main_axis_size="max",
@@ -137,13 +137,13 @@ class Empty(Column):
         if self._details == value:
             return
         self._details = value
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Empty")
         if value:
             if self._details_widget is None:
                 self._details_widget = Text(
                     text=value,
-                    font_size=t.font_size_sm,
-                    color=t.text_tertiary,
+                    font_size=int(tokens["details_font_size"]),
+                    color=tokens["details"],
                     selectable=False,
                 )
                 index = self._children.index(self._description_widget) + 1
@@ -174,7 +174,7 @@ class Empty(Column):
         self.request_layout()
 
     def _rebuild_image_widget(self) -> None:
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Empty")
         if self._image is EMPTY_GRAPHIC:
             # 默认图形：与 draw_empty_state 共享的矢量插画（不再用 Emoji，F-DA-27）
             self._image_widget = _EmptyGraphic()
@@ -184,14 +184,16 @@ class Empty(Column):
             self._image_widget = self._image
         else:
             self._image_widget = Icon(
-                text=str(self._image), size=int(empty_metrics()["icon_size"]), color=t.text_quaternary
+                text=str(self._image),
+                size=int(empty_metrics()["icon_size"]),
+                color=tokens["graphic"],
             )
 
     # ==================== 主题 ====================
 
     def _apply_theme(self):
-        t = theme_manager.current_theme
-        self.spacing = t.spacing_xs
+        tokens = resolve_component_tokens("Empty")
+        self.spacing = int(tokens["gap"])
         # 容器内边距走 empty_metrics（compact 主题 16 → 12；组件覆盖同样生效）
         self.padding = empty_metrics()["padding"]
         if isinstance(self._image_widget, _EmptyGraphic):
@@ -200,12 +202,12 @@ class Empty(Column):
         elif isinstance(self._image_widget, Icon):
             # 图标尺寸来自 empty metrics（B3-11）：切主题 / components 覆盖时必须重读
             self._image_widget.size = float(empty_metrics()["icon_size"])
-            self._image_widget.color = t.text_quaternary
-        self._description_widget.font_size = t.font_size_lg
-        self._description_widget.color = t.text_secondary
+            self._image_widget.color = tokens["graphic"]
+        self._description_widget.font_size = int(tokens["description_font_size"])
+        self._description_widget.color = tokens["description"]
         if self._details_widget is not None:
-            self._details_widget.font_size = t.font_size_sm
-            self._details_widget.color = t.text_tertiary
+            self._details_widget.font_size = int(tokens["details_font_size"])
+            self._details_widget.color = tokens["details"]
         self.request_layout()
         self.request_repaint()
 

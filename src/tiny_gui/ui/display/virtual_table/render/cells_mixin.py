@@ -6,6 +6,7 @@ from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
+from ...._color import resolve_style_color
 from ...._metrics import checkbox_metrics, radio_metrics, table_metrics
 from ....enums import ComponentSize, TableCellType, TableColumnAlign
 from ..column import TableColumn
@@ -366,7 +367,11 @@ class VirtualTableCellsMixin:
             except Exception:
                 style = None
         if style and "color" in style:
-            actual_text_color = Color.from_hex(style["color"])
+            try:
+                actual_text_color = resolve_style_color(style["color"], default=text_color) or text_color
+            except ValueError as exc:
+                # raw style 容错：非法颜色只告警并沿用默认文字色，不中断整帧绘制
+                logger.warning("cell_style 颜色无效（row=%s, col=%s）：%s", row_idx, col.key, exc)
 
         # 单元格左右内边距统一走 table_metrics（P2-1）；图标集在左侧绘制图标时
         # 文本按 icon_slot 右移避让（默认与旧字面量一致）。

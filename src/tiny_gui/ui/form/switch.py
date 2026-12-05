@@ -3,7 +3,7 @@ Switch 开关组件
 布尔值切换控件，比 Checkbox 更直观
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Curves, Font, Rect
 from ...core.events import EventType
@@ -12,11 +12,10 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import switch_metrics
-from .._semantic_colors import make_variants, resolve_color
+from .._metrics import resolve_component_tokens, switch_metrics
+from .._semantic_colors import make_variants
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
@@ -230,13 +229,17 @@ class Switch(FocusableMixin, Component):
 
     @property
     def effective_active_color(self) -> Color:
-        """最终生效的开启色（用户值优先于主题 primary）。"""
-        return resolve_color(self.active_color, default_token="primary")
+        """最终生效的开启色（用户值优先于组件 token ``track_checked``）。"""
+        if self.active_color is not None:
+            return self.active_color
+        return cast(Color, resolve_component_tokens("Switch", self.size)["track_checked"])
 
     @property
     def effective_inactive_color(self) -> Color:
-        """最终生效的关闭色（用户值优先于主题 colorTextQuaternary）。"""
-        return resolve_color(self.inactive_color, default_token="text_quaternary")
+        """最终生效的关闭色（用户值优先于组件 token ``track``）。"""
+        if self.inactive_color is not None:
+            return self.inactive_color
+        return cast(Color, resolve_component_tokens("Switch", self.size)["track"])
 
     @property
     def effective_font_size(self) -> int:
@@ -257,7 +260,7 @@ class Switch(FocusableMixin, Component):
             from ..feedback.loading import Spin
 
             icon = Spin(
-                color=theme_manager.current_theme.text_tertiary,
+                color=resolve_component_tokens("Switch", self.size)["loading_icon"],
                 size=self._loading_icon_size,
                 spinning=False,
                 line_width=_LOADING_ICON_LINE_WIDTH,
@@ -383,6 +386,7 @@ class Switch(FocusableMixin, Component):
         )
 
     def render(self, context: IGraphicsContext):
+        tokens = resolve_component_tokens("Switch", self.size)
         sw = self._get_effective_switch_width()
         sh = self.effective_height
         thumb = self.effective_thumb_size
@@ -391,7 +395,7 @@ class Switch(FocusableMixin, Component):
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_*_color 已归一化
         theme = theme_manager.current_theme
-        white = theme.white
+        white = tokens["thumb"]
         active_color = self.effective_active_color
         if not self.enabled:
             # AntD 禁用态：整体 65% 不透明度（用 alpha 近似）
@@ -405,11 +409,11 @@ class Switch(FocusableMixin, Component):
             position = self._position.value
             hover = self._hover_progress.value
             off_normal = self.effective_inactive_color
-            off_hover = theme.text_tertiary if self.inactive_color is None else off_normal
+            off_hover = tokens["track_hover"] if self.inactive_color is None else off_normal
             on_hover = (
                 make_variants(self.active_color, theme=theme).hover
                 if self.active_color is not None
-                else surface_colors(theme).border_hover
+                else tokens["track_checked_hover"]
             )
             off_color = lerp_color(off_normal, off_hover, hover)
             on_color = lerp_color(active_color, on_hover, hover)
@@ -440,7 +444,7 @@ class Switch(FocusableMixin, Component):
 
         # loading：拇指内复用 Spin（非自绘旋转几何）；位置已在 layout 阶段定位
         if self._loading and self._loading_icon is not None:
-            self._loading_icon.color = theme.text_tertiary  # type: ignore[attr-defined]
+            self._loading_icon.color = tokens["loading_icon"]  # type: ignore[attr-defined]
             self._loading_icon.paint(context)
 
         inner_text = self.checked_children if self.checked else self.un_checked_children
@@ -462,7 +466,7 @@ class Switch(FocusableMixin, Component):
                 text_x = padding + thumb + (available_width - tw) / 2
             text_y = track_y + (sh - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
-            context.draw_text(inner_text, text_rect, font, white)
+            context.draw_text(inner_text, text_rect, font, tokens["inner_text"])
 
         if self.text:
             # 局部坐标：label 起始 x = sw + label_gap
@@ -471,10 +475,10 @@ class Switch(FocusableMixin, Component):
             font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
 
             if not self.enabled:
-                text_color = theme_manager.current_theme.text_disabled
+                text_color = tokens["label_disabled"]
             else:
                 # antd 语义：label 文字使用 colorText
-                text_color = theme_manager.current_theme.text
+                text_color = tokens["label"]
 
             tw, th = (
                 context.measure_text(self.text, font)
@@ -492,8 +496,8 @@ class Switch(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(0, 0, self.width, self.height),
-            radius=theme.border_radius_sm,
-            border_width=theme_manager.current_theme.line_width,
+            radius=float(tokens["border_radius"]),
+            border_width=float(tokens["border_width"]),
         )
 
     def on_unmount(self):

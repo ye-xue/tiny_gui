@@ -12,7 +12,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, dispatch_click
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import breadcrumb_metrics
+from .._metrics import breadcrumb_metrics, resolve_component_tokens
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..layouts import Container, Row
@@ -48,12 +48,12 @@ class _BreadcrumbLink(FocusableMixin, Container):
         font_size: int,
         **kwargs,
     ):
-        theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Breadcrumb")
         self._hovered = False
         self._label = Text(
             text=title,
             font_size=font_size,
-            color=theme.text_secondary,
+            color=tokens["link"],
         )
         super().__init__(child=self._label, on_click=on_click, **kwargs)
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
@@ -73,7 +73,7 @@ class _BreadcrumbLink(FocusableMixin, Container):
             return
         self._hovered = True
         # antd Breadcrumb 链接 hover：colorText（F-NAV-22）
-        self._label.color = theme_manager.current_theme.text
+        self._label.color = resolve_component_tokens("Breadcrumb")["link_hover"]
         self.set_cursor(CursorType.HAND)
         self.request_repaint()
 
@@ -81,7 +81,7 @@ class _BreadcrumbLink(FocusableMixin, Container):
         if not self._hovered:
             return
         self._hovered = False
-        self._label.color = theme_manager.current_theme.text_secondary
+        self._label.color = resolve_component_tokens("Breadcrumb")["link"]
         self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
@@ -101,7 +101,7 @@ class _BreadcrumbLink(FocusableMixin, Container):
         self.paint_focus_ring(
             context,
             Rect(0, 0, self.width, self.height),
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=float(resolve_component_tokens("Breadcrumb")["border_radius"]),
         )
 
     def find_component_at(self, x: float, y: float):
@@ -122,12 +122,12 @@ class _BreadcrumbEllipsis(Container):
     """
 
     def __init__(self, on_click: Callable, *, font_size: int):
-        theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Breadcrumb")
         self._hovered = False
         self._label = Text(
             text=_ELLIPSIS_TEXT,
             font_size=font_size,
-            color=theme.text_secondary,
+            color=tokens["link"],
         )
         super().__init__(child=self._label, on_click=on_click)
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
@@ -137,7 +137,7 @@ class _BreadcrumbEllipsis(Container):
         if self._hovered:
             return
         self._hovered = True
-        self._label.color = theme_manager.current_theme.text
+        self._label.color = resolve_component_tokens("Breadcrumb")["link_hover"]
         self.set_cursor(CursorType.HAND)
         self.request_repaint()
 
@@ -145,7 +145,7 @@ class _BreadcrumbEllipsis(Container):
         if not self._hovered:
             return
         self._hovered = False
-        self._label.color = theme_manager.current_theme.text_secondary
+        self._label.color = resolve_component_tokens("Breadcrumb")["link"]
         self.set_cursor(CursorType.ARROW)
         self.request_repaint()
 
@@ -254,20 +254,20 @@ class Breadcrumb(Component):
     # ==================== 构建 / 折叠 ====================
 
     def _make_separator(self, font_size: int) -> Container:
-        """分隔符节点：文字用 ``text_tertiary``，左右留白走 ``separator_margin_x``。"""
+        """分隔符节点：文字用组件 token ``separator``，左右留白走 ``separator_margin_x``。"""
         margin_x = int(breadcrumb_metrics()["separator_margin_x"])
         return Container(
             child=Text(
                 text=self._separator,
                 font_size=font_size,
-                color=theme_manager.current_theme.text_tertiary,
+                color=resolve_component_tokens("Breadcrumb")["separator"],
             ),
             padding=(margin_x, 0, margin_x, 0),
         )
 
     def _rebuild(self):
-        theme = theme_manager.current_theme
-        font_size = theme.font_size_base
+        tokens = resolve_component_tokens("Breadcrumb")
+        font_size = int(tokens["font_size"])
 
         row_children: List[Component] = []
         links: List[_BreadcrumbLink] = []
@@ -283,7 +283,7 @@ class Breadcrumb(Component):
                 item_node: Component = Text(
                     text=item.title,
                     font_size=font_size,
-                    color=theme.text,
+                    color=tokens["last"],
                 )
             else:
                 item_node = _BreadcrumbLink(

@@ -172,7 +172,14 @@ class TestCompactMetrics:
 
     def test_tooltip_popover_alert(self, compact_theme):
         theme_manager.set_theme(compact_theme.name)
-        assert tooltip_metrics() == {"padding_v": 4, "padding_h": 6, "min_width": 10}
+        tooltip = tooltip_metrics()
+        # Phase 3：Tooltip 增加字号 / 圆角 / 字重 token；紧凑断言只锁定内边距与最小宽度
+        assert {key: tooltip[key] for key in ("padding_v", "padding_h", "min_width")} == {
+            "padding_v": 4,
+            "padding_h": 6,
+            "min_width": 10,
+        }
+        assert tooltip["font_size"] == 10
         assert popconfirm_metrics()["padding_v"] == 10
         assert alert_metrics() == {"padding_v": 6, "padding_h": 10}
 

@@ -25,8 +25,7 @@ from ...core import Rect
 from ...core.events import EventType, MouseInputEvent
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
-from .._metrics import splitter_metrics
+from .._metrics import resolve_component_tokens, splitter_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import SplitterOrientation
@@ -750,11 +749,11 @@ class _SplitterBar(Component):
         return (-pad, -pad, self.width + pad * 2, self.height + pad * 2)
 
     def render(self, context: IGraphicsContext):
-        theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Splitter")
         metrics = splitter_metrics()
         active = self.hovered or self.dragging
-        line_color = theme.primary if active else theme.border
-        handle_color = theme.primary if active else theme.text_tertiary
+        line_color = tokens["bar_active"] if active else tokens["bar"]
+        handle_color = tokens["handle_active"] if active else tokens["handle"]
 
         if self._horizontal:
             center_x = self.width / 2.0
@@ -774,11 +773,13 @@ class _SplitterBar(Component):
             if mode == "auto" and not reveal_icons:
                 continue
             is_hot = self._hover_collapse_side == side or self.dragging
-            background = theme.fill_secondary if is_hot else theme.fill_tertiary
-            radius = min(float(theme.border_radius_sm), rect.width / 2.0, rect.height / 2.0)
+            background = tokens["collapse_bg_hover"] if is_hot else tokens["collapse_bg"]
+            radius = min(
+                float(tokens["border_radius"]), rect.width / 2.0, rect.height / 2.0
+            )
             context.draw_rectangle(rect, fill_color=background, border_color=None, radius=radius)
 
-            color = theme.text if is_hot else theme.text_secondary
+            color = tokens["collapse_icon_hover"] if is_hot else tokens["collapse_icon"]
             if self._horizontal:
                 cross_center = rect.x + rect.width / 2.0
                 long_center = rect.y + rect.height / 2.0

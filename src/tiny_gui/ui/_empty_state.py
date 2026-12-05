@@ -23,8 +23,7 @@ F-SEL-01）。本模块是这些组件共用的唯一三态实现，避免每个
 from typing import TYPE_CHECKING, Optional, Union
 
 from ..core.graphics import Font, Rect
-from ..theme import theme_manager
-from ._metrics import empty_metrics
+from ._metrics import empty_metrics, resolve_component_tokens
 from .core import Component
 
 if TYPE_CHECKING:
@@ -82,7 +81,7 @@ def draw_empty_graphic(context: "IGraphicsContext", rect: Rect) -> None:
         context: 图形上下文。
         rect: 插画可用区域（局部坐标）；短边 <= 0 时不绘制。
     """
-    theme = theme_manager.current_theme
+    theme = resolve_component_tokens("Empty")
     side = min(float(rect.width), float(rect.height))
     if side <= 0:
         return
@@ -96,10 +95,10 @@ def draw_empty_graphic(context: "IGraphicsContext", rect: Rect) -> None:
             side * _GRAPHIC_BOX_RATIO_W,
             side * _GRAPHIC_BOX_RATIO_H,
         ),
-        fill_color=theme.fill_quaternary,
-        border_color=theme.border_secondary,
-        border_width=theme_manager.current_theme.line_width,
-        radius=theme.border_radius_sm,
+        fill_color=theme["bg"],
+        border_color=theme["border"],
+        border_width=float(theme["border_width"]),
+        radius=float(theme["graphic_radius"]),
     )
     # 盒口横线（text_quaternary 描边语义）
     line_h = max(1.0, side * _GRAPHIC_LINE_RATIO_H)
@@ -110,7 +109,7 @@ def draw_empty_graphic(context: "IGraphicsContext", rect: Rect) -> None:
             side * _GRAPHIC_LINE_RATIO_W,
             line_h,
         ),
-        fill_color=theme.text_quaternary,
+        fill_color=theme["graphic"],
         border_color=None,
         radius=line_h / 2,
     )
@@ -118,7 +117,7 @@ def draw_empty_graphic(context: "IGraphicsContext", rect: Rect) -> None:
     dot = max(2.0, side * _GRAPHIC_DOT_RATIO)
     context.draw_ellipse(
         Rect(left + (side - dot) / 2.0, top + side * _GRAPHIC_DOT_RATIO_Y, dot, dot),
-        fill_color=theme.text_quaternary,
+        fill_color=theme["graphic"],
     )
 
 
@@ -206,11 +205,15 @@ def draw_empty_state(
         image: 图形——``EMPTY_GRAPHIC``（默认，共享矢量插画）/ 字符串（文本图标）/
             None（不绘制图形）。
     """
-    theme = theme_manager.current_theme
-    gap = float(theme.spacing_xs)
+    tokens = resolve_component_tokens("Empty")
+    gap = float(tokens["gap"])
     icon_size = float(empty_metrics()["icon_size"])
-    description_font = Font(size=theme.font_size_lg, weight=theme_manager.current_theme.font_weight_normal)
-    details_font = Font(size=theme.font_size_sm, weight=theme_manager.current_theme.font_weight_normal)
+    description_font = Font(
+        size=int(tokens["description_font_size"]), weight=int(tokens["description_weight"])
+    )
+    details_font = Font(
+        size=int(tokens["details_font_size"]), weight=int(tokens["details_weight"])
+    )
 
     desc_w, desc_h = context.measure_text(description, description_font)
     details_w, details_h = context.measure_text(details, details_font) if details else (0.0, 0.0)
@@ -220,7 +223,7 @@ def draw_empty_state(
     if image is EMPTY_GRAPHIC:
         icon_w = icon_h = icon_size
     elif isinstance(image, str) and image:
-        icon_font = Font(size=int(icon_size), weight=theme_manager.current_theme.font_weight_normal)
+        icon_font = Font(size=int(icon_size), weight=int(tokens["details_weight"]))
         icon_w, icon_h = context.measure_text(image, icon_font)
 
     has_image = icon_font is not None or image is EMPTY_GRAPHIC
@@ -240,7 +243,7 @@ def draw_empty_state(
             image,
             Rect(center_x - icon_w / 2.0, y, icon_w, icon_h),
             icon_font,
-            theme.text_quaternary,
+            tokens["graphic"],
         )
         y += icon_h + gap
 
@@ -248,7 +251,7 @@ def draw_empty_state(
         description,
         Rect(center_x - desc_w / 2.0, y, desc_w, desc_h),
         description_font,
-        theme.text_secondary,
+        tokens["description"],
     )
     y += desc_h
 
@@ -258,7 +261,7 @@ def draw_empty_state(
             details,
             Rect(center_x - details_w / 2.0, y, details_w, details_h),
             details_font,
-            theme.text_tertiary,
+            tokens["details"],
         )
 
 

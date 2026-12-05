@@ -8,10 +8,9 @@ from ...core.animation import AnimationController, CurvedAnimation, Curves
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds, paint_focus_ring
 from .._glyph_cache import paint_glyph_cached
-from .._metrics import collapse_metrics
+from .._metrics import collapse_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..motion import animation_manager_of, motion_curve, motion_duration
@@ -300,7 +299,7 @@ class Collapse(FocusableMixin, Component):
         super().on_unmount()
 
     def _get_header_height(self) -> float:
-        return theme_manager.current_theme.height_large
+        return float(resolve_component_tokens("Collapse")["header_height"])
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
@@ -474,6 +473,7 @@ class Collapse(FocusableMixin, Component):
         self._clamp_focus_index()
         if self._focus_item_index < 0:
             return
+        tokens = resolve_component_tokens("Collapse")
         header_h = self._get_header_height()
         header_y = 0.0
         for i, item in enumerate(self._items):
@@ -481,8 +481,8 @@ class Collapse(FocusableMixin, Component):
                 paint_focus_ring(
                     context,
                     Rect(1.0, header_y + 1.0, max(0.0, self.width - 2.0), header_h - 2.0),
-                    float(theme_manager.current_theme.border_radius_sm),
-                    border_width=theme_manager.current_theme.line_width,
+                    float(tokens["border_radius"]),
+                    border_width=float(tokens["border_width"]),
                 )
                 return
             header_y += header_h
@@ -492,20 +492,21 @@ class Collapse(FocusableMixin, Component):
     def _render_header(
         self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float
     ):
+        tokens = resolve_component_tokens("Collapse")
         header_y = y_offset
         header_rect = Rect(0, header_y, self.width, header_h)
 
         is_hovered = index == self._hovered_index
 
         if item.disabled:
-            bg_color = theme_manager.current_theme.fill_quaternary
-            text_color = theme_manager.current_theme.text_disabled
+            bg_color = tokens["header_bg_disabled"]
+            text_color = tokens["header_text_disabled"]
         elif is_hovered:
-            bg_color = theme_manager.current_theme.fill_tertiary
-            text_color = theme_manager.current_theme.text
+            bg_color = tokens["header_bg_hover"]
+            text_color = tokens["header_text"]
         else:
-            bg_color = theme_manager.current_theme.bg_container
-            text_color = theme_manager.current_theme.text
+            bg_color = tokens["header_bg"]
+            text_color = tokens["header_text"]
 
         context.draw_rectangle(
             header_rect,
@@ -513,7 +514,8 @@ class Collapse(FocusableMixin, Component):
             border_color=None,
         )
 
-        font = Font(size=theme_manager.current_theme.font_size_base, weight=theme_manager.current_theme.font_weight_strong)
+        font_size = int(tokens["header_font_size"])
+        font = Font(size=font_size, weight=int(tokens["header_font_weight"]))
         metrics = collapse_metrics()
         arrow_reserve = float(
             metrics["arrow_reserve"] if item.show_arrow else metrics["arrow_reserve_no_arrow"]
@@ -525,16 +527,16 @@ class Collapse(FocusableMixin, Component):
             item.extra.paint(context)
         text_rect = Rect(
             text_pad_x,
-            header_y + (header_h - theme_manager.current_theme.font_size_base) / 2,
+            header_y + (header_h - font_size) / 2,
             max(0.0, self.width - arrow_reserve - extra_w - text_pad_x),
-            theme_manager.current_theme.font_size_base,
+            font_size,
         )
         context.draw_text(item.label, text_rect, font, text_color)
 
         arrow_s = float(metrics["arrow_size"])
         arrow_x = self.width - float(metrics["arrow_right_margin"])
         arrow_y = y_offset + (header_h - arrow_s) / 2
-        arrow_color = theme_manager.current_theme.text_tertiary
+        arrow_color = tokens["arrow"]
         expanded = self._is_expanded(item)
         if item.show_arrow and self._expand_icon is not None:
             icon = self._expand_icon_cache.get(expanded)
@@ -572,6 +574,6 @@ class Collapse(FocusableMixin, Component):
             header_y + header_h,
             self.width,
             header_y + header_h,
-            theme_manager.current_theme.border_secondary,
-            1,
+            tokens["border"],
+            float(tokens["border_width"]),
         )

@@ -186,6 +186,22 @@ TOKEN_META: dict[str, dict[str, TokenMeta]] = {...}
 
 ### Phase 3 — 全量铺开与治理（3–5 周）
 
+> **状态：已完成（2026-12-05）。** 落地内容：`TOKEN_META` 全组件覆盖（显式登记 +
+> `_fill_missing_meta()` 自动补缺），`COMPONENT_METRICS_PENDING` 清空
+> （`Svg` / `Spin` / `SimpleLoading` / `DotLoading` / `ModalMask` 补真实 schema）；
+> 26 个剩余组件补齐颜色 / 尺寸 / 字号 token 并改为读 `resolve_component_tokens()`
+> （form 状态控件 / display / navigation / feedback / layout）；新增
+> `resolve_style_color()` 让 Table `cell_style` / `row_classes` /
+> `RowSeriesNumber.style` 接受语义色名；新增
+> `tests/theme/antd_component_token_map.py`（21 组件 / 183 token，锁 antd 6.6.8）
+> 与 `test_antd_component_token_map.py`（覆盖率 70%，下限 60%）；直读 Alias
+> 预算棘轮；文档见 GUIDE §6.4.3 / §6.4.4、AGENTS §6、README、CHANGELOG、
+> [MIGRATION_0.21.md](MIGRATION_0.21.md)；回归见
+> [tests/theme/test_component_tokens_phase3.py](../tests/theme/test_component_tokens_phase3.py)
+> （621 例）。视觉回归以 headless 组件级矩阵 + 真实后端清单承载（3.5 见下）；
+> 另做过一次性新旧树绘制调用差分（22 组件 × light/dark/compact，0 差异），
+> 确认默认视觉零迁移。
+
 | # | 任务 | 说明 |
 |:--|:---|:---|
 | 3.1 | 剩余组件迁移 | 按域（display / form / navigation / feedback）分批 |
@@ -194,6 +210,12 @@ TOKEN_META: dict[str, dict[str, TokenMeta]] = {...}
 | 3.4 | 文档/迁移 | AGENTS、GUIDE、README、MIGRATION |
 | 3.5 | 视觉回归 | 真实后端截图；light/dark/compact |
 | 3.6 | 质量门禁 | ruff 0 / mypy 0 / pytest 全绿 |
+
+> **3.5 说明**：`--windows-gui` / `TINY_GUI_REAL_WINDOW_TESTS=1` 真实后端截图
+> 依赖 Windows 图形会话，本批只完成 headless 视觉矩阵（组件 × 主题 × size ×
+> 状态，见 Phase 3 测试）；真实后端截图与人工验收按
+> [MANUAL_VERIFICATION_WINDOWS.md](MANUAL_VERIFICATION_WINDOWS.md) 清单执行，
+> 作为 Phase 3 收尾的独立验证步骤。
 
 ---
 
@@ -306,10 +328,12 @@ def resolve_component_tokens(component: str, size: ComponentSize, *, theme=None)
 
 ## 8. 推荐决策（TL;DR）
 
-1. **Phase 0–2 已完成**：validator / 快照 / 死 key，5 个试点与 20 个组件的 ComponentToken 层、覆盖与缓存已跑通。
+1. **Phase 0–3 已完成**：validator / 快照 / 死 key，全组件 ComponentToken 覆盖、
+   覆盖与缓存、raw style 语义色、antd parity 基线均已跑通。
 2. **typed params 仍是主 API**：`color` / `size` / `variant` / `height` / `padding` 不退休。
 3. **不做实例级 `tokens=`**：单实例差异用 typed params；组件级用 `theme.components`，子树用 `ThemeScope`。
 4. **优先级写死**：显式参数 > `theme.components` > 派生默认。
 5. **public subset + 稳定性标注**：不要把所有 schema key 都变成永久契约。
-6. **antd parity 单独 track**：先锁版本，再做逐组件映射；不阻塞 ComponentToken 基础。
-7. **下一步**：Phase 3 全量铺开（剩余组件迁移、raw style 收口、文档与视觉回归）。
+6. **antd parity 单独 track**：已锁 6.6.8 并建立逐组件映射；后续按 parity 表补
+   `missing` / `partial`（阴影 / status / 分档 padding 等），不阻塞 ComponentToken 基础。
+7. **下一步**：真实后端视觉回归（3.5 独立验收）+ antd parity gap 收敛（单独 track）。

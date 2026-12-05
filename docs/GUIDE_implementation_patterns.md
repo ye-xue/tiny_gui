@@ -466,17 +466,17 @@ SeedTokens(
 | Console | `Console` | `console` + `control`（「跳到最新」按钮几何） |
 | Skeleton | `Skeleton` | `skeleton` + `control`（SkeletonButton / SkeletonInput 高度） |
 
-**没有独立 schema 的公开组件名**（Phase 0.2）：校验器给出明确替代入口，不静默接受
-无效覆盖；`COMPONENT_METRICS_ALIASES` / `COMPONENT_METRICS_PENDING` 是唯一清单。
+**没有独立 schema 的公开组件名**（Phase 0.2 / Phase 3 收口）：校验器给出明确替代入口，
+不静默接受无效覆盖；`COMPONENT_METRICS_ALIASES` 是唯一清单，`COMPONENT_METRICS_PENDING`
+在 Phase 3 已清空（`Svg` / `Spin` / `SimpleLoading` / `DotLoading` / `ModalMask` 均补了
+真实 schema）。
 
 | components 中写的名字 | 行为 | 应写 |
 |:---|:---|:---|
 | `CheckboxGroup` / `RadioGroup` / `RadioButton` | 复用父组件 metrics | `Checkbox` / `Radio` |
 | `CheckableTag` | 复用 Tag 颜色 / metrics | `Tag` |
-| `Spin` | 复用 Loading 的 `gap` | `Loading`（`size` / `color` 仍用实例参数） |
 | `StatisticCountdown` | 复用 Statistic metrics | `Statistic` |
 | `RangePicker` | 复用 DatePicker 的 picker schema | `DatePicker` |
-| `Form` / `FormItem` / `FormList` / `Image` / `PreviewGroup` / `Svg` / `SimpleLoading` / `DotLoading` / `ModalMask` / `Fullscreen` | 暂无组件级 schema（Phase 2.4 补） | 实例参数或全局 Alias（错误信息给出具体入口） |
 
 - `InputNumber` 自己的 schema 只有 `stepper_width`；`height` / `font_size` / `padding_x`
   等控件几何由内部 `Input` 提供，写 `components={"Input": {...}}`（写 `InputNumber.height`
@@ -580,6 +580,140 @@ SeedTokens(components={
 # 全局排版 / 描边（影响所有消费方）
 SeedTokens(overrides={"line_width": 2, "font_weight_strong": 600})
 ```
+
+#### 6.4.3 Phase 3：剩余组件 token 与公开子集
+
+Phase 3 把 ComponentToken 层从 20 个组件扩到**全部公开组件**：`TOKEN_META` 不再有
+「有 schema 无 meta」的组件，`COMPONENT_METRICS_PENDING` 清空
+（`docs/PLAN_component_token_system.md` Phase 3.1）：
+
+| 层 | Phase 3 落地 |
+|:---|:---|
+| 元数据 | `TOKEN_META` 全量覆盖：显式登记 + `_fill_missing_meta()` 自动补缺（`*_font_size` → font，`*_weight` → internal size，其余 → size）；新增 schema key 不需要两处维护 |
+| 颜色 schema | Checkbox / Radio / Switch / Slider / Rate / Progress / Segmented / Avatar / Badge / Collapse / Divider / Carousel / Empty / Icon / Scrollbar / Skeleton / Breadcrumb / Dropdown / Tooltip / Popover / Splitter（+ `Svg` / `Spin` / `SimpleLoading` / `DotLoading` / `ModalMask`） |
+| 尺寸 / 字号 | 上列组件补圆角 / 描边 / 字号 / 字重 / 内边距；默认值全部在 `_build(theme)` 中由 Alias 派生（零视觉迁移） |
+| 组件读取 | 上列组件改为读 `resolve_component_tokens()`；剩余直读 Alias 只限共享语义（派生字号 / 焦点环 / 圆角几何），由静态预算锁住 |
+| 测试 | [tests/theme/test_component_tokens_phase3.py](../tests/theme/test_component_tokens_phase3.py)：meta 全覆盖 × 覆盖解析 × 读取层 × 主题 / compact / 快照 × raw style × 直读预算 |
+
+**公开 token 表**（颜色 + 尺寸 / 字号；`internal` 列只给组件内部用）：
+
+| 组件 | 颜色 token | 尺寸 / 字号 token（public） | internal |
+|:---|:---|:---|:---|
+| Checkbox | `bg` `border` `border_hover` `check_mark` `checked_bg` `checked_bg_hover` `disabled_bg` `disabled_border` `disabled_mark` `label` `label_disabled` | `border_radius` `border_width` `box_size` `font_size` `label_gap` | — |
+| Radio | `bg` `border` `border_hover` `checked_bg` `checked_bg_hover` `dot` `dot_hover` `disabled_bg` `disabled_border` `disabled_dot` `label` `label_disabled` `button_bg` `button_bg_hover` `button_bg_active` `button_border` `button_text` `button_checked_bg` `button_checked_bg_active` `button_checked_text` `button_disabled_bg` `button_disabled_border` `button_disabled_checked_bg` `button_disabled_text` | `border_radius` `border_width` `dot_size` `font_size` `label_gap` | — |
+| Switch | `track` `track_hover` `track_checked` `track_checked_hover` `thumb` `inner_text` `loading_icon` `label` `label_disabled` | `border_radius` `border_width` `font_size` `height` `label_gap` `thumb_size` `width` | — |
+| Slider | `rail` `track` `thumb_bg` `thumb_border` `mark` `mark_label` `value_text` `disabled_rail` `disabled_thumb` | `font_size` `mark_font_size` `thumb_border_width` `thumb_size` `track_height` `value_gap` `value_text_width` | — |
+| Rate | `star` `star_void` | `border_radius` `border_width` `gap` `star_size` | — |
+| Progress | `bg` `remaining` `text` | `bar_height` `circle_size` `info_gap` `info_pad` | — |
+| Segmented | `track_bg` `track_bg_disabled` `item_hover_bg` `thumb_bg` `thumb_shadow` | `track_border_radius` `item_border_radius` `border_width` + control schema（height / padding）；`font_size` 走 control | — |
+| Avatar | `bg` `text` | `border_radius` `size` | `text_weight` |
+| Badge | `bg` `text` `ring` | `count_size` `dot_size` `font_size` `offset` `padding` `text_width_ratio` | `font_weight` |
+| Collapse | `header_bg` `header_bg_hover` `header_bg_disabled` `header_text` `header_text_disabled` `arrow` `border` | `header_height` `header_font_size` `border_radius` `border_width` `arrow_size` `text_pad_x` 等 | `header_font_weight` |
+| Divider | `line` `title` | `line_width` `title_font_size` `plain_title_font_size` `margin_*` `dash_*` | `title_font_weight` `plain_title_font_weight` |
+| Carousel | `arrow` `arrow_active` `indicator` `indicator_hover` `indicator_active` | `arrow_size` `dot_size_active` `dot_size_inactive` `dot_gap` `indicator_offset` | — |
+| Empty | `bg` `border` `graphic` `description` `details` | `icon_size` `padding` `gap` `description_font_size` `details_font_size` `border_width` `graphic_radius` | `description_weight` `details_weight` |
+| Icon | `color` `hover` `active` | `border_radius` `size` | — |
+| Scrollbar | `thumb` `thumb_hover` `track` | `size` `min_thumb_size` | — |
+| Skeleton | `bg` `row_bg` `control_bg` `highlight` | `title_height` `row_height` `row_gap` `avatar_size` `block_radius` + control schema | — |
+| Breadcrumb | `link` `link_hover` `separator` `last` | `font_size` `line_height` `separator_margin_x` `border_radius` | — |
+| Dropdown | `panel_bg` | `padding` `border_radius` | — |
+| Tooltip | `bg` `text` | `font_size` `padding_h` `padding_v` `min_width` `border_radius` | `font_weight` |
+| Popover | `bg` `text` `divider` | `title_font_size` `content_font_size` `arrow_size` `border_radius` + padding / gap | `title_weight` `content_weight` |
+| Splitter | `bar` `bar_active` `handle` `handle_active` `collapse_bg` `collapse_bg_hover` `collapse_icon` `collapse_icon_hover` | `bar_size` `handle_size` `handle_thickness` `icon_size` `button_size` `border_radius` | — |
+| Svg | `color` | — | — |
+| Spin / SimpleLoading / DotLoading | `color` `mask` | `size` | — |
+| ModalMask | `mask` | — | — |
+
+- **默认来源**：颜色默认值来自 `_component_tokens._STATIC_COLOR_DEFAULTS`（Alias 名或
+  `surface_colors()` 派生）；尺寸 / 字号默认值来自 `_metrics._build(theme)`，默认值与
+  迁移前直读 Alias 完全一致（零视觉迁移）。
+- **状态矩阵组件**（Checkbox / Radio / Switch / Slider / Rate / Progress）仍由组件
+  按状态判定；token 覆盖的是**该状态的目标色**，不会隐式派生别的状态。
+- **显式实例参数优先**：`Checkbox(color=...)` / `Slider(color=...)` / `Switch(active_color=...)`
+  等 typed 参数优先于组件 token；未设置时才读 token。
+- **共享语义仍走 Alias**：`primary` / `error` / `warning` / `white` / `text_*` / `border_*`
+  的跨组件语义读取不要求 token 化；组件专属值已全部有 key。
+- **Picker 家族（DatePicker / TimePicker / RangePicker / Calendar / TimePanel /
+  Cascader / TreeSelect）与 InputNumber**：本轮只补 `TOKEN_META` 覆盖（几何 / 字号），
+  颜色沿用 `Input` / `Select` 组件 token 与共享 `surface_colors` / 语义 Alias
+  （箭头 `text_quaternary`、分隔符等属跨组件共享语义，按 §2.1 边界不单点 token 化）。
+- **Console / PerformanceOverlay**：Console 的颜色入口是 `console_colors(theme,
+  dark_surface=...)` resolver（`bg_code` 深色表面语义）；PerformanceOverlay 是调试
+  浮层（颜色随 `bg_elevated` / 语义色读取，不进用户组件覆盖契约）。
+- **直读预算**：`test_direct_alias_reads_within_budget` 对 Phase 3 迁移文件锁定剩余
+  直读次数（只能减少）；新增直读会失败。
+
+**raw style 颜色入口（Phase 3.2）**：以下绘制期 style 字典接受**语义色名**
+（任意 `Theme` 上 `Color` 类型的 token 名，如 `"primary"` / `"text_secondary"` /
+`"warning_bg"`）或颜色字面量，统一经 `ui/_color.py` 的 `resolve_style_color()`
+解析（跟随主题切换；非法 token 记 warning 并回退默认色）：
+
+| 入口 | 支持的 key |
+|:---|:---|
+| `TableColumn.cell_style` | `color` |
+| `Table.row_classes` / `row_class_name` | `bg_color` |
+| `RowSeriesNumber.style` / `header_style` | `color` |
+| `DescriptionsItem.label_style` / `content_style` | `color`（经 `Text` 的语义名通道） |
+
+#### 6.4.4 antd 组件 token parity（锁定 6.6.8）
+
+parity 数据在 [tests/theme/antd_component_token_map.py](../tests/theme/antd_component_token_map.py)，
+结构校验在 [tests/theme/test_antd_component_token_map.py](../tests/theme/test_antd_component_token_map.py)。
+
+**版本锁定**：
+
+- **token 名称与默认值**：antd **6.6.8**（与 `tests/theme/antd_reference_data.py` 的
+  `ANTD_VERSION` 同一版本）；
+- **视觉规范**（配色 / 字阶 / 间距 / 动效）：[GUIDE_design.md](GUIDE_design.md)，基准
+  antd **6.7.2**；
+- 两套基准分工明确，升级时必须先更新参考数据与 `ANTD_VERSION`，再逐项复核映射表。
+
+**分类（`STATUSES`）**：
+
+| 状态 | 含义 |
+|:---|:---|
+| `covered` | 同名同义，可直接用 `components={...}` 覆盖 |
+| `renamed` | 语义一致、key 名不同（例：antd `footerBg` → `Table.summary_bg`） |
+| `derived` | 本仓无独立 key，由几何 / 另一 token 推导（例：Table 行高由 padding + lineHeight） |
+| `partial` | 只覆盖 antd token 的一部分（例：只覆盖水平 padding） |
+| `missing` | 本仓暂无对应 token |
+| `n/a` | antd token 在本仓渲染模型下不适用（CSS / DOM / 无对应能力） |
+
+**量化（antd 6.6.8，21 个组件 / 183 个代表 token）**：
+
+| 组件 | covered | renamed | derived | partial | missing | n/a |
+|:---|---:|---:|---:|---:|---:|---:|
+| Button | 13 | 0 | 2 | 4 | 5 | 0 |
+| Input | 6 | 0 | 1 | 0 | 2 | 0 |
+| Select | 9 | 0 | 0 | 1 | 4 | 0 |
+| Table | 7 | 3 | 1 | 0 | 8 | 0 |
+| Card | 2 | 1 | 0 | 0 | 4 | 0 |
+| Menu | 7 | 0 | 1 | 1 | 3 | 0 |
+| Tabs | 11 | 1 | 0 | 0 | 1 | 0 |
+| Modal | 4 | 0 | 0 | 0 | 3 | 0 |
+| Drawer | 2 | 1 | 0 | 1 | 1 | 1 |
+| Tag | 3 | 0 | 0 | 0 | 1 | 0 |
+| Alert | 0 | 0 | 0 | 1 | 3 | 0 |
+| Steps | 0 | 1 | 1 | 1 | 2 | 0 |
+| Timeline | 3 | 1 | 0 | 0 | 1 | 0 |
+| Pagination | 4 | 1 | 0 | 0 | 3 | 0 |
+| Checkbox | 0 | 0 | 0 | 0 | 0 | 1 |
+| Progress | 2 | 1 | 1 | 0 | 1 | 0 |
+| Switch | 8 | 0 | 0 | 0 | 0 | 0 |
+| Slider | 8 | 0 | 0 | 1 | 7 | 0 |
+| Segmented | 4 | 0 | 0 | 0 | 3 | 0 |
+| Tooltip | 2 | 0 | 0 | 0 | 0 | 1 |
+| Skeleton | 4 | 2 | 0 | 0 | 0 | 0 |
+| **合计** | **99** | **12** | **7** | **10** | **52** | **3** |
+
+- 可覆盖比例（covered + renamed + derived + partial）**128 / 183 ≈ 70%**，测试锁定
+  下限 60%，防止 parity 表只增 `missing`。
+- 主要 gap：阴影 / 字重（Button）、status 颜色（Input）、选中行悬停（Table）、
+  分档 padding / font（Table / Button）、图标尺寸（Alert / Steps）、hover 色
+  （Menu / Slider / Segmented）。
+- **扩展方式**：在 `COMPONENT_TOKEN_MAP` 增加 `antd_token → (status, target)`；
+  `target` 必须是 `components.<组件>.<key>`（测试会校验 `TOKEN_META`）、
+  `alias:<token>` 或 `instance:<param>`；新增 antd 版本先改 `ANTD_VERSION`。
 
 ### 6.5 语义色使用纪律
 

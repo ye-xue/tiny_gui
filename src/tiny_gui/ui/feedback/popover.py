@@ -8,8 +8,7 @@ from typing import Callable, FrozenSet, Optional, Tuple, Union
 from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
-from .._metrics import popover_metrics
+from .._metrics import popover_metrics, resolve_component_tokens
 from .._single_child import SingleChildPropertyMixin
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..attributes import reactive_attr
@@ -58,10 +57,16 @@ class _PopoverBubble(_AnchoredBubbleBase):
         if not popover.title and not popover.content:
             # 无标题/正文时不占位（旧实现同样不绘制空气泡）
             return (0.0, 0.0)
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Popover")
         padding = popover_metrics()
         width = min(popover.popover_width, max_width)
-        title_h = (t.font_size_lg + padding["title_gap"] + padding["divider_gap"]) if popover.title else 0
+        title_font_size = int(tokens["title_font_size"])
+        content_font_size = int(tokens["content_font_size"])
+        title_h = (
+            title_font_size + padding["title_gap"] + padding["divider_gap"]
+            if popover.title
+            else 0
+        )
         if isinstance(popover.content, Component):
             content_width = max(10.0, width - padding["padding_h"] * 2)
             _, content_h = popover.content.layout(
@@ -69,9 +74,9 @@ class _PopoverBubble(_AnchoredBubbleBase):
             )
         else:
             lines = wrap_text(
-                popover.content, max(10.0, width - padding["padding_h"] * 2), t.font_size_base
+                popover.content, max(10.0, width - padding["padding_h"] * 2), content_font_size
             )
-            content_h = len(lines) * (t.font_size_base + padding["line_spacing"])
+            content_h = len(lines) * (content_font_size + padding["line_spacing"])
         height = title_h + content_h + padding["padding_v"] * 2
         return (width, height)
 
@@ -81,10 +86,10 @@ class _PopoverBubble(_AnchoredBubbleBase):
         content = self._popover.content
         if isinstance(content, Component):
             padding = popover_metrics()
-            t = theme_manager.current_theme
+            tokens = resolve_component_tokens("Popover")
             y = float(padding["padding_v"])
             if self._popover.title:
-                y += t.font_size_lg + padding["title_gap"]
+                y += int(tokens["title_font_size"]) + padding["title_gap"]
             content_width = max(10.0, self.width - padding["padding_h"] * 2)
             content.layout(
                 BoxConstraints.tight(content_width, max(0.0, self.height - y - padding["padding_v"]))
@@ -457,12 +462,12 @@ class Popover(SingleChildPropertyMixin, Component):
         tip_x, tip_y = bubble._arrow_tip_local()
 
         # ✅ antd 语义：Popover 浮层 = colorBgElevated + boxShadow + 圆角 borderRadiusLG
-        t = theme_manager.current_theme
-        bg_color = t.bg_elevated
-        text_color = t.text
-        divider_color = t.border_secondary
+        tokens = resolve_component_tokens("Popover")
+        bg_color = tokens["bg"]
+        text_color = tokens["text"]
+        divider_color = tokens["divider"]
 
-        radius = t.border_radius_lg
+        radius = float(tokens["border_radius"])
 
         path = build_bubble_path(
             context,
@@ -471,7 +476,7 @@ class Popover(SingleChildPropertyMixin, Component):
             tip_x=tip_x,
             tip_y=tip_y,
             side=side,
-            arrow_size=float(self.ARROW_SIZE),
+            arrow_size=float(tokens["arrow_size"]),
             radius=radius,
         )
 
@@ -488,14 +493,15 @@ class Popover(SingleChildPropertyMixin, Component):
         title_gap = padding["title_gap"]
         divider_gap = padding["divider_gap"]
         line_spacing = padding["line_spacing"]
-        content_font_size = t.font_size_base
+        title_font_size = int(tokens["title_font_size"])
+        content_font_size = int(tokens["content_font_size"])
         y_cursor = float(padding_v)
 
         if self.title:
-            title_font = Font(size=t.font_size_lg, weight=theme_manager.current_theme.font_weight_strong)
-            title_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, t.font_size_lg)
+            title_font = Font(size=title_font_size, weight=int(tokens["title_weight"]))
+            title_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, title_font_size)
             context.draw_text(self.title, title_rect, title_font, text_color)
-            y_cursor += t.font_size_lg + title_gap
+            y_cursor += title_font_size + title_gap
 
             context.draw_line(
                 padding_h, y_cursor - divider_gap, pw - padding_h, y_cursor - divider_gap, divider_color, 1
@@ -504,7 +510,7 @@ class Popover(SingleChildPropertyMixin, Component):
         if isinstance(self.content, Component):
             self.content.paint(context)
         else:
-            content_font = Font(size=content_font_size, weight=theme_manager.current_theme.font_weight_normal)
+            content_font = Font(size=content_font_size, weight=int(tokens["content_weight"]))
             lines = wrap_text(self.content, pw - padding_h * 2, content_font_size)
             line_height = content_font_size + line_spacing
             for line in lines:

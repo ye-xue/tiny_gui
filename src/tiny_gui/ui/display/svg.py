@@ -9,8 +9,8 @@ from typing import Any, Dict, List, Optional, Tuple, cast
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
 from .._color import ColorLike
+from .._metrics import resolve_component_tokens
 from ..attributes import color_attr
 from ..core import BoxConstraints, Component
 
@@ -94,10 +94,10 @@ class Svg(Component):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的颜色（未指定时使用主题 text，对齐 antd colorText）。"""
+        """最终生效的颜色（未指定时读组件 token ``color``，默认 ``text``）。"""
         if self.color is not None:
             return self.color
-        return theme_manager.current_theme.text
+        return cast(Color, resolve_component_tokens("Svg")["color"])
 
     @property
     def paths(self) -> List[str]:

@@ -509,6 +509,28 @@ theme_manager.set_theme('light-compact')
 优先级：**实例参数 > 组件覆盖 > size 档位 / 组件 schema 默认**。
 `components` 的未知组件 / key / 类型会抛 `ValueError`。
 
+组件级覆盖覆盖**全部公开组件**（Phase 3 起）：表单状态控件（Checkbox / Radio /
+Switch / Slider / Rate / Progress / Segmented）、展示（Avatar / Badge / Collapse /
+Divider / Carousel / Empty / Icon / Scrollbar / Skeleton）、导航与反馈
+（Breadcrumb / Dropdown / Tooltip / Popover / Splitter）都有稳定的颜色与尺寸
+token key；Picker 家族等以尺寸 / 字号 token 为主（颜色走 Input / Select 的
+共享语义）。例如：
+
+```python
+SeedTokens(components={
+    'Checkbox': {'checked_bg': '#722ed1', 'border_radius': 6},
+    'Tooltip': {'bg': '#1f1f1f', 'text': '#ffffff', 'font_size': 13},
+    'Collapse': {'header_bg': '#fafafa', 'header_bg_hover': '#f5f5f5'},
+})
+```
+
+逐组件 key 表与 antd（6.6.8）对照见
+[GUIDE_implementation_patterns.md §6.4.3 / §6.4.4](https://github.com/ye-xue/tiny_gui/blob/main/docs/GUIDE_implementation_patterns.md#643-phase-3剩余组件-token-与公开子集)。
+
+> raw style 入口（`TableColumn.cell_style` / `Table.row_classes` /
+> `RowSeriesNumber.style` / Descriptions 的 `label_style`）同样接受语义色名：
+> `cell_style=lambda *_: {"color": "primary"}` 会跟随主题切换。
+
 ### 实例级颜色（ColorLike）
 
 所有组件颜色参数统一接受 `Color` 或颜色字面量：`"#RGB"` / `"#RRGGBB"` /

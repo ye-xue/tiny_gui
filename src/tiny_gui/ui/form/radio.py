@@ -3,7 +3,7 @@ Radio 单选按钮组件
 支持单选组，同一组内只能选中一个
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Curves, Font, Rect
 from ...core.events import EventType
@@ -11,10 +11,9 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import radio_metrics
+from .._metrics import radio_metrics, resolve_component_tokens
 from .._semantic_colors import make_variants
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
@@ -476,21 +475,22 @@ class Radio(FocusableMixin, Component):
 
     @property
     def effective_color(self) -> Color:
+        """最终生效的主色（用户值 > 组值 > 组件 token ``checked_bg``）。"""
         if self.color is not None:
             return self.color
         if isinstance(self.parent, RadioGroup) and self.parent.color is not None:
             return self.parent.color
-        return theme_manager.current_theme.primary
+        return cast(Color, resolve_component_tokens("Radio", self._resolve_size())["checked_bg"])
 
     @property
     def effective_hover_color(self) -> Color:
-        """选中态悬停色：自定义主色按 AntD 色板派生，否则 colorPrimaryHover。"""
+        """选中态悬停色：自定义主色按 AntD 色板派生，否则组件 token ``checked_bg_hover``。"""
         theme = theme_manager.current_theme
         if self.color is not None or (
             isinstance(self.parent, RadioGroup) and self.parent.color is not None
         ):
             return make_variants(self.effective_color, theme=theme).hover
-        return surface_colors(theme).border_hover
+        return cast(Color, resolve_component_tokens("Radio", self._resolve_size())["checked_bg_hover"])
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -572,40 +572,52 @@ class Radio(FocusableMixin, Component):
 
     def render(self, context: IGraphicsContext):
         theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Radio", self._resolve_size())
         fs = self.effective_font_size
         if self._effective_button():
-            color = self.effective_color
-            variants = make_variants(color, theme=theme) if self.color is not None else None
-            active_color = variants.active if variants is not None else surface_colors(theme).active
+            has_custom = self.color is not None or (
+                isinstance(self.parent, RadioGroup) and self.parent.color is not None
+            )
+            color = (
+                self.effective_color if has_custom else tokens["button_checked_bg"]
+            )
+            variants = make_variants(self.effective_color, theme=theme) if self.color is not None else None
+            active_color = (
+                variants.active if variants is not None else tokens["button_checked_bg_active"]
+            )
             solid = self.effective_button_style() is RadioButtonStyle.SOLID
             if not self.enabled:
                 # 禁用态仍须可辨选中状态：选中项用更深一档填充，避免与未选中完全相同
-                bg = theme.fill_secondary if self.checked else theme.fill_tertiary
-                border = theme.border_disabled
-                text_color = theme.text_disabled
+                bg = (
+                    tokens["button_disabled_checked_bg"]
+                    if self.checked
+                    else tokens["button_disabled_bg"]
+                )
+                border = tokens["button_disabled_border"]
+                text_color = tokens["button_disabled_text"]
             elif self.checked:
                 if solid:
                     bg = active_color if self._pressed else color
                     border = bg
-                    text_color = theme.white
+                    text_color = tokens["button_checked_text"]
                 else:
-                    bg = theme.fill_tertiary if self._pressed else theme.bg_container
+                    bg = tokens["button_bg_active"] if self._pressed else tokens["button_bg"]
                     border = color
                     text_color = color
             elif self._hovered or self._pressed:
-                bg = theme.fill_tertiary
+                bg = tokens["button_bg_hover"]
                 border = color
                 text_color = color
             else:
-                bg = theme.bg_container
-                border = theme.border
-                text_color = theme.text
+                bg = tokens["button_bg"]
+                border = tokens["button_border"]
+                text_color = tokens["button_text"]
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
                 fill_color=bg,
                 border_color=border,
-                border_width=theme_manager.current_theme.line_width,
-                radius=theme.border_radius_sm,
+                border_width=float(tokens["border_width"]),
+                radius=float(tokens["border_radius"]),
             )
             font = Font(size=fs, weight=theme_manager.current_theme.font_weight_normal)
             _, text_h = context.measure_text(self.text, font)
@@ -624,8 +636,8 @@ class Radio(FocusableMixin, Component):
             self.paint_focus_ring(
                 context,
                 Rect(0, 0, self.width, self.height),
-                radius=theme.border_radius_sm,
-                border_width=theme_manager.current_theme.line_width,
+                radius=float(tokens["border_radius"]),
+                border_width=float(tokens["border_width"]),
             )
             return
 
@@ -638,22 +650,32 @@ class Radio(FocusableMixin, Component):
         cy = dot_y + dot / 2
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_color 已归一化为 Color
-        theme = theme_manager.current_theme
         if not self.enabled:
-            border_color = theme.text_disabled
-            fill_color = theme.fill_tertiary
-            inner_color = theme.text_disabled
+            border_color = tokens["disabled_border"]
+            fill_color = tokens["disabled_bg"]
+            inner_color = tokens["disabled_dot"]
         else:
             # 绘制期插值：未选中 ↔ 选中边框色按 0.2s 进度过渡（antd .2s）
-            on_color = self.effective_hover_color if self._hovered else self.effective_color
-            # 未选中态悬停边框：未指定 color 时用 primary（EP input-border-color-hover = 主色）
-            hover_border = theme.primary if self.color is None and not (
-                isinstance(self.parent, RadioGroup) and self.parent.color is not None
-            ) else color
-            off_border = hover_border if self._hovered else theme.border
+            on_color = (
+                self.effective_hover_color if self._hovered else self.effective_color
+            )
+            # 未选中态悬停边框：未指定 color 时用组件 token border_hover
+            hover_border = (
+                tokens["border_hover"]
+                if self.color is None
+                and not (isinstance(self.parent, RadioGroup) and self.parent.color is not None)
+                else color
+            )
+            off_border = hover_border if self._hovered else tokens["border"]
             border_color = lerp_color(off_border, on_color, self._border_progress.value)
-            fill_color = theme.bg_container
-            inner_color = on_color
+            fill_color = tokens["bg"]
+            # 自绘圆点：默认色读组件 token（dot / dot_hover），自定义 color 走色板派生
+            if self.color is not None or (
+                isinstance(self.parent, RadioGroup) and self.parent.color is not None
+            ):
+                inner_color = on_color
+            else:
+                inner_color = tokens["dot_hover"] if self._hovered else tokens["dot"]
 
         # 局部坐标：外框原点为 (0, dot_y)
         outer_rect = Rect(0, dot_y, dot, dot)
@@ -661,7 +683,7 @@ class Radio(FocusableMixin, Component):
             outer_rect,
             fill_color=fill_color,
             border_color=border_color,
-            border_width=theme_manager.current_theme.line_width,
+            border_width=float(tokens["border_width"]),
             radius=dot / 2,
         )
 
@@ -694,10 +716,10 @@ class Radio(FocusableMixin, Component):
             label_y = (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color = theme_manager.current_theme.text_disabled
+                text_color = tokens["label_disabled"]
             else:
                 # antd 语义：label 文字使用 colorText
-                text_color = theme_manager.current_theme.text
+                text_color = tokens["label"]
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self.text, label_rect, font, text_color)
@@ -706,8 +728,8 @@ class Radio(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(0, 0, self.width, self.height),
-            radius=theme.border_radius_sm,
-            border_width=theme_manager.current_theme.line_width,
+            radius=float(tokens["border_radius"]),
+            border_width=float(tokens["border_width"]),
         )
 
     def on_unmount(self):

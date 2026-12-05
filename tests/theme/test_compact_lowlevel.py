@@ -35,6 +35,8 @@ _DEFAULT_SPLITTER = {
     "handle_thickness": 1,
     "icon_size": 8,
     "button_size": 20,
+    # Phase 3 ComponentToken：折叠按钮圆角（compact 不收缩）
+    "border_radius": 4,
 }
 
 #: compact 收缩值（保持 2px 倍数；1px 线宽除外）
@@ -45,6 +47,7 @@ _COMPACT_SPLITTER = {
     "handle_thickness": 1,
     "icon_size": 6,
     "button_size": 16,
+    "border_radius": 4,
 }
 
 

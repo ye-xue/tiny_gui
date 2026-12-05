@@ -219,7 +219,36 @@ def test_color_schemas_cover_component_fields():
         "PreviewGroup",
         "Fullscreen",
     }
-    assert set(COLOR_SCHEMAS) == phase1 | phase2
+    # Phase 3 扩颜色 schema：剩余组件（表单状态控件 / 展示 / 导航 / 反馈）
+    phase3 = {
+        "Checkbox",
+        "Radio",
+        "Switch",
+        "Slider",
+        "Rate",
+        "Progress",
+        "Segmented",
+        "Avatar",
+        "Badge",
+        "Collapse",
+        "Divider",
+        "Carousel",
+        "Empty",
+        "Icon",
+        "Scrollbar",
+        "Skeleton",
+        "Breadcrumb",
+        "Dropdown",
+        "Tooltip",
+        "Popover",
+        "Splitter",
+        "Svg",
+        "Spin",
+        "SimpleLoading",
+        "DotLoading",
+        "ModalMask",
+    }
+    assert set(COLOR_SCHEMAS) == phase1 | phase2 | phase3
     assert set(COLOR_SCHEMAS["Button"]) == {f.name for f in fields(ButtonColors)}
     assert set(COLOR_SCHEMAS["Tag"]) == {f.name for f in fields(TagColors)}
     assert set(COLOR_SCHEMAS["Alert"]) == {f.name for f in fields(AlertColors)}

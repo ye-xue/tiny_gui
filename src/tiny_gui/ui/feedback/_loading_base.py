@@ -16,14 +16,14 @@ Spinner / SimpleLoading / DotLoading 遵循相同的包装器协议：
 - 可覆盖 ``_indicator_extent()``：无 child 时的指示器占位宽高
 """
 
-from typing import Optional, Tuple
+from typing import Optional, Tuple, cast
 
 from ...core import Color
 from ...core.animation import Animatable
 from ...core.events import EventType
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._color import ColorLike
+from .._metrics import resolve_component_tokens
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..motion import should_animate
@@ -33,7 +33,14 @@ class _LoadingBase(Component, Animatable):
     """Loading 类组件共享基类（包装器协议 + 动画注册 + 布局）。
 
     要求子类提供具体的 ``on_animation_frame`` / ``render`` 实现。
+
+    ``token_component`` 指定读取哪一组 ComponentToken：Spin / SimpleLoading /
+    DotLoading 各自有 ``size`` / ``color`` / ``mask`` schema，默认尺寸与颜色
+    由 ``resolve_component_tokens()`` 派生（主题切换自动跟随）。
     """
+
+    #: 子类覆盖为自身的公开组件名（决定 ComponentToken schema）。
+    token_component: str = "Spin"
 
     # ── 声明式属性（reactive_attr，子类共享）──
     color: Optional[Color] = color_attr(default=None)
@@ -81,17 +88,17 @@ class _LoadingBase(Component, Animatable):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的颜色（None 时回退当前主题 primary，主题切换安全）。"""
+        """最终生效的颜色（None 时读组件 token，默认 ``primary``，主题切换安全）。"""
         if self.color is not None:
             return self.color
-        return theme_manager.current_theme.primary
+        return cast(Color, resolve_component_tokens(self.token_component)["color"])
 
     @property
     def effective_size(self) -> int:
-        """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
+        """最终生效的加载图标尺寸（用户值优先于组件 token ``size``）。"""
         if self.size is not None:
             return int(self.size)
-        return int(theme_manager.current_theme.height_small)
+        return int(resolve_component_tokens(self.token_component)["size"])
 
     @property
     def child(self) -> Optional[Component]:
@@ -152,8 +159,8 @@ class _LoadingBase(Component, Animatable):
         self.request_repaint()
 
     def _mask_color(self) -> Color:
-        """加载遮罩颜色：默认 ``bg_mask`` 原值，显式覆盖时按其 alpha 缩放。"""
-        mask = theme_manager.current_theme.bg_mask
+        """加载遮罩颜色：默认读组件 token ``mask``（``bg_mask``），显式覆盖时按其 alpha 缩放。"""
+        mask = cast(Color, resolve_component_tokens(self.token_component)["mask"])
         if self._overlay_opacity is None:
             return mask
         return mask.with_alpha(max(0, min(255, int(255 * self._overlay_opacity))))

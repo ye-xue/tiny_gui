@@ -1,5 +1,55 @@
 # Changelog
 
+## 未发布 — ComponentToken Phase 3（全量铺开与治理，2026-12-05）
+
+对应 `docs/PLAN_component_token_system.md` Phase 3；默认视觉不变（零视觉迁移），
+无破坏性 API 变化。
+
+### 3.1 剩余组件迁移（全组件覆盖）
+
+- `TOKEN_META` 覆盖**全部** metrics / 颜色 schema 组件：新增
+  `_fill_missing_meta()` 自动补缺（`*_font_size` → font、`*_weight` → internal
+  size、其余 → size），新增 schema key 不需要两处维护。
+  `COMPONENT_METRICS_PENDING` 清空：`Svg` / `Spin` / `SimpleLoading` /
+  `DotLoading` / `ModalMask` 补真实 schema（`svg` / `spin` / `simple_loading` /
+  `dot_loading` / `modal_mask`）；`Spin` 不再别名到 `Loading`。
+- 26 个组件补齐组件级颜色 / 尺寸 / 字号 token 并改为读 `resolve_component_tokens()`：
+  Checkbox / Radio / Switch / Slider / Rate / Progress / Segmented / Avatar /
+  Badge / Collapse / Divider / Carousel / Empty / Icon / Scrollbar / Skeleton /
+  Breadcrumb / Dropdown / Tooltip / Popover / Splitter / Svg / Spin /
+  SimpleLoading / DotLoading / ModalMask。逐组件 key 表见 GUIDE §6.4.3。
+- 直读 Alias 预算（棘轮）：Phase 3 迁移文件剩余直读只限共享语义
+  （派生字号 / 焦点环 / 圆角几何），由 `test_direct_alias_reads_within_budget`
+  锁定，新增直读会失败。
+
+### 3.2 raw style 语义色
+
+- 新增 `ui/_color.py::resolve_style_color()`：`TableColumn.cell_style` /
+  `Table.row_classes` / `RowSeriesNumber.style` / `header_style` 的颜色字段
+  接受颜色字面量或**主题 token 名**（`"primary"` / `"text_secondary"` /
+  `"warning_bg"` …），绘制期解析、跟随主题；非法 token 记 warning 并回退默认色，
+  不再中断整帧绘制。Descriptions 的 `label_style` / `content_style` 继续经
+  `Text` 的语义名通道。
+
+### 3.3 antd parity（锁定 6.6.8）
+
+- 新增 `tests/theme/antd_component_token_map.py`：21 个组件 / 183 个代表
+  antd 组件 token → 本仓 key 的映射与分类（covered / renamed / derived /
+  partial / missing / n/a）；新增
+  `tests/theme/test_antd_component_token_map.py` 做结构与覆盖率校验
+  （整体可覆盖 128/183 ≈ 70%，下限 60%）。
+- **版本锁定**：token 名称与默认值锁 antd **6.6.8**（与
+  `antd_reference_data.ANTD_VERSION` 一致）；视觉规范仍以 GUIDE_design
+  （6.7.2）为准。分工见 GUIDE §6.4.4。
+
+### 3.4 文档 / 3.6 门禁
+
+- AGENTS §6 补充 ComponentToken 全覆盖 / raw style / antd parity 契约；
+  GUIDE §6.4.3 / §6.4.4 增加 Phase 3 逐组件 token 表与 parity 量化；
+  README 主题章节补充全组件覆盖示例。
+- 质量门禁：ruff 0 / mypy 0 / pytest 全绿。另做一次性新旧树绘制调用差分
+  （22 组件 × light / dark / compact，0 差异），确认默认视觉零迁移。
+
 ## 未发布 — ComponentToken Phase 0（正确性收口，2026-12-05）
 
 - `SeedTokens(components=...)` 校验改为按**组件实际消费的 schema 并集**

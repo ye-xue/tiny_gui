@@ -138,7 +138,7 @@ class TestNonCompactBaseline:
         assert metrics["separator_margin_x"] == _BREADCRUMB_BASELINE["separator_margin_x"]
 
     def test_dropdown_baseline_unchanged(self, default_theme):
-        assert dropdown_metrics() == {"padding": 4}
+        assert dropdown_metrics() == {"padding": 4, "border_radius": 8}
 
 
 # ==================== compact 收缩 ====================

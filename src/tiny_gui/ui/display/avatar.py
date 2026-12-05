@@ -4,15 +4,14 @@ Avatar 头像组件
 """
 
 import os
-from typing import Optional, Tuple, Union
+from typing import Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext, ImageDrawResult
 from ...theme import theme_manager
 from .._color import ColorLike, coerce_color
-from .._metrics import avatar_metrics
-from .._semantic_colors import resolve_color
+from .._metrics import avatar_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import AvatarShape, ComponentSize
@@ -136,8 +135,11 @@ class Avatar(Component):
         """最终生效的头像尺寸（数值优先；枚举/字符串按 size 档位取主题值）。"""
         if isinstance(self._size, (int, float)):
             return int(self._size)
-        tier = self._size if isinstance(self._size, ComponentSize) else ComponentSize.MEDIUM
-        return avatar_metrics(tier)["size"]
+        return avatar_metrics(self._resolve_size_tier())["size"]
+
+    def _resolve_size_tier(self) -> ComponentSize:
+        """组件尺寸档位（数值尺寸按 MEDIUM 档取 token 默认值）。"""
+        return self._size if isinstance(self._size, ComponentSize) else ComponentSize.MEDIUM
 
     def __init__(
         self,
@@ -181,13 +183,17 @@ class Avatar(Component):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的背景色（用户值优先于默认主色）。"""
-        return resolve_color(self.color, default_token="primary")
+        """最终生效的背景色（用户值优先于组件 token ``bg``）。"""
+        if self.color is not None:
+            return self.color
+        return cast(Color, resolve_component_tokens("Avatar", self._resolve_size_tier())["bg"])
 
     @property
     def effective_text_color(self) -> Color:
-        """最终生效的文字色（用户值优先于默认白色）。"""
-        return resolve_color(self.text_color, default_token="white")
+        """最终生效的文字色（用户值优先于组件 token ``text``）。"""
+        if self.text_color is not None:
+            return self.text_color
+        return cast(Color, resolve_component_tokens("Avatar", self._resolve_size_tier())["text"])
 
     @property
     def effective_font_size(self) -> int:
@@ -295,8 +301,13 @@ class Avatar(Component):
         return context.draw_image(self.src, img_rect)
 
     def render(self, context: IGraphicsContext):
+        tokens = resolve_component_tokens("Avatar", self._resolve_size_tier())
         s = min(self.width, self.height)
-        radius = s / 2 if self.shape is AvatarShape.CIRCLE else theme_manager.current_theme.border_radius_sm
+        radius = (
+            s / 2
+            if self.shape is AvatarShape.CIRCLE
+            else float(tokens["border_radius"])
+        )
 
         if self._src_usable():
             result = self._draw_avatar_image(context, s)
@@ -319,7 +330,7 @@ class Avatar(Component):
         if self.text:
             display_char = self.text[0]
             font_size = self.effective_font_size
-            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_strong)
+            font = Font(size=font_size, weight=int(tokens["text_weight"]))
             text_color = self.effective_text_color
 
             tw, th = (

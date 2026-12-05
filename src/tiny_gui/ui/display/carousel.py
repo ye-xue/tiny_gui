@@ -19,7 +19,7 @@ from .._focus_ring import (
     unregister_focusable,
 )
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import carousel_metrics
+from .._metrics import carousel_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..motion import animation_manager_of, motion_curve, should_animate
@@ -672,16 +672,13 @@ class Carousel(FocusableMixin, Component):
 
     def _render_arrows(self, context: IGraphicsContext):
         # antd 语义：箭头为白色（悬停不透明，常规半透明），叠加在图片上
-        left_color = (
-            theme_manager.current_theme.white
-            if self._hovered_arrow == "left"
-            else theme_manager.current_theme.white.with_alpha(160)
-        )
-        right_color = (
-            theme_manager.current_theme.white
-            if self._hovered_arrow == "right"
-            else theme_manager.current_theme.white.with_alpha(160)
-        )
+        tokens = resolve_component_tokens("Carousel")
+        left_active = self._hovered_arrow == "left"
+        right_active = self._hovered_arrow == "right"
+        left_base = tokens["arrow_active"] if left_active else tokens["arrow"]
+        right_base = tokens["arrow_active"] if right_active else tokens["arrow"]
+        left_color = left_base if left_active else left_base.with_alpha(160)
+        right_color = right_base if right_active else right_base.with_alpha(160)
         self._arrow_left.color = left_color
         self._arrow_right.color = right_color
         self._arrow_left.paint(context)
@@ -691,6 +688,7 @@ class Carousel(FocusableMixin, Component):
         n = len(self._items)
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         metrics = carousel_metrics()
+        tokens = resolve_component_tokens("Carousel")
         start_x, indicator_y, dot_size_active, gap = self._indicator_geometry()
         dot_size_inactive = float(metrics["dot_size_inactive"])
 
@@ -699,11 +697,12 @@ class Carousel(FocusableMixin, Component):
             is_hovered = i == self._hovered_indicator
 
             if is_active:
-                dot_color = theme_manager.current_theme.white
+                dot_color = tokens["indicator_active"]
                 dot_size = dot_size_active
             else:
                 alpha = 200 if is_hovered else 120
-                dot_color = theme_manager.current_theme.white.with_alpha(alpha)
+                dot_base = tokens["indicator_hover"] if is_hovered else tokens["indicator"]
+                dot_color = dot_base.with_alpha(alpha)
                 dot_size = dot_size_inactive
 
             cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2

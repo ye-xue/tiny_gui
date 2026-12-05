@@ -15,8 +15,7 @@ from typing import TYPE_CHECKING, Any, Mapping, Optional, Tuple, Union, cast
 from ...core import Color, Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
-from .._metrics import avatar_metrics, control_metrics, skeleton_metrics
+from .._metrics import avatar_metrics, control_metrics, resolve_component_tokens, skeleton_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import AvatarShape, ButtonShape, ComponentSize
@@ -260,9 +259,9 @@ class _SkeletonScan:
 
     # ── 绘制（基色 + 扫光带）──
 
-    def _block_color(self, token: str = "fill") -> Color:
-        """占位块基色（render 时动态读主题，主题切换安全）。"""
-        return cast(Color, getattr(theme_manager.current_theme, token))
+    def _block_color(self, token: str = "bg") -> Color:
+        """占位块基色（render 时动态读组件 token，主题切换安全）。"""
+        return cast(Color, resolve_component_tokens("Skeleton")[token])
 
     def _draw_block(
         self,
@@ -273,7 +272,7 @@ class _SkeletonScan:
         h: float,
         *,
         radius: Optional[float] = None,
-        token: str = "fill",
+        token: str = "bg",
     ) -> None:
         """绘制占位块：基色圆角矩形 + （active 时）clip 到圆角的渐变扫光带。"""
         if w <= 0 or h <= 0:
@@ -302,7 +301,7 @@ class _SkeletonScan:
         left = x - band_w + self._scan_progress() * (w + band_w)
         if left >= x + w or left + band_w <= x:
             return
-        highlight = base.mix(theme_manager.current_theme.white, _SCAN_HIGHLIGHT_WEIGHT)
+        highlight = base.mix(resolve_component_tokens("Skeleton")["highlight"], _SCAN_HIGHLIGHT_WEIGHT)
         transparent = highlight.with_alpha(0)
         path = context.create_path()
         try:
@@ -556,7 +555,7 @@ class SkeletonNode(_SkeletonPart):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        self._draw_block(context, 0, 0, self.width, self.height, token="bg_container")
+        self._draw_block(context, 0, 0, self.width, self.height, token="control_bg")
         if self._child is not None:
             self._child.paint(context)
 

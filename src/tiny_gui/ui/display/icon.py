@@ -3,7 +3,7 @@ Icon 图标组件
 支持文本图标（emoji/unicode）和 SVG 图标（通过 Svg 子组件）
 """
 
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -14,7 +14,7 @@ from ...theme import theme_manager
 from .._color import ColorLike, coerce_color
 from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import icon_metrics
+from .._metrics import icon_metrics, resolve_component_tokens
 from ..core import BoxConstraints, Component
 from .svg import Svg
 
@@ -150,11 +150,11 @@ class Icon(FocusableMixin, Component):
         """
         if self._color is not None or not self._hit_expanded():
             return None
-        theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Icon")
         if self._pressed:
-            return theme.primary_hover
+            return cast(Color, tokens["active"])
         if self._hovered:
-            return theme.primary
+            return cast(Color, tokens["hover"])
         return None
 
     def _render_text_color(self) -> Color:
@@ -272,10 +272,10 @@ class Icon(FocusableMixin, Component):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的颜色（未指定时使用主题 text，对齐 antd colorText）。"""
+        """最终生效的颜色（未指定时读组件 token ``color``，默认 ``text``）。"""
         if self._color is not None:
             return self._color
-        return theme_manager.current_theme.text
+        return cast(Color, resolve_component_tokens("Icon")["color"])
 
     # ==================== SVG 委托属性 ====================
 
@@ -358,7 +358,7 @@ class Icon(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(0, 0, self.width, self.height),
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=float(resolve_component_tokens("Icon")["border_radius"]),
             border_width=theme_manager.current_theme.line_width,
         )
 

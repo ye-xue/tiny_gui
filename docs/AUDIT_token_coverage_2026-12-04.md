@@ -1,5 +1,12 @@
 # 组件 token 覆盖审计（2026-12-04，rev2）
 
+> **状态更新（2026-12-05，Phase 3 完成后回填）**：本审计的 P0–P2 缺口已由
+> [PLAN_component_token_system.md](PLAN_component_token_system.md) Phase 0–3 收口：
+> 颜色 schema 从 4 个扩到全部公开组件、`components` 覆盖入口统一、raw style 接受
+> 语义色名、antd parity 基线（6.6.8）建立；逐组件 token 表见
+> [GUIDE_implementation_patterns.md §6.4.3 / §6.4.4](GUIDE_implementation_patterns.md#643-phase-3剩余组件-token-与公开子集)。
+> 下文保留审计时点的快照与量化，不再逐项更新。
+
 > 审计对象：`src/tiny_gui/ui/**`（0.20.0 工作树），含 public 组件、overlay、services 视图、layout / effects。
 > 审计方式：AST 去 docstring 后扫描 + `_metrics.py` / `_component_tokens.py` 反射对照 + 构造函数参数盘点 + validator 实测 + 测试用例盘点。
 > 口径：只统计 render / layout / 构建路径中的视觉值；0 值重置、透明色、主题色派生 alpha、尺寸派生几何（如 `size / 2`）、平台定位几何不计。

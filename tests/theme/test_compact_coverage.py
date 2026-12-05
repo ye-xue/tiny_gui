@@ -164,8 +164,10 @@ def test_metrics_keys_stable_across_themes(default_theme, compact_theme):
     """compact 只替换值，保持 schema 声明的 key 集合不变。"""
     assert set(console_metrics()) == set(_SCHEMA_KEYS["console"])
     assert set(perf_overlay_metrics()) == set(_SCHEMA_KEYS["perf_overlay"])
-    assert set(empty_metrics()) == set(_SCHEMA_KEYS["empty"]) == {"icon_size", "padding"}
-    assert set(icon_metrics()) == set(_SCHEMA_KEYS["icon"]) == {"size"}
+    # Phase 3：Empty 补了图形 / 文案几何与字号 token，key 集合仍以 schema 为唯一来源
+    assert set(empty_metrics()) == set(_SCHEMA_KEYS["empty"])
+    assert {"icon_size", "padding", "gap", "description_font_size"} <= set(empty_metrics())
+    assert set(icon_metrics()) == set(_SCHEMA_KEYS["icon"]) == {"size", "border_radius"}
     assert set(grid_view_metrics()) == set(_SCHEMA_KEYS["grid_view"]) == {"spacing", "run_spacing"}
 
 

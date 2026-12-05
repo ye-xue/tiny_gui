@@ -3,15 +3,14 @@ Tooltip 文字提示组件
 鼠标悬停时显示提示信息
 """
 
-from typing import FrozenSet, List, Optional, Tuple, Union
+from typing import FrozenSet, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
 from .._color import ColorLike, coerce_color
-from .._metrics import tooltip_metrics
+from .._metrics import resolve_component_tokens, tooltip_metrics
 from .._single_child import SingleChildPropertyMixin
 from .._trigger_modes import TriggerSelection, normalize_trigger_modes
 from ..attributes import reactive_attr
@@ -334,21 +333,21 @@ class Tooltip(SingleChildPropertyMixin, Component):
     def effective_color(self) -> Color:
         if self.bg_color is not None:
             return self.bg_color
-        # antd 语义：Tooltip 背景 = colorBgSpotlight
-        return theme_manager.current_theme.bg_spotlight
+        # antd 语义：Tooltip 背景 = colorBgSpotlight（组件 token ``bg``）
+        return cast(Color, resolve_component_tokens("Tooltip")["bg"])
 
     @property
     def effective_text_color(self) -> Color:
         if self.text_color is not None:
             return self.text_color
-        return theme_manager.current_theme.white
+        return cast(Color, resolve_component_tokens("Tooltip")["text"])
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        """最终生效的字体大小（用户值优先于组件 token ``font_size``）。"""
         if self.font_size is not None:
             return self.font_size
-        return theme_manager.current_theme.font_size_sm
+        return int(resolve_component_tokens("Tooltip")["font_size"])
 
     @property
     def effective_padding_h(self) -> int:
@@ -613,7 +612,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
         font_size = self.effective_font_size
         # 行高：font-size 12px → line-height 20px（≈1.67）
         line_height = max(font_size * 1.5, font_size + 6)
-        font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
+        font = Font(size=font_size, weight=int(resolve_component_tokens("Tooltip")["font_weight"]))
 
         # 视口允许的最大内容宽度（不含 padding）
         viewport_max = self._get_viewport_max_width()
@@ -686,7 +685,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
         arrow_x, arrow_y = bubble._arrow_tip_local()
         bg_color = self.effective_color
         text_color = self.effective_text_color
-        radius = theme_manager.current_theme.border_radius_sm
+        radius = float(resolve_component_tokens("Tooltip")["border_radius"])
 
         path = build_bubble_path(
             context,
@@ -707,7 +706,10 @@ class Tooltip(SingleChildPropertyMixin, Component):
         if self.component is not None:
             self.component.paint(context)
             return
-        font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
+        font = Font(
+            size=self.effective_font_size,
+            weight=int(resolve_component_tokens("Tooltip")["font_weight"]),
+        )
         lines = self._tooltip_lines if self._tooltip_lines else [self.title]
         # 行高与 _measure_tooltip 保持一致
         font_size = self.effective_font_size

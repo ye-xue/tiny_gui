@@ -145,10 +145,24 @@ class TestMultiSchemaConsumption:
 
 def test_audit_component_names_are_all_explicitly_resolved():
     # Phase 2.4 补齐 Form / FormItem / FormList / Image / PreviewGroup / Fullscreen
-    # 的组件级 schema 后，这些名字从「别名 / 待补」清单移出，由真实 schema 接受。
+    # 的组件级 schema；Phase 3 补齐 Svg / Spin / SimpleLoading / DotLoading /
+    # ModalMask。审计的 17 个名字现在要么有真实 schema，要么给出明确父名。
     phase2_supported = {"Form", "FormItem", "FormList", "Image", "PreviewGroup", "Fullscreen"}
+    phase3_supported = {"Svg", "Spin", "SimpleLoading", "DotLoading", "ModalMask"}
     resolved = set(COMPONENT_METRICS_ALIASES) | set(COMPONENT_METRICS_PENDING)
-    assert resolved == _AUDIT_NAMES - phase2_supported
+    assert resolved == _AUDIT_NAMES - phase2_supported - phase3_supported
+
+
+def test_no_pending_component_names_left():
+    """Phase 3 收口：所有公开组件都有组件级 schema（不再有 PENDING 名单）。"""
+    assert COMPONENT_METRICS_PENDING == {}
+
+
+@pytest.mark.parametrize(
+    "component", sorted({"Svg", "Spin", "SimpleLoading", "DotLoading", "ModalMask"})
+)
+def test_phase3_component_names_accept_overrides(component):
+    validate_component_overrides({component: {}})
 
 
 @pytest.mark.parametrize(("alias", "parent"), sorted(COMPONENT_METRICS_ALIASES.items()))

@@ -14,7 +14,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds
-from .._metrics import control_metrics, segmented_metrics
+from .._metrics import control_metrics, resolve_component_tokens, segmented_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.text import Text
@@ -442,22 +442,15 @@ class Segmented(FocusableMixin, Component):
     def render(self, context: IGraphicsContext):
         if not self._items:
             return
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Segmented", self._size)
         metrics = segmented_metrics(self._size)
         # antd：轨道圆角按 size 档（sm=borderRadiusSM / md=borderRadius / lg=borderRadiusLG），
         # 选项 / thumb 低一档（sm=borderRadiusXS / md=borderRadiusSM / lg=borderRadius）。
-        if self._size is ComponentSize.SMALL:
-            track_radius = float(t.border_radius_sm)
-            item_radius = float(t.border_radius_xs)
-        elif self._size is ComponentSize.LARGE:
-            track_radius = float(t.border_radius_lg)
-            item_radius = float(t.border_radius)
-        else:
-            track_radius = float(t.border_radius)
-            item_radius = float(t.border_radius_sm)
+        track_radius = float(tokens["track_border_radius"])
+        item_radius = float(tokens["item_border_radius"])
 
-        # 轨道：禁用时降一档为 fill_quaternary（与正常/悬停态可辨，仍读主题 token）
-        track_color = t.fill_quaternary if self.disabled else t.fill_tertiary
+        # 轨道：禁用时降一档为 fill_quaternary（与正常/悬停态可辨，仍读组件 token）
+        track_color = tokens["track_bg_disabled"] if self.disabled else tokens["track_bg"]
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height), fill_color=track_color, radius=track_radius
         )
@@ -467,7 +460,7 @@ class Segmented(FocusableMixin, Component):
             if not option.disabled and self._hover_index != self._index_of(self._value):
                 hx, hy, hw, hh = self._item_rects[self._hover_index]
                 context.draw_rectangle(
-                    Rect(hx, hy, hw, hh), fill_color=t.fill_secondary, radius=item_radius
+                    Rect(hx, hy, hw, hh), fill_color=tokens["item_hover_bg"], radius=item_radius
                 )
 
         thumb = self._current_thumb()
@@ -477,11 +470,11 @@ class Segmented(FocusableMixin, Component):
             ph = self.height - 2 * py
             context.draw_rectangle(
                 Rect(thumb_x, py + 1, thumb_w, ph),
-                fill_color=t.shadow_light_color,
+                fill_color=tokens["thumb_shadow"],
                 radius=item_radius,
             )
             context.draw_rectangle(
-                Rect(thumb_x, py, thumb_w, ph), fill_color=t.bg_container, radius=item_radius
+                Rect(thumb_x, py, thumb_w, ph), fill_color=tokens["thumb_bg"], radius=item_radius
             )
 
         for entry in self._items:
@@ -494,7 +487,7 @@ class Segmented(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=track_radius,
-            border_width=theme_manager.current_theme.line_width,
+            border_width=float(tokens["border_width"]),
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

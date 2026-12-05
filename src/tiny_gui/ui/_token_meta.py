@@ -8,10 +8,14 @@
 - **public key 是契约**，internal key 只给组件内部使用；
 - 新增公开 key 必须同时补 ``TOKEN_META`` 与测试
   （``tests/theme/test_component_tokens_phase1.py`` /
-  ``test_component_tokens_phase2.py``）；
+  ``test_component_tokens_phase2.py`` / ``test_component_tokens_phase3.py``）；
 - 颜色 key 从 ``COLOR_SCHEMAS`` 自动派生（单一来源），尺寸 / 字号 / 枚举在本模块
   显式登记；迁移期校验器仍接受 schema 全量 key（``public=False`` 仅作标注，
-  不拒绝覆盖），收紧到 ``public`` 子集留给后续批次。
+  不拒绝覆盖），收紧到 ``public`` 子集留给后续批次；
+- **Phase 3 起全覆盖**：显式登记表之外的组件由 ``_fill_missing_meta()`` 按
+  schema key 的命名自动分类（``*_font_size`` → font，``*_weight`` → internal
+  size，其余 → size）。所有公开组件都不再有「有 schema 无 meta」的缺口，
+  新增 schema key 也无需两处维护。
 """
 
 from dataclasses import dataclass
@@ -76,8 +80,9 @@ def _meta_map(
 
 #: 组件 → token key → 元数据。
 #:
-#: Phase 1 pilot + Phase 2 高价值组件全量登记；其余组件的 schema key 在后续批次
-#: 登记（校验器仍接受其全量 schema，迁移期）。
+#: Phase 1 pilot + Phase 2 高价值组件全量登记；Phase 3 起其余组件的 schema key
+#: 由 ``_fill_missing_meta()`` 自动补齐（见文件头），因此本表只需要维护
+#: 「需要人工决定 public / stability」的 key。
 TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
     "Button": _meta_map(
         "Button",
@@ -461,6 +466,45 @@ TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
     ),
     "Fullscreen": _meta_map("Fullscreen", sizes=("close_size", "corner_margin")),
 }
+
+
+def _auto_meta(key: str) -> TokenMeta:
+    """未显式登记 key 的自动分类（Phase 3 全覆盖兜底）。
+
+    规则只依赖 key 命名（与既有 schema 命名规范一致）：
+
+    - ``*_font_size`` → ``font``；
+    - ``*_weight`` → ``size`` 且 ``public=False``（字重是组件内部排版细节）；
+    - 其余 → ``size``。
+
+    显式登记（``TOKEN_META`` 字面量 / ``_meta_map``）始终优先：自动层只补缺，
+    不会覆盖人工标注的 ``public`` / ``stability``。
+    """
+    if key.endswith("font_size"):
+        return _font()
+    if key.endswith("weight"):
+        return _size(public=False)
+    return _size()
+
+
+def _fill_missing_meta() -> None:
+    """为全部 metrics / 颜色 schema key 补齐 ``TOKEN_META``（Phase 3 全覆盖）。
+
+    延迟到函数内 import ``_metrics``：``_metrics`` 在导入期不反向依赖本模块，
+    这里追加依赖仍保持单向（``_token_meta`` → ``_metrics`` / ``_component_tokens``）。
+    """
+    from ._metrics import _SCHEMA_KEYS, COMPONENT_METRICS_SCHEMAS
+
+    for component, schemas in COMPONENT_METRICS_SCHEMAS.items():
+        meta = TOKEN_META.setdefault(component, {})
+        for key in COLOR_SCHEMAS.get(component, ()):
+            meta.setdefault(key, _color())
+        for schema_name in schemas:
+            for key in _SCHEMA_KEYS[schema_name]:
+                meta.setdefault(key, _auto_meta(key))
+
+
+_fill_missing_meta()
 
 
 def token_meta(component: str, key: str) -> TokenMeta:

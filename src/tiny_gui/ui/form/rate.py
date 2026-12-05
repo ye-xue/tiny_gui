@@ -5,7 +5,7 @@ Rate 评分组件
 
 import builtins
 import math
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -15,8 +15,7 @@ from ...theme import theme_manager
 from .._color import ColorLike
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import rate_metrics
-from .._semantic_colors import resolve_color
+from .._metrics import rate_metrics, resolve_component_tokens
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
@@ -192,13 +191,17 @@ class Rate(FocusableMixin, Component):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的星星颜色（用户值优先于主题 warning）。"""
-        return resolve_color(self.color, default_token="warning")
+        """最终生效的星星颜色（用户值优先于组件 token ``star``）。"""
+        if self.color is not None:
+            return self.color
+        return cast(Color, resolve_component_tokens("Rate", self.size)["star"])
 
     @property
     def effective_void_color(self) -> Color:
-        """最终生效的未选中星星颜色（用户值优先于主题 fill）。"""
-        return resolve_color(self.void_color, default_token="fill")
+        """最终生效的未选中星星颜色（用户值优先于组件 token ``star_void``）。"""
+        if self.void_color is not None:
+            return self.void_color
+        return cast(Color, resolve_component_tokens("Rate", self.size)["star_void"])
 
     # ==================== 动效：hover 缩放 / 星色过渡（绘制期） ====================
 
@@ -408,11 +411,12 @@ class Rate(FocusableMixin, Component):
                     context.restore()
 
         # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
+        tokens = resolve_component_tokens("Rate", self.size)
         self.paint_focus_ring(
             context,
             Rect(0, 0, self.width, self.height),
-            radius=theme_manager.current_theme.border_radius_sm,
-            border_width=theme_manager.current_theme.line_width,
+            radius=float(tokens["border_radius"]),
+            border_width=float(tokens["border_width"]),
         )
 
     def find_component_at(self, x: float, y: float):

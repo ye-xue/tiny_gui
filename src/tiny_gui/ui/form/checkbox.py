@@ -4,7 +4,7 @@ Checkbox 复选框组件
 支持 CheckboxGroup 组管理（值列表、样式级联、全选联动）
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Curve, Curves, Font, Rect
 from ...core.events import EventType
@@ -12,10 +12,9 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import checkbox_metrics
+from .._metrics import checkbox_metrics, resolve_component_tokens
 from .._semantic_colors import make_variants
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
@@ -531,22 +530,22 @@ class Checkbox(FocusableMixin, Component):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的主色（用户值 > 组值 > 主题 primary）。"""
+        """最终生效的主色（用户值 > 组值 > 组件 token ``checked_bg``）。"""
         if self.color is not None:
             return self.color
         if isinstance(self.parent, CheckboxGroup) and self.parent.color is not None:
             return self.parent.color
-        return theme_manager.current_theme.primary
+        return cast(Color, resolve_component_tokens("Checkbox", self._resolve_size())["checked_bg"])
 
     @property
     def effective_hover_color(self) -> Color:
-        """选中态悬停色：自定义主色按 AntD 色板派生，否则 colorPrimaryHover。"""
+        """选中态悬停色：自定义主色按 AntD 色板派生，否则组件 token ``checked_bg_hover``。"""
         theme = theme_manager.current_theme
         if self.color is not None or (
             isinstance(self.parent, CheckboxGroup) and self.parent.color is not None
         ):
             return make_variants(self.effective_color, theme=theme).hover
-        return surface_colors(theme).border_hover
+        return cast(Color, resolve_component_tokens("Checkbox", self._resolve_size())["checked_bg_hover"])
 
     @property
     def effective_box_size(self) -> int:
@@ -631,32 +630,35 @@ class Checkbox(FocusableMixin, Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        tokens = resolve_component_tokens("Checkbox", self._resolve_size())
         box = self.effective_box_size
         box_y = (self.height - box) / 2
         # 局部坐标：方框原点为 (0, box_y)
         box_rect = Rect(0, box_y, box, box)
 
-        # antd 语义：复选框圆角使用 borderRadiusSM
-        border_radius = theme_manager.current_theme.border_radius_sm
+        # antd 语义：复选框圆角走组件 token（默认 borderRadiusSM）
+        border_radius = float(tokens["border_radius"])
+        border_width = float(tokens["border_width"])
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例；self.effective_color 已归一化为 Color
-        theme = theme_manager.current_theme
-        white = theme.white
+        white = tokens["check_mark"]
         theme_color = self.effective_color
         if not self.enabled:
-            bg_color = theme.fill_tertiary
-            border_color = theme.text_disabled
-            check_color = theme.text_disabled
+            bg_color = tokens["disabled_bg"]
+            border_color = tokens["disabled_border"]
+            check_color = tokens["disabled_mark"]
         else:
             # 绘制期插值：未选中目标态 ↔ 选中目标态按框底色进度过渡（0.3s）；
             # mark 颜色为 white（未选中时不绘制 mark）。
             color = self.effective_hover_color if self._hovered else theme_color
-            # 未选中态悬停边框：未指定 color（含组级 color）时用 primary
+            # 未选中态悬停边框：未指定 color（含组级 color）时用组件 token border_hover
             group_has_color = isinstance(self.parent, CheckboxGroup) and self.parent.color is not None
-            hover_border = theme.primary if self.color is None and not group_has_color else theme_color
-            off_border = hover_border if self._hovered else theme.border
+            hover_border = (
+                tokens["border_hover"] if self.color is None and not group_has_color else theme_color
+            )
+            off_border = hover_border if self._hovered else tokens["border"]
             progress = self._bg.value
-            bg_color = lerp_color(theme.bg_container, color, progress)
+            bg_color = lerp_color(tokens["bg"], color, progress)
             border_color = lerp_color(off_border, color, progress)
             check_color = white
 
@@ -664,7 +666,7 @@ class Checkbox(FocusableMixin, Component):
             box_rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=theme_manager.current_theme.line_width,
+            border_width=border_width,
             radius=border_radius,
         )
 
@@ -684,10 +686,10 @@ class Checkbox(FocusableMixin, Component):
             label_y = (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color = theme.text_disabled
+                text_color = tokens["label_disabled"]
             else:
                 # antd 语义：label 文字使用 colorText
-                text_color = theme.text
+                text_color = tokens["label"]
 
             label_rect = Rect(label_x, label_y, self.width - box - label_gap, text_height)
             context.draw_text(self.text, label_rect, font, text_color)
@@ -697,7 +699,7 @@ class Checkbox(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=border_radius,
-            border_width=theme_manager.current_theme.line_width,
+            border_width=border_width,
         )
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color, scale: float = 1.0):

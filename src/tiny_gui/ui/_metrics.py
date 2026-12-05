@@ -169,6 +169,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "line_width",
         "dash_on",
         "dash_off",
+        # Phase 3 ComponentToken：标题字号 / 字重（plain 档单独成 key，保持零视觉迁移）
+        "title_font_size",
+        "plain_title_font_size",
+        "title_font_weight",
+        "plain_title_font_weight",
     ),
     "timeline": (
         "dot_radius",
@@ -212,13 +217,30 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "active_border_width",
         "check_line_width",
     ),
-    "checkbox": ("box_size", "font_size", "label_gap"),
-    "radio": ("dot_size", "font_size", "label_gap"),
-    "switch": ("width", "height", "thumb_size", "font_size", "label_gap"),
-    "slider": ("thumb_size", "track_height", "value_gap", "value_text_width"),
-    "rate": ("star_size", "gap"),
+    # Phase 3 ComponentToken：圆角 / 描边宽度（状态色见 COLOR_SCHEMAS）
+    "checkbox": ("box_size", "font_size", "label_gap", "border_radius", "border_width"),
+    "radio": ("dot_size", "font_size", "label_gap", "border_radius", "border_width"),
+    "switch": (
+        "width",
+        "height",
+        "thumb_size",
+        "font_size",
+        "label_gap",
+        "border_width",
+        "border_radius",
+    ),
+    "slider": (
+        "thumb_size",
+        "track_height",
+        "value_gap",
+        "value_text_width",
+        "mark_font_size",
+        "thumb_border_width",
+        "font_size",
+    ),
+    "rate": ("star_size", "gap", "border_radius", "border_width"),
     "progress": ("bar_height", "circle_size", "info_gap", "info_pad"),
-    "avatar": ("size",),
+    "avatar": ("size", "border_radius", "text_weight"),
     "pagination": (
         "btn_size",
         "font_size",
@@ -291,8 +313,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "label_trailing",
         "shortcut_gap",
     ),
-    "dropdown": ("padding",),
-    "breadcrumb": ("line_height", "separator_margin_x"),
+    "dropdown": ("padding", "border_radius"),
+    "breadcrumb": ("line_height", "separator_margin_x", "font_size", "border_radius"),
     "tree": (
         "indent",
         "search_pad_y",
@@ -312,13 +334,33 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     "scrollbar": ("size", "min_thumb_size"),
     "loading": ("spinner_size", "gap"),
+    # Phase 3：独立加载指示器 / 图形组件的组件级 schema（此前只在
+    # ``COMPONENT_METRICS_PENDING`` 中给实例参数入口）。
+    # ``Spin`` 的默认尺寸是 ``height_small``（不是 LoadingService 的
+    # ``spinner_size``），因此单独建 schema，不再借用 Loading。
+    "spin": ("size",),
+    "simple_loading": ("size",),
+    "dot_loading": ("size",),
+    "svg": (),
+    "modal_mask": (),
     # 浮层基座（AnchoredPanel）：锚定放置间距 + 显隐动效隐藏态几何。
     # ``hidden_scale_ratio`` 为百分比整数（80 = 0.8，与 Table 的 ratio 键同口径）。
     "overlay": ("gap", "margin", "hidden_scale_ratio", "hidden_offset_y"),
     "carousel": ("arrow_size", "dot_size_active", "dot_size_inactive", "dot_gap", "indicator_offset"),
     "grid_view": ("spacing", "run_spacing"),
-    "empty": ("icon_size", "padding"),
-    "icon": ("size",),
+    "empty": (
+        "icon_size",
+        "padding",
+        # Phase 3 ComponentToken：图形 / 文案几何与字号（Alias 派生）
+        "gap",
+        "description_font_size",
+        "details_font_size",
+        "border_width",
+        "graphic_radius",
+        "description_weight",
+        "details_weight",
+    ),
+    "icon": ("size", "border_radius"),
     "upload": (
         "drop_height",
         "row_height",
@@ -349,8 +391,23 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "arrow_size",
         "text_pad_x",
         "arrow_right_margin",
+        # Phase 3 ComponentToken：表头高度 / 字号 / 字重 / 描边 / 圆角（Alias 派生）
+        "header_height",
+        "header_font_size",
+        "header_font_weight",
+        "border_radius",
+        "border_width",
     ),
-    "badge": ("count_size", "dot_size", "offset", "text_width_ratio"),
+    "badge": (
+        "count_size",
+        "dot_size",
+        "offset",
+        "text_width_ratio",
+        # Phase 3 ComponentToken：字号 / 字重 / 内边距（Alias 派生）
+        "font_size",
+        "font_weight",
+        "padding",
+    ),
     "transfer": (
         "header_height",
         "item_height",
@@ -465,7 +522,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "preview_row_gap",
     ),
     "fullscreen": ("close_size", "corner_margin"),
-    "tooltip": ("padding_v", "padding_h", "min_width"),
+    "tooltip": ("padding_v", "padding_h", "min_width", "font_size", "border_radius", "font_weight"),
     "popover": (
         "padding_v",
         "padding_h",
@@ -473,8 +530,22 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "title_gap",
         "divider_gap",
         "line_spacing",
+        # Phase 3 ComponentToken：气泡几何 / 字号 / 字重 / 圆角（Alias 派生）
+        "arrow_size",
+        "title_font_size",
+        "content_font_size",
+        "title_weight",
+        "content_weight",
+        "border_radius",
     ),
-    "splitter": ("bar_size", "handle_size", "handle_thickness", "icon_size", "button_size"),
+    "splitter": (
+        "bar_size",
+        "handle_size",
+        "handle_thickness",
+        "icon_size",
+        "button_size",
+        "border_radius",
+    ),
     "skeleton": ("title_height", "row_height", "row_gap", "avatar_size", "block_radius"),
     "descriptions": (
         "padding_v",
@@ -497,7 +568,16 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "gap",
         "extra_gap",
     ),
-    "segmented": ("height", "padding", "item_padding_x", "item_gap"),
+    "segmented": (
+        "height",
+        "padding",
+        "item_padding_x",
+        "item_gap",
+        # Phase 3 ComponentToken：轨道 / 选项圆角与描边（按 size 档派生）
+        "track_border_radius",
+        "item_border_radius",
+        "border_width",
+    ),
     "popconfirm": (
         "padding_v",
         "padding_h",
@@ -705,6 +785,11 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Badge": "badge",
     "Scrollbar": "scrollbar",
     "Loading": "loading",
+    "Spin": "spin",
+    "SimpleLoading": "simple_loading",
+    "DotLoading": "dot_loading",
+    "Svg": "svg",
+    "ModalMask": "modal_mask",
     "AnchoredPanel": "overlay",
     "Carousel": "carousel",
     "GridView": "grid_view",
@@ -767,19 +852,17 @@ COMPONENT_METRICS_ALIASES: Dict[str, str] = {
     "RadioGroup": "Radio",
     "RadioButton": "Radio",
     "CheckableTag": "Tag",
-    "Spin": "Loading",
     "StatisticCountdown": "Statistic",
     "RangePicker": "DatePicker",
 }
 
 #: 尚无组件级 schema 的公开组件 → 当前可用入口提示。
 #: 校验器拒绝这些名字并给出替代入口，避免“接受但覆盖不生效”的假入口。
-COMPONENT_METRICS_PENDING: Dict[str, str] = {
-    "Svg": "use Svg(color=...) or theme Alias overrides",
-    "SimpleLoading": "use SimpleLoading(color=..., size=...) or theme Alias overrides",
-    "DotLoading": "use DotLoading(color=..., size=...) or theme Alias overrides",
-    "ModalMask": "use ModalMask(mask_color=...); Modal's metrics do not apply to the mask",
-}
+#:
+#: Phase 3 已清空：``Svg`` / ``Spin`` / ``SimpleLoading`` / ``DotLoading`` /
+#: ``ModalMask`` 均补了真实 schema（``svg`` / ``spin`` / ``simple_loading`` /
+#: ``dot_loading`` / ``modal_mask``），公开组件不再有「实例参数才可调」的缺口。
+COMPONENT_METRICS_PENDING: Dict[str, str] = {}
 
 #: 已废弃的组件覆盖 key → 规范 key（迁移期别名，校验与合并都按规范 key 处理）。
 COMPONENT_OVERRIDE_ALIASES: Dict[str, Dict[str, str]] = {
@@ -950,6 +1033,11 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "line_width": theme.line_width,
                 "dash_on": _DIVIDER_DASH_ON,
                 "dash_off": _DIVIDER_DASH_OFF,
+                # Phase 3 ComponentToken：plain 档单独成 key（默认值 = 迁移前字面选择）
+                "title_font_size": theme.font_size_lg,
+                "plain_title_font_size": theme.font_size_base,
+                "title_font_weight": theme.font_weight_strong,
+                "plain_title_font_weight": theme.font_weight_normal,
             }
         },
         "timeline": {
@@ -1102,19 +1190,73 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "checkbox": {
-            small: {"box_size": _CHECKBOX_SIZE[small], "font_size": theme.font_size_sm, "label_gap": 8},
-            medium: {"box_size": _CHECKBOX_SIZE[medium], "font_size": theme.font_size_base, "label_gap": 8},
-            large: {"box_size": _CHECKBOX_SIZE[large], "font_size": theme.font_size_lg, "label_gap": 8},
+            small: {
+                "box_size": _CHECKBOX_SIZE[small],
+                "font_size": theme.font_size_sm,
+                "label_gap": 8,
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
+            medium: {
+                "box_size": _CHECKBOX_SIZE[medium],
+                "font_size": theme.font_size_base,
+                "label_gap": 8,
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
+            large: {
+                "box_size": _CHECKBOX_SIZE[large],
+                "font_size": theme.font_size_lg,
+                "label_gap": 8,
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
         },
         "radio": {
-            small: {"dot_size": _RADIO_SIZE[small], "font_size": theme.font_size_sm, "label_gap": 8},
-            medium: {"dot_size": _RADIO_SIZE[medium], "font_size": theme.font_size_base, "label_gap": 8},
-            large: {"dot_size": _RADIO_SIZE[large], "font_size": theme.font_size_lg, "label_gap": 8},
+            small: {
+                "dot_size": _RADIO_SIZE[small],
+                "font_size": theme.font_size_sm,
+                "label_gap": 8,
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
+            medium: {
+                "dot_size": _RADIO_SIZE[medium],
+                "font_size": theme.font_size_base,
+                "label_gap": 8,
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
+            large: {
+                "dot_size": _RADIO_SIZE[large],
+                "font_size": theme.font_size_lg,
+                "label_gap": 8,
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
         },
         "switch": {
-            small: {**_SWITCH_SIZE[small], "font_size": theme.font_size_sm, "label_gap": 8},
-            medium: {**_SWITCH_SIZE[medium], "font_size": theme.font_size_base, "label_gap": 8},
-            large: {**_SWITCH_SIZE[large], "font_size": theme.font_size_lg, "label_gap": 8},
+            small: {
+                **_SWITCH_SIZE[small],
+                "font_size": theme.font_size_sm,
+                "label_gap": 8,
+                "border_width": theme.line_width,
+                "border_radius": theme.border_radius_sm,
+            },
+            medium: {
+                **_SWITCH_SIZE[medium],
+                "font_size": theme.font_size_base,
+                "label_gap": 8,
+                "border_width": theme.line_width,
+                "border_radius": theme.border_radius_sm,
+            },
+            large: {
+                **_SWITCH_SIZE[large],
+                "font_size": theme.font_size_lg,
+                "label_gap": 8,
+                "border_width": theme.line_width,
+                "border_radius": theme.border_radius_sm,
+            },
         },
         "slider": {
             small: {
@@ -1122,24 +1264,48 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "track_height": _SLIDER_SIZE[small]["rail"],
                 "value_gap": 8,
                 "value_text_width": 80,
+                "mark_font_size": theme.font_size_sm,
+                "thumb_border_width": theme.line_width_bold,
+                "font_size": theme.font_size_base,
             },
             medium: {
                 "thumb_size": _SLIDER_SIZE[medium]["handle"],
                 "track_height": _SLIDER_SIZE[medium]["rail"],
                 "value_gap": 8,
                 "value_text_width": 80,
+                "mark_font_size": theme.font_size_sm,
+                "thumb_border_width": theme.line_width_bold,
+                "font_size": theme.font_size_base,
             },
             large: {
                 "thumb_size": _SLIDER_SIZE[large]["handle"],
                 "track_height": _SLIDER_SIZE[large]["rail"],
                 "value_gap": 8,
                 "value_text_width": 80,
+                "mark_font_size": theme.font_size_sm,
+                "thumb_border_width": theme.line_width_bold,
+                "font_size": theme.font_size_base,
             },
         },
         "rate": {
-            small: {"star_size": _RATE_SIZE[small]["star"], "gap": _RATE_SIZE[small]["gap"]},
-            medium: {"star_size": _RATE_SIZE[medium]["star"], "gap": _RATE_SIZE[medium]["gap"]},
-            large: {"star_size": _RATE_SIZE[large]["star"], "gap": _RATE_SIZE[large]["gap"]},
+            small: {
+                "star_size": _RATE_SIZE[small]["star"],
+                "gap": _RATE_SIZE[small]["gap"],
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
+            medium: {
+                "star_size": _RATE_SIZE[medium]["star"],
+                "gap": _RATE_SIZE[medium]["gap"],
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
+            large: {
+                "star_size": _RATE_SIZE[large]["star"],
+                "gap": _RATE_SIZE[large]["gap"],
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
         },
         "progress": {
             small: {
@@ -1162,9 +1328,21 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
         },
         "avatar": {
-            small: {"size": _AVATAR_SIZE[small]},
-            medium: {"size": _AVATAR_SIZE[medium]},
-            large: {"size": _AVATAR_SIZE[large]},
+            small: {
+                "size": _AVATAR_SIZE[small],
+                "border_radius": theme.border_radius_sm,
+                "text_weight": theme.font_weight_strong,
+            },
+            medium: {
+                "size": _AVATAR_SIZE[medium],
+                "border_radius": theme.border_radius_sm,
+                "text_weight": theme.font_weight_strong,
+            },
+            large: {
+                "size": _AVATAR_SIZE[large],
+                "border_radius": theme.border_radius_sm,
+                "text_weight": theme.font_weight_strong,
+            },
         },
         "pagination": {
             small: {
@@ -1270,13 +1448,15 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "shortcut_gap": 16,
             }
         },
-        "dropdown": {medium: {"padding": 4}},
+        "dropdown": {medium: {"padding": 4, "border_radius": theme.border_radius_lg}},
         # Breadcrumb：行高走 line_height_sm 令牌（原 ``font_size_base + 4`` 字面量 18，
         # F-NAV-22）；分隔符左右留白对齐 antd ``margin: 0 8px``
         "breadcrumb": {
             medium: {
                 "line_height": theme.line_height_sm,
                 "separator_margin_x": 8,
+                "font_size": theme.font_size_base,
+                "border_radius": theme.border_radius_sm,
             }
         },
         "tree": {
@@ -1292,6 +1472,14 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "scrollbar": {medium: {"size": 8, "min_thumb_size": 20}},
         "loading": {medium: {"spinner_size": 32, "gap": 8}},
+        # Phase 3：独立加载指示器默认尺寸与 ``_LoadingBase.effective_size`` 一致
+        # （``height_small``，不是 LoadingService 的 ``spinner_size``）；图形 / 遮罩
+        # 组件没有尺寸 token，空 schema 只为让组件名进入统一覆盖入口。
+        "spin": {medium: {"size": theme.height_small}},
+        "simple_loading": {medium: {"size": theme.height_small}},
+        "dot_loading": {medium: {"size": theme.height_small}},
+        "svg": {medium: {}},
+        "modal_mask": {medium: {}},
         # 浮层基座（AnchoredPanel）：锚定放置间距走 4px 网格 spacing token（原构造器
         # 字面量 gap/margin=4.0）；hidden_pose 隐藏态几何 = 缩放 80% + 下移 8px
         #（原 anchored_panel 类属性字面量，默认视觉不变；compact 不参与收缩）。
@@ -1314,9 +1502,21 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         # 布局网格间距：4px 网格默认 12（compact 由 _apply_compact_tables 收缩）
         "grid_view": {medium: {"spacing": 12, "run_spacing": 12}},
-        "empty": {medium: {"icon_size": 48, "padding": theme.spacing_md}},
+        "empty": {
+            medium: {
+                "icon_size": 48,
+                "padding": theme.spacing_md,
+                "gap": theme.spacing_xs,
+                "description_font_size": theme.font_size_lg,
+                "details_font_size": theme.font_size_sm,
+                "border_width": theme.line_width,
+                "graphic_radius": theme.border_radius_sm,
+                "description_weight": theme.font_weight_normal,
+                "details_weight": theme.font_weight_normal,
+            }
+        },
         # 图标默认尺寸：未显式 size 时按主题基准字号派生（默认 14 + 2 = 16，compact 12 + 2 = 14）
-        "icon": {medium: {"size": theme.font_size_base + 2}},
+        "icon": {medium: {"size": theme.font_size_base + 2, "border_radius": theme.border_radius_sm}},
         "upload": {
             medium: {
                 "drop_height": 84,
@@ -1358,6 +1558,12 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "arrow_size": 12,
                 "text_pad_x": 16,
                 "arrow_right_margin": 20,
+                # Phase 3 ComponentToken：表头几何 / 字号 / 字重 / 描边 / 圆角
+                "header_height": theme.height_large,
+                "header_font_size": theme.font_size_base,
+                "header_font_weight": theme.font_weight_strong,
+                "border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
             }
         },
         "badge": {
@@ -1370,6 +1576,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # status 短文案宽度估算比例（百分比；无渲染上下文时的降级口径，
                 # 与 ``core.text_utils.estimate_text_width`` 的 CJK 全角规则叠加）
                 "text_width_ratio": 70,
+                # Phase 3 ComponentToken：字号 / 字重 / 内边距
+                "font_size": theme.font_size_sm,
+                "font_weight": theme.font_weight_strong,
+                "padding": theme.spacing_xxs,
             }
         },
         "transfer": {
@@ -1439,7 +1649,15 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "message": {medium: {"top": _MESSAGE_TOP}},
-        "tooltip": {medium: {**_TOOLTIP_PADDING, "min_width": 10}},
+        "tooltip": {
+            medium: {
+                **_TOOLTIP_PADDING,
+                "min_width": 10,
+                "font_size": theme.font_size_sm,
+                "border_radius": theme.border_radius_sm,
+                "font_weight": theme.font_weight_normal,
+            }
+        },
         "popover": {
             medium: {
                 **_POPOVER_PADDING,
@@ -1447,9 +1665,18 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "title_gap": 8,
                 "divider_gap": 4,
                 "line_spacing": 4,
+                # Phase 3 ComponentToken：箭头 / 字号 / 字重 / 圆角
+                "arrow_size": 6,
+                "title_font_size": theme.font_size_lg,
+                "content_font_size": theme.font_size_base,
+                "title_weight": theme.font_weight_strong,
+                "content_weight": theme.font_weight_normal,
+                "border_radius": theme.border_radius_lg,
             }
         },
-        "splitter": {medium: dict(_SPLITTER_METRICS)},
+        "splitter": {
+            medium: {**_SPLITTER_METRICS, "border_radius": theme.border_radius_sm}
+        },
         "skeleton": {
             medium: {
                 "title_height": 16,
@@ -1478,9 +1705,33 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "segmented": {
-            small: {"height": 24, "padding": 2, "item_padding_x": 8, "item_gap": 4},
-            medium: {"height": theme.height_default, "padding": 2, "item_padding_x": 11, "item_gap": 4},
-            large: {"height": 40, "padding": 2, "item_padding_x": 14, "item_gap": 4},
+            small: {
+                "height": 24,
+                "padding": 2,
+                "item_padding_x": 8,
+                "item_gap": 4,
+                "track_border_radius": theme.border_radius_sm,
+                "item_border_radius": theme.border_radius_xs,
+                "border_width": theme.line_width,
+            },
+            medium: {
+                "height": theme.height_default,
+                "padding": 2,
+                "item_padding_x": 11,
+                "item_gap": 4,
+                "track_border_radius": theme.border_radius,
+                "item_border_radius": theme.border_radius_sm,
+                "border_width": theme.line_width,
+            },
+            large: {
+                "height": 40,
+                "padding": 2,
+                "item_padding_x": 14,
+                "item_gap": 4,
+                "track_border_radius": theme.border_radius_lg,
+                "item_border_radius": theme.border_radius,
+                "border_width": theme.line_width,
+            },
         },
         "popconfirm": {
             medium: {

@@ -3,7 +3,7 @@ Progress 进度条组件
 操作进度反馈，支持线性和环形两种模式
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
@@ -11,7 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._metrics import progress_metrics
+from .._metrics import progress_metrics, resolve_component_tokens
 from .._semantic_colors import resolve_color
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
@@ -174,12 +174,14 @@ class Progress(Component):
             return theme_manager.current_theme.success
         if self.status is ProgressStatus.EXCEPTION:
             return theme_manager.current_theme.error
-        return resolve_color(None, default_token="primary")
+        return cast(Color, resolve_component_tokens("Progress", self.size)["bg"])
 
     @property
     def effective_track_color(self) -> Color:
-        """最终生效的轨道颜色（用户值优先于默认值，antd 语义为 fill 系列）。"""
-        return resolve_color(self.rail_color, default_token="fill_secondary")
+        """最终生效的轨道颜色（用户值优先于组件 token ``remaining``，antd 语义为 fill 系列）。"""
+        if self.rail_color is not None:
+            return self.rail_color
+        return cast(Color, resolve_component_tokens("Progress", self.size)["remaining"])
 
     @property
     def effective_bar_height(self) -> int:
@@ -406,7 +408,7 @@ class Progress(Component):
         if self.show_info and not self.indeterminate:
             pct_text = self._info_text()
             font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
-            text_color = theme_manager.current_theme.text
+            text_color = resolve_component_tokens("Progress", self.size)["text"]
 
             tw, th = (
                 context.measure_text(pct_text, font)
@@ -456,7 +458,7 @@ class Progress(Component):
         if self.show_info and not self.indeterminate:
             pct_text = self._info_text()
             font = Font(size=max(10, size // 5), weight=theme_manager.current_theme.font_weight_strong)
-            text_color = theme_manager.current_theme.text
+            text_color = resolve_component_tokens("Progress", self.size)["text"]
 
             tw, th = (
                 context.measure_text(pct_text, font)
@@ -490,7 +492,7 @@ class Progress(Component):
         if self.show_info and not self.indeterminate:
             pct_text = self._info_text()
             font = Font(size=max(10, size // 5), weight=theme_manager.current_theme.font_weight_strong)
-            text_color = theme_manager.current_theme.text
+            text_color = resolve_component_tokens("Progress", self.size)["text"]
             tw, th = (
                 context.measure_text(pct_text, font)
                 if hasattr(context, "measure_text")

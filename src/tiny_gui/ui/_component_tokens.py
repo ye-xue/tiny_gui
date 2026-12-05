@@ -766,6 +766,16 @@ def _surface_bg(role: str = "primary") -> Callable[[Theme], Color]:
     return lambda theme: surface_colors(theme, role=role).bg
 
 
+def _surface_hover(role: str = "primary") -> Callable[[Theme], Color]:
+    """跨组件悬停边框（``surface_colors(theme).border_hover``）的默认值工厂。"""
+    return lambda theme: surface_colors(theme, role=role).border_hover
+
+
+def _surface_active(role: str = "primary") -> Callable[[Theme], Color]:
+    """跨组件激活色（``surface_colors(theme).active``）的默认值工厂。"""
+    return lambda theme: surface_colors(theme, role=role).active
+
+
 def _transparent(_theme: Theme) -> Color:
     return Color(0, 0, 0, 0)
 
@@ -918,6 +928,138 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
     "Image": {"placeholder_bg": "bg_layout", "border": "border_secondary"},
     "PreviewGroup": {"preview_text": "text_light_solid"},
     "Fullscreen": {"bg": "bg_layout"},
+    # ==================== Phase 3：剩余组件（原先只有实例参数入口） ====================
+    "Svg": {"color": "text"},
+    "Spin": {"color": "primary", "mask": "bg_mask"},
+    "SimpleLoading": {"color": "primary", "mask": "bg_mask"},
+    "DotLoading": {"color": "primary", "mask": "bg_mask"},
+    "ModalMask": {"mask": "bg_mask"},
+    # ==================== Phase 3.1：form 域状态控件 ====================
+    "Checkbox": {
+        "bg": "bg_container",
+        "border": "border",
+        "border_hover": "primary",
+        "checked_bg": "primary",
+        "checked_bg_hover": _surface_hover(),
+        "check_mark": "white",
+        "disabled_bg": "fill_tertiary",
+        "disabled_border": "text_disabled",
+        "disabled_mark": "text_disabled",
+        "label": "text",
+        "label_disabled": "text_disabled",
+    },
+    "Radio": {
+        "bg": "bg_container",
+        "border": "border",
+        "border_hover": "primary",
+        "checked_bg": "primary",
+        "checked_bg_hover": _surface_hover(),
+        "dot": "primary",
+        "dot_hover": _surface_hover(),
+        "disabled_bg": "fill_tertiary",
+        "disabled_border": "text_disabled",
+        "disabled_dot": "text_disabled",
+        "label": "text",
+        "label_disabled": "text_disabled",
+        "button_bg": "bg_container",
+        "button_bg_hover": "fill_tertiary",
+        "button_bg_active": "fill_tertiary",
+        "button_border": "border",
+        "button_text": "text",
+        "button_checked_bg": "primary",
+        "button_checked_bg_active": _surface_active(),
+        "button_checked_text": "white",
+        "button_disabled_bg": "fill_tertiary",
+        "button_disabled_checked_bg": "fill_secondary",
+        "button_disabled_border": "border_disabled",
+        "button_disabled_text": "text_disabled",
+    },
+    "Switch": {
+        "track": "text_quaternary",
+        "track_hover": "text_tertiary",
+        "track_checked": "primary",
+        "track_checked_hover": _surface_hover(),
+        "thumb": "white",
+        "inner_text": "white",
+        "loading_icon": "text_tertiary",
+        "label": "text",
+        "label_disabled": "text_disabled",
+    },
+    "Slider": {
+        "rail": "fill_tertiary",
+        "track": "primary",
+        "thumb_bg": "bg_container",
+        "thumb_border": "primary",
+        "mark": "text_quaternary",
+        "mark_label": "text_secondary",
+        "value_text": "text",
+        "disabled_rail": "fill_tertiary",
+        "disabled_thumb": "fill",
+    },
+    "Rate": {"star": "warning", "star_void": "fill"},
+    "Progress": {"bg": "primary", "text": "text", "remaining": "fill_secondary"},
+    "Segmented": {
+        "track_bg": "fill_tertiary",
+        "track_bg_disabled": "fill_quaternary",
+        "item_hover_bg": "fill_secondary",
+        "thumb_bg": "bg_container",
+        "thumb_shadow": "shadow_light_color",
+    },
+    # ==================== Phase 3.1：display 域 ====================
+    "Avatar": {"bg": "primary", "text": "white"},
+    "Badge": {"bg": "error", "text": "white", "ring": "bg_container"},
+    "Collapse": {
+        "header_bg": "bg_container",
+        "header_bg_hover": "fill_tertiary",
+        "header_bg_disabled": "fill_quaternary",
+        "header_text": "text",
+        "header_text_disabled": "text_disabled",
+        "arrow": "text_tertiary",
+        "border": "border_secondary",
+    },
+    "Divider": {"line": "border_secondary", "title": "text"},
+    "Carousel": {
+        "arrow": "white",
+        "arrow_active": "white",
+        "indicator": "white",
+        "indicator_hover": "white",
+        "indicator_active": "white",
+    },
+    "Empty": {
+        "bg": "fill_quaternary",
+        "border": "border_secondary",
+        "graphic": "text_quaternary",
+        "description": "text_secondary",
+        "details": "text_tertiary",
+    },
+    "Icon": {"color": "text", "hover": "primary", "active": "primary_hover"},
+    "Scrollbar": {"thumb": "fill_secondary", "thumb_hover": "fill", "track": "fill_tertiary"},
+    "Skeleton": {
+        "bg": "fill",
+        "row_bg": "fill_secondary",
+        "control_bg": "bg_container",
+        "highlight": "white",
+    },
+    # ==================== Phase 3.1：navigation / feedback 域 ====================
+    "Breadcrumb": {
+        "link": "text_secondary",
+        "link_hover": "text",
+        "separator": "text_tertiary",
+        "last": "text",
+    },
+    "Dropdown": {"panel_bg": "bg_elevated"},
+    "Tooltip": {"bg": "bg_spotlight", "text": "white"},
+    "Popover": {"bg": "bg_elevated", "text": "text", "divider": "border_secondary"},
+    "Splitter": {
+        "bar": "border",
+        "bar_active": "primary",
+        "handle": "text_tertiary",
+        "handle_active": "primary",
+        "collapse_bg": "fill_tertiary",
+        "collapse_bg_hover": "fill_secondary",
+        "collapse_icon": "text_secondary",
+        "collapse_icon_hover": "text",
+    },
 }
 
 

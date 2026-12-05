@@ -10,7 +10,7 @@ from ...core.animation import AnimationFrame
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._metrics import loading_metrics
+from .._metrics import loading_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import Component
 from ._loading_base import _LoadingBase
@@ -108,11 +108,11 @@ class Spin(_LoadingBase):
     def overlay_opacity(self) -> float:
         """遮罩不透明度（有效值）。
 
-        未显式覆盖时返回 ``bg_mask`` 自带 alpha 的等效不透明度——绘制直接使用
-        ``bg_mask`` 原值，不再用固定 0.5 覆盖主题令牌。
+        未显式覆盖时返回组件 token ``mask`` 自带 alpha 的等效不透明度——绘制直接使用
+        token 原值，不再用固定 0.5 覆盖主题令牌。
         """
         if self._overlay_opacity_override is None:
-            return theme_manager.current_theme.bg_mask.a / 255.0
+            return float(cast(int, resolve_component_tokens(self.token_component)["mask"].a)) / 255.0
         return self._overlay_opacity_override
 
     @overlay_opacity.setter
@@ -130,8 +130,8 @@ class Spin(_LoadingBase):
         self.request_repaint()
 
     def _mask_color(self) -> Color:
-        """加载遮罩颜色：默认使用 ``bg_mask`` 原值，显式覆盖时按其 alpha 缩放。"""
-        mask = theme_manager.current_theme.bg_mask
+        """加载遮罩颜色：默认读组件 token ``mask``（``bg_mask``），显式覆盖时按其 alpha 缩放。"""
+        mask = cast(Color, resolve_component_tokens(self.token_component)["mask"])
         if self._overlay_opacity_override is None:
             return mask
         alpha = max(0, min(255, int(255 * self._overlay_opacity_override)))

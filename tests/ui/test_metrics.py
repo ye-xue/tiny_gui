@@ -210,7 +210,19 @@ NOTIFICATION_EXTRA = {
     "text_weight": 400,
     "border_radius": 8,
 }
-POPOVER_EXTRA = {"width": 200, "title_gap": 8, "divider_gap": 4, "line_spacing": 4}
+POPOVER_EXTRA = {
+    "width": 200,
+    "title_gap": 8,
+    "divider_gap": 4,
+    "line_spacing": 4,
+    # Phase 3 ComponentToken：箭头 / 字号 / 字重 / 圆角
+    "arrow_size": 6,
+    "title_font_size": 16,
+    "content_font_size": 14,
+    "title_weight": 600,
+    "content_weight": 400,
+    "border_radius": 8,
+}
 
 
 class TestControlMetrics:
@@ -330,21 +342,55 @@ class TestFormMetrics:
         assert time_panel_metrics()["column_width"] == 56
 
     def test_checkbox_and_radio(self):
-        assert checkbox_metrics(SMALL) == {"box_size": 14, "font_size": 12, "label_gap": 8}
-        assert checkbox_metrics(DEFAULT) == {"box_size": 16, "font_size": 14, "label_gap": 8}
-        assert checkbox_metrics(LARGE) == {"box_size": 20, "font_size": 16, "label_gap": 8}
+        # Phase 3 ComponentToken：圆角 / 描边宽度（默认值 = 迁移前直读 Alias）
+        box_extra = {"border_radius": 4, "border_width": 1}
+        assert checkbox_metrics(SMALL) == {
+            "box_size": 14,
+            "font_size": 12,
+            "label_gap": 8,
+            **box_extra,
+        }
+        assert checkbox_metrics(DEFAULT) == {
+            "box_size": 16,
+            "font_size": 14,
+            "label_gap": 8,
+            **box_extra,
+        }
+        assert checkbox_metrics(LARGE) == {
+            "box_size": 20,
+            "font_size": 16,
+            "label_gap": 8,
+            **box_extra,
+        }
 
-        assert radio_metrics(SMALL) == {"dot_size": 14, "font_size": 12, "label_gap": 8}
-        assert radio_metrics(DEFAULT) == {"dot_size": 16, "font_size": 14, "label_gap": 8}
-        assert radio_metrics(LARGE) == {"dot_size": 20, "font_size": 16, "label_gap": 8}
+        assert radio_metrics(SMALL) == {
+            "dot_size": 14,
+            "font_size": 12,
+            "label_gap": 8,
+            **box_extra,
+        }
+        assert radio_metrics(DEFAULT) == {
+            "dot_size": 16,
+            "font_size": 14,
+            "label_gap": 8,
+            **box_extra,
+        }
+        assert radio_metrics(LARGE) == {
+            "dot_size": 20,
+            "font_size": 16,
+            "label_gap": 8,
+            **box_extra,
+        }
 
     def test_switch(self):
+        extra = {"border_width": 1, "border_radius": 4}
         assert switch_metrics(SMALL) == {
             "width": 32,
             "height": 16,
             "thumb_size": 12,
             "font_size": 12,
             "label_gap": 8,
+            **extra,
         }
         assert switch_metrics(DEFAULT) == {
             "width": 44,
@@ -352,6 +398,7 @@ class TestFormMetrics:
             "thumb_size": 18,
             "font_size": 14,
             "label_gap": 8,
+            **extra,
         }
         assert switch_metrics(LARGE) == {
             "width": 56,
@@ -359,17 +406,25 @@ class TestFormMetrics:
             "thumb_size": 24,
             "font_size": 16,
             "label_gap": 8,
+            **extra,
         }
 
     def test_slider_and_rate(self):
-        extra = {"value_gap": 8, "value_text_width": 80}
+        extra = {
+            "value_gap": 8,
+            "value_text_width": 80,
+            "mark_font_size": 12,
+            "thumb_border_width": 2,
+            "font_size": 14,
+        }
         assert slider_metrics(SMALL) == {"thumb_size": 12, "track_height": 3, **extra}
         assert slider_metrics(DEFAULT) == {"thumb_size": 14, "track_height": 4, **extra}
         assert slider_metrics(LARGE) == {"thumb_size": 16, "track_height": 6, **extra}
 
-        assert rate_metrics(SMALL) == {"star_size": 16, "gap": 4}
-        assert rate_metrics(DEFAULT) == {"star_size": 20, "gap": 8}
-        assert rate_metrics(LARGE) == {"star_size": 24, "gap": 12}
+        rate_extra = {"border_radius": 4, "border_width": 1}
+        assert rate_metrics(SMALL) == {"star_size": 16, "gap": 4, **rate_extra}
+        assert rate_metrics(DEFAULT) == {"star_size": 20, "gap": 8, **rate_extra}
+        assert rate_metrics(LARGE) == {"star_size": 24, "gap": 12, **rate_extra}
 
 
 class TestDisplayMetrics:
@@ -381,9 +436,10 @@ class TestDisplayMetrics:
         assert progress_metrics(LARGE) == {"bar_height": 12, "circle_size": 160, **extra}
 
     def test_avatar(self):
-        assert avatar_metrics(SMALL) == {"size": 24}
-        assert avatar_metrics(DEFAULT) == {"size": 32}
-        assert avatar_metrics(LARGE) == {"size": 40}
+        extra = {"border_radius": 4, "text_weight": 600}
+        assert avatar_metrics(SMALL) == {"size": 24, **extra}
+        assert avatar_metrics(DEFAULT) == {"size": 32, **extra}
+        assert avatar_metrics(LARGE) == {"size": 40, **extra}
 
 
 class TestNavigationMetrics:
@@ -517,6 +573,10 @@ class TestScalarMetrics:
             "dot_size": 6,
             "offset": 4,
             "text_width_ratio": 70,
+            # Phase 3 ComponentToken：字号 / 字重 / 内边距
+            "font_size": 12,
+            "font_weight": 600,
+            "padding": 4,
         }
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2
         assert transfer_metrics() == {"header_height": 36, "item_height": 28, **TRANSFER_EXTRA}
@@ -538,7 +598,15 @@ class TestScalarMetrics:
             "icon_size": 18,
             "close_size": 14,
         }
-        assert tooltip_metrics() == {"padding_v": 6, "padding_h": 8, "min_width": 10}
+        assert tooltip_metrics() == {
+            "padding_v": 6,
+            "padding_h": 8,
+            "min_width": 10,
+            # Phase 3 ComponentToken：字号 / 圆角 / 字重
+            "font_size": 12,
+            "border_radius": 4,
+            "font_weight": 400,
+        }
         assert popover_metrics() == {"padding_v": 12, "padding_h": 16, **POPOVER_EXTRA}
         assert splitter_metrics() == {
             "bar_size": 6,
@@ -546,6 +614,8 @@ class TestScalarMetrics:
             "handle_thickness": 1,
             "icon_size": 8,
             "button_size": 20,
+            # Phase 3 ComponentToken：折叠按钮圆角
+            "border_radius": 4,
         }
 
     def test_component_overrides(self):

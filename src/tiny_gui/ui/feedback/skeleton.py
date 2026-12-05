@@ -203,7 +203,7 @@ class Skeleton(_SkeletonScan, Component):
         if title is not None:
             title_h = float(title.height if title.height is not None else metrics["title_height"])
             title_w = resolve_block_width(float(title.width), content_avail)
-            blocks.append((content_x, 0.0, title_w, title_h, "fill", False))
+            blocks.append((content_x, 0.0, title_w, title_h, "bg", False))
             content_h = title_h
 
         if paragraph is not None and paragraph.rows > 0:
@@ -218,7 +218,7 @@ class Skeleton(_SkeletonScan, Component):
                     row_w = resolve_block_width(float(paragraph.last_row_width), content_avail)
                 else:
                     row_w = content_avail
-                blocks.append((content_x, content_h, row_w, row_h, "fill_secondary", False))
+                blocks.append((content_x, content_h, row_w, row_h, "row_bg", False))
                 content_h += row_h
                 if row < paragraph.rows - 1:
                     content_h += row_gap
@@ -226,7 +226,7 @@ class Skeleton(_SkeletonScan, Component):
         height = max(avatar_size, content_h)
         if avatar is not None:
             blocks.insert(
-                0, (0.0, 0.0, avatar_size, avatar_size, "fill", avatar.shape == "circle")
+                0, (0.0, 0.0, avatar_size, avatar_size, "bg", avatar.shape == "circle")
             )
 
         has_text = title is not None or (paragraph is not None and paragraph.rows > 0)

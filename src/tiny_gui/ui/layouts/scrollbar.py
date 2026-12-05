@@ -3,13 +3,12 @@
 提供可视化的滚动条UI，支持多种显示模式
 """
 
-from typing import Callable, Optional, Union
+from typing import Callable, Optional, Union, cast
 
 from ...core import Color, Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
-from .._metrics import scrollbar_metrics
+from .._metrics import resolve_component_tokens, scrollbar_metrics
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection
@@ -410,20 +409,21 @@ class Scrollbar(Component):
 
     def _get_thumb_color(self) -> Color:
         # antd 语义：滑块 colorFillSecondary，hover/拖拽加深为 colorFill
+        tokens = resolve_component_tokens("Scrollbar")
         if self.is_dragging or self.hovered:
             if self.thumb_hover_color is not None:
                 return self.thumb_hover_color
             if self.thumb_color is not None:
                 return self.thumb_color
-            return theme_manager.current_theme.fill
+            return cast(Color, tokens["thumb_hover"])
         if self.thumb_color is not None:
             return self.thumb_color
-        return theme_manager.current_theme.fill_secondary
+        return cast(Color, tokens["thumb"])
 
     def _get_track_color(self) -> Color:
         if self.track_color is not None:
             return self.track_color
-        return theme_manager.current_theme.fill_tertiary
+        return cast(Color, resolve_component_tokens("Scrollbar")["track"])
 
     def render(self, context: IGraphicsContext):
         if self.thumb_rect.width <= 0 or self.thumb_rect.height <= 0:

@@ -2,9 +2,11 @@
 
 from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Set, Tuple
 
-from .....core import Color, Rect
+from .....core import Rect
+from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
+from ...._color import resolve_style_color
 from ...._metrics import checkbox_metrics, radio_metrics, resolve_component_tokens
 from ....enums import ComponentSize
 from ..column import TableColumn
@@ -177,7 +179,15 @@ class VirtualTableSelectionMixin:
         row_data = self._get_row_data(row_idx)
         style = config.resolve_style(row_idx, row_data)
         raw_color = style.get("color")
-        color = Color.from_hex(raw_color) if raw_color else self._tokens()["text"]
+        default_color = self._tokens()["text"]
+        if raw_color:
+            try:
+                color = resolve_style_color(raw_color, default=default_color) or default_color
+            except ValueError as exc:
+                logger.warning("RowSeriesNumber 颜色无效（row=%s）：%s", row_idx, exc)
+                color = default_color
+        else:
+            color = default_color
         font = self._get_body_font()
         if config.selection_type:
             self._render_selection_cell(context, row_idx, cx, row_y, col_width, cell_height)

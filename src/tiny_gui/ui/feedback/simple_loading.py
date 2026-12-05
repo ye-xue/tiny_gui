@@ -33,6 +33,8 @@ class SimpleLoading(_LoadingBase):
 
     """
 
+    token_component = "SimpleLoading"
+
     def __init__(
         self,
         color: Optional[ColorLike] = None,
@@ -129,6 +131,8 @@ class DotLoading(_LoadingBase):
         )
 
     """
+
+    token_component = "DotLoading"
 
     # ── 声明式属性（reactive_attr）──
     # dot_count 保留手写 property：setter 需重建相位 / 缩放数组并校验 >= 1

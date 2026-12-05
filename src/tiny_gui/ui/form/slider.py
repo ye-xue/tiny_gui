@@ -4,7 +4,7 @@ Slider 滑块组件
 """
 
 import math
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -14,8 +14,7 @@ from ...theme import theme_manager
 from .._color import ColorLike
 from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import slider_metrics
-from .._semantic_colors import resolve_color
+from .._metrics import resolve_component_tokens, slider_metrics
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
@@ -278,15 +277,17 @@ class Slider(FocusableMixin, Component):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的主色（用户值优先于主题 primary）。"""
-        return resolve_color(self.color, default_token="primary")
+        """最终生效的主色（用户值优先于组件 token ``track``）。"""
+        if self.color is not None:
+            return self.color
+        return cast(Color, resolve_component_tokens("Slider", self.size)["track"])
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
+        """最终生效的字体大小（用户值优先于组件 token ``font_size``）。"""
         if self.font_size is not None:
             return int(self.font_size)
-        return theme_manager.current_theme.font_size_base
+        return int(resolve_component_tokens("Slider", self.size)["font_size"])
 
     def _ring_progress(self) -> float:
         """光圈 / handle 颜色过渡进度（0-1，绘制期读取；禁用时恒为 0）。"""
@@ -489,6 +490,7 @@ class Slider(FocusableMixin, Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        tokens = resolve_component_tokens("Slider", self.size)
         track_rect = self._get_track_rect()
         thumb = self.effective_thumb_size
         track_height = self.effective_track_height
@@ -500,16 +502,18 @@ class Slider(FocusableMixin, Component):
         progress = self._ring_progress()
         thumb_border: Optional[Color] = None
         if not self.enabled:
-            track_bg_color = theme.fill_tertiary
-            track_fill_color = theme.fill_tertiary
-            thumb_fill = theme.fill
+            track_bg_color = tokens["disabled_rail"]
+            track_fill_color = tokens["disabled_rail"]
+            thumb_fill = tokens["disabled_thumb"]
         else:
-            track_bg_color = theme.fill_tertiary
+            track_bg_color = tokens["rail"]
             track_fill_color = theme_color
             # handle 颜色：idle 白底 primary 描边 → hover / drag 渐变为主色实心
             # （lerp，非瞬时换色；进度只影响绘制期颜色）
-            thumb_fill = lerp_color(theme.bg_container, theme_color, progress)
-            thumb_border = theme_color
+            thumb_fill = lerp_color(tokens["thumb_bg"], theme_color, progress)
+            thumb_border = (
+                theme_color if self.color is not None else tokens["thumb_border"]
+            )
 
         track_radius = track_height / 2
         bg_track = Rect(track_rect.x, track_rect.y, track_rect.width, track_rect.height)
@@ -533,20 +537,23 @@ class Slider(FocusableMixin, Component):
 
         # 刻度标记
         if self._marks:
-            mark_font = Font(size=theme.font_size_sm, weight=theme_manager.current_theme.font_weight_normal)
+            mark_font = Font(
+                size=int(tokens["mark_font_size"]),
+                weight=theme_manager.current_theme.font_weight_normal,
+            )
             mark_y = self._content_height() + 2
             for value, label in sorted(self._marks.items()):
                 if not (self._min <= float(value) <= self._max):
                     continue
                 x = self._thumb_x_for(float(value))
-                context.draw_rectangle(Rect(x - 1, mark_y, 2, 3), fill_color=theme.text_quaternary)
+                context.draw_rectangle(Rect(x - 1, mark_y, 2, 3), fill_color=tokens["mark"])
                 text = str(label)
                 tw, th = context.measure_text(text, mark_font)
                 context.draw_text(
                     text,
                     Rect(x - tw / 2, mark_y + 3, tw, th),
                     mark_font,
-                    theme.text_secondary,
+                    tokens["mark_label"],
                 )
 
         values: List[float] = (
@@ -572,7 +579,7 @@ class Slider(FocusableMixin, Component):
                 thumb_rect,
                 fill_color=thumb_fill,
                 border_color=thumb_border,
-                border_width=theme_manager.current_theme.line_width_bold if thumb_border is not None else 0,
+                border_width=float(tokens["thumb_border_width"]) if thumb_border is not None else 0,
                 radius=thumb / 2,
             )
 
@@ -582,7 +589,7 @@ class Slider(FocusableMixin, Component):
             else:
                 val_text = self._format_value(self._single())
             font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
-            context.draw_text(val_text, self._get_value_text_rect(), font, theme.text)
+            context.draw_text(val_text, self._get_value_text_rect(), font, tokens["value_text"])
 
         # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
         self.paint_focus_ring(

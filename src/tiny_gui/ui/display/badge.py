@@ -11,7 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import Theme, theme_manager
 from .._color import ColorLike
-from .._metrics import badge_metrics
+from .._metrics import badge_metrics, resolve_component_tokens
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import BadgeStatus
@@ -229,21 +229,23 @@ class Badge(Component, Animatable):
 
     @property
     def effective_color(self) -> Color:
-        return self.color if self.color is not None else theme_manager.current_theme.error
+        if self.color is not None:
+            return self.color
+        return cast(Color, resolve_component_tokens("Badge")["bg"])
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        """最终生效的字体大小（用户值优先于组件 token ``font_size``）。"""
         if self.font_size is not None:
             return self.font_size
-        return theme_manager.current_theme.font_size_sm
+        return int(resolve_component_tokens("Badge")["font_size"])
 
     # ── 几何 token（F-DA-24：无 Badge metrics 键，偏移量从主题 spacing token 派生）──
 
     @property
     def _badge_padding(self) -> int:
-        """角标内边距 = ``theme.spacing_xxs``（默认 4；count 最小高度见 metrics ``count_size``）。"""
-        return int(theme_manager.current_theme.spacing_xxs)
+        """角标内边距（组件 token ``padding``，默认 ``spacing_xxs``）。"""
+        return int(resolve_component_tokens("Badge")["padding"])
 
     @property
     def _badge_inset(self) -> int:
@@ -561,10 +563,11 @@ class Badge(Component, Animatable):
         text = self._get_display_text() if self._zoom_visible else self._last_visible_text
         scale = max(0.0, zoom)
         alpha = max(0.0, min(1.0, zoom))
+        tokens = resolve_component_tokens("Badge")
         badge_color = self.effective_color
         theme = theme_manager.current_theme
         # 描边环（F-DA-24）：角标与内容 / 相邻元素之间留 1px 表面色缝隙
-        ring_color = theme.bg_container
+        ring_color = tokens["ring"]
 
         if dots:
             dot_size = float(badge_metrics()["dot_size"])
@@ -585,7 +588,7 @@ class Badge(Component, Animatable):
             )
         else:
             font_size = self.effective_font_size
-            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_strong)
+            font = Font(size=font_size, weight=int(tokens["font_weight"]))
             pad = self._badge_padding
 
             tw, th = (
@@ -603,7 +606,7 @@ class Badge(Component, Animatable):
 
             badge_rect = Rect(cx, cy - badge_h / 2, badge_w, badge_h)
             # 自定义 color：按对比度选白 / 深色文字（F-DA-23，不恒白）
-            text_color = theme.white if self.color is None else _contrast_text_color(badge_color, theme)
+            text_color = tokens["text"] if self.color is None else _contrast_text_color(badge_color, theme)
             text_rect = Rect(cx + (badge_w - tw) / 2, cy - th / 2, tw, th)
 
             def _paint() -> None:

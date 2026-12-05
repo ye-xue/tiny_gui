@@ -23,7 +23,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._metrics import divider_metrics
+from .._metrics import divider_metrics, resolve_component_tokens
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, DividerOrientation, DividerTitlePlacement, DividerVariant
@@ -142,13 +142,15 @@ class Divider(Component):
 
     @property
     def _title_font_size(self) -> int:
-        theme = theme_manager.current_theme
-        return theme.font_size_base if self._plain else theme.font_size_lg
+        tokens = resolve_component_tokens("Divider", self._size or ComponentSize.MEDIUM)
+        key = "plain_title_font_size" if self._plain else "title_font_size"
+        return int(tokens[key])
 
     @property
     def _title_font_weight(self) -> int:
-        theme = theme_manager.current_theme
-        return theme.font_weight_normal if self._plain else theme.font_weight_strong
+        tokens = resolve_component_tokens("Divider", self._size or ComponentSize.MEDIUM)
+        key = "plain_title_font_weight" if self._plain else "title_font_weight"
+        return int(tokens[key])
 
     @property
     def line_width(self) -> int:
@@ -292,7 +294,8 @@ class Divider(Component):
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
         # antd Divider 使用 colorSplit 级颜色（本仓库对应 border_secondary）
-        line_color = self.color if self.color is not None else theme_manager.current_theme.border_secondary
+        tokens = resolve_component_tokens("Divider", self._size or ComponentSize.MEDIUM)
+        line_color = self.color if self.color is not None else tokens["line"]
 
         if self._direction == DividerOrientation.HORIZONTAL:
             self._render_horizontal(context, line_color)
@@ -301,6 +304,7 @@ class Divider(Component):
 
     def _render_horizontal(self, context: IGraphicsContext, line_color: Color):
         """水平分割线：margin_vertical | 内容行 | margin_vertical（局部坐标）"""
+        tokens = resolve_component_tokens("Divider", self._size or ComponentSize.MEDIUM)
         margin = self.margin_vertical
         content_height = self.height - margin * 2
         center_y = margin + content_height / 2
@@ -330,7 +334,7 @@ class Divider(Component):
         if left_width > 0:
             self._paint_hline(context, 0, left_width, center_y, line_color)
 
-        text_color = theme_manager.current_theme.text
+        text_color = tokens["title"]
         text_x = left_width + padding
         text_y = center_y - text_height / 2
         text_rect = Rect(int(text_x), int(text_y), int(text_width), int(text_height))
@@ -369,6 +373,7 @@ class Divider(Component):
 
     def _render_vertical(self, context: IGraphicsContext, line_color: Color):
         """垂直分割线：margin_horizontal | 内容列 | margin_horizontal（局部坐标）"""
+        tokens = resolve_component_tokens("Divider", self._size or ComponentSize.MEDIUM)
         margin = self.margin_horizontal
         content_width = self.width - margin * 2
         center_x = margin + content_width / 2
@@ -391,7 +396,7 @@ class Divider(Component):
         if top_height > 0:
             self._paint_vline(context, 0, top_height, center_x, line_color)
 
-        text_color = theme_manager.current_theme.text
+        text_color = tokens["title"]
         text_start_y = top_height + padding
         for i, ch in enumerate(self.title):
             ch_rect = Rect(
