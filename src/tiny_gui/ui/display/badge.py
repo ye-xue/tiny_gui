@@ -522,7 +522,7 @@ class Badge(Component, Animatable):
         )
         status_text = self._effective_status_text()
         if status_text:
-            font = Font(size=font_size, weight=400)
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
             _, text_h = context.measure_text(status_text, font)
             context.draw_text(
                 status_text,
@@ -585,7 +585,7 @@ class Badge(Component, Animatable):
             )
         else:
             font_size = self.effective_font_size
-            font = Font(size=font_size, weight=600)
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_strong)
             pad = self._badge_padding
 
             tw, th = (

@@ -624,7 +624,7 @@ class Button(FocusableMixin, Component):
         with self.measure_context() as mctx:
             if mctx:
                 try:
-                    font = Font(size=font_size, weight=400)
+                    font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
                     measured_width, measured_height = mctx.measure_text(text_str, font)
                     return (int(measured_width), int(measured_height))
                 except Exception:
@@ -745,7 +745,7 @@ class Button(FocusableMixin, Component):
                     rect,
                     fill_color=bg_color,
                     border_color=border_color,
-                    border_width=1,
+                    border_width=theme_manager.current_theme.line_width,
                     radius=self.effective_border_radius,  # ✅ §17: 使用 effective 统一出口
                     dash=self.effective_variant is ButtonVariant.DASHED,
                 )
@@ -759,7 +759,7 @@ class Button(FocusableMixin, Component):
         # 绘制文本（尺寸来自布局缓存；未经过布局时用估算，render 不做平台测量）
         text_str = str(self.text)
         font_size = self.effective_font_size
-        font = Font(size=font_size, weight=400)
+        font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
 
         if self._text_size is not None:
             text_width, text_height = self._text_size
@@ -811,7 +811,7 @@ class Button(FocusableMixin, Component):
             context,
             rect,
             radius=self.effective_border_radius,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

@@ -13,6 +13,7 @@ import inspect
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, Union, cast
 
 from ...theme import theme_manager
+from .._metrics import resolve_component_tokens
 from ..core import Component
 from ..display.text import Text
 from ..enums import ComponentSize
@@ -104,10 +105,9 @@ class FormList(Column):
         extra: Optional[str] = None,
         **kwargs,
     ):
-        t = theme_manager.current_theme
         super().__init__(
             children=None,
-            spacing=t.spacing_xxs,
+            spacing=int(resolve_component_tokens("FormList")["spacing"]),
             cross_axis_align="stretch",
             main_axis_size="min",
             **kwargs,
@@ -501,7 +501,7 @@ class FormList(Column):
 
     def _on_theme_changed(self, theme_name: str) -> None:
         """主题切换：Column 行间距来自 theme.spacing_xxs（B3-6）。"""
-        self.spacing = theme_manager.current_theme.spacing_xxs
+        self.spacing = int(resolve_component_tokens("FormList")["spacing"])
         self.request_layout()
 
 

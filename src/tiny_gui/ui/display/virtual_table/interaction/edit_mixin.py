@@ -8,6 +8,7 @@ from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
 from ...._focus_ring import register_focusable
+from ...._metrics import resolve_component_tokens
 from ....core import BoxConstraints, Component
 from ..column import TableColumn
 
@@ -444,7 +445,10 @@ class VirtualTableEditMixin:
         # 编辑框边框（蓝色聚焦）
         border_color = theme_manager.current_theme.primary
         context.draw_rectangle(
-            Rect(cx, row_y, col_width, row_height), fill_color=None, border_color=border_color, border_width=2
+            Rect(cx, row_y, col_width, row_height),
+            fill_color=None,
+            border_color=border_color,
+            border_width=int(theme_manager.current_theme.line_width_bold),
         )
 
         # 编辑器组件已在 layout() 阶段布局/定位，render 只 paint（VT16）
@@ -460,7 +464,9 @@ class VirtualTableEditMixin:
 
         # 校验错误提示
         if self._edit_error:
-            error_font = Font(size=theme_manager.current_theme.font_size_xs)
+            error_font = Font(
+                size=int(resolve_component_tokens("Table", self._size)["edit_error_font_size"])
+            )
             error_color = theme_manager.current_theme.error
             error_rect = Rect(cx + 2, row_y + row_height - 12, col_width - 4, 10)
             context.draw_text(self._edit_error, error_rect, error_font, error_color)

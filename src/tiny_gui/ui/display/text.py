@@ -515,7 +515,15 @@ class Text(Component):
         """获取 Font 对象（字重规则：bold=700 > strong=600 > 常规=400；italic 透传）"""
         return Font(
             size=self.effective_font_size,
-            weight=700 if self.bold else (600 if self.strong else 400),
+            weight=(
+                theme_manager.current_theme.font_weight_bold
+                if self.bold
+                else (
+                    theme_manager.current_theme.font_weight_strong
+                    if self.strong
+                    else theme_manager.current_theme.font_weight_normal
+                )
+            ),
             italic=self.italic,
         )
 

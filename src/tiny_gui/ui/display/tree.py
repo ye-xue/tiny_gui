@@ -13,12 +13,10 @@ from ...core.events import EventType
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
-from .._component_tokens import surface_colors
 from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import tree_metrics
+from .._metrics import resolve_component_tokens, tree_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode
@@ -222,8 +220,8 @@ class Tree(FocusableMixin, Component):
 
     @property
     def effective_row_height(self) -> float:
-        """最终生效的行高（render/layout 时动态读取主题 height_small，切主题自动更新）。"""
-        return theme_manager.current_theme.height_small
+        """最终生效的行高（读 Tree 组件 token ``row_height``，切主题自动更新）。"""
+        return float(resolve_component_tokens("Tree")["row_height"])
 
     @property
     def scrollbar_mode(self) -> ScrollbarMode:
@@ -573,7 +571,7 @@ class Tree(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(spread, row_y + spread / 2.0, max(0.0, width - spread * 2.0), max(0.0, row_h - spread)),
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=float(resolve_component_tokens("Tree")["item_border_radius"]),
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -958,19 +956,19 @@ class Tree(FocusableMixin, Component):
             self._empty.paint(context)
             return
         visible = self._visible_nodes()
-        font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
+        tokens = resolve_component_tokens("Tree")
+        font = Font(size=int(tokens["font_size"]), weight=int(tokens["font_weight"]))
         metrics = tree_metrics()
         text_gap = metrics["text_gap"]
         checkbox_gap = metrics["checkbox_gap"]
         arrow_size = metrics["arrow_size"]
 
-        # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
-        primary_color = theme_manager.current_theme.primary
-        text_color = theme_manager.current_theme.text
-        disabled_color = theme_manager.current_theme.text_disabled
+        primary_color = tokens["selected_color"]
+        text_color = tokens["text"]
+        disabled_color = tokens["disabled_text"]
         # 行状态：hover 用 fill 系列（colorFillTertiary），选中用 primary_bg
-        hover_bg_color = theme_manager.current_theme.fill_tertiary
-        selected_bg_color = surface_colors(theme_manager.current_theme).bg
+        hover_bg_color = tokens["hover_bg"]
+        selected_bg_color = tokens["selected_bg"]
 
         context.save_clip()
         context.clip_rect(0, search_h, self.width, max(0.0, self.height - search_h))
@@ -993,7 +991,7 @@ class Tree(FocusableMixin, Component):
 
             indent_x = depth * self.effective_indent
             has_arrow = bool(node.children) or (node.children is None and self._load_data is not None)
-            arrow_color = theme_manager.current_theme.text_tertiary
+            arrow_color = tokens["arrow"]
             if node.key in self._loading_keys:
                 arrow_s = float(arrow_size)
                 _, arrow_h = context.measure_text("…", font)
@@ -1040,35 +1038,36 @@ class Tree(FocusableMixin, Component):
             self.scrollbar.paint(context)
 
     def _draw_checkbox(self, context: IGraphicsContext, node: TreeNode, x: float, row_y: float):
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Tree")
         # 勾选框尺寸走 tree metrics（默认 14 = 迁移前视觉尺寸）
         size = float(tree_metrics()["checkbox_size"])
         y = row_y + (self.effective_row_height - size) / 2
         state = self._node_check_state(node)
         if node.disabled:
-            border = t.border_disabled
+            border = tokens["check_border_disabled"]
         elif state is None or state is True:
-            border = t.primary
+            border = tokens["check_bg"]
         else:
-            border = t.border
-        fill = t.primary if state is True else None
+            border = tokens["check_border"]
+        fill = tokens["check_bg"] if state is True else None
         context.draw_rectangle(
             Rect(x, y, size, size),
             fill_color=fill,
             border_color=border,
-            border_width=1,
-            radius=t.border_radius_sm,
+            border_width=int(tokens["check_border_width"]),
+            radius=float(tokens["checkbox_radius"]),
         )
         if state is True:
             cy = y + size / 2
-            context.draw_line(x + 3, cy, x + 6, y + size - 4, t.white, 1.6)
-            context.draw_line(x + 6, y + size - 4, x + size - 3, y + 4, t.white, 1.6)
+            check_width = float(tokens["check_mark_width"])
+            context.draw_line(x + 3, cy, x + 6, y + size - 4, tokens["check_mark"], check_width)
+            context.draw_line(x + 6, y + size - 4, x + size - 3, y + 4, tokens["check_mark"], check_width)
         elif state is None:
             # 半选内条：胶囊半径按条高派生（= h/2，不随主题圆角变化，§0.1 B-2）
             bar_height = 2.0
             context.draw_rectangle(
                 Rect(x + 3, y + size / 2 - bar_height / 2, size - 6, bar_height),
-                fill_color=t.primary,
+                fill_color=tokens["check_bg"],
                 radius=bar_height / 2,
             )
 

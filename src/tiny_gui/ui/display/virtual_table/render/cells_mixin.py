@@ -525,7 +525,7 @@ class VirtualTableCellsMixin:
             context.draw_rectangle(fill_rect, fill_color=primary_color, radius=bar_radius)
 
         # 百分比文本（绘制在进度条上方，垂直居中）
-        font = Font(size=font_size, weight=400)
+        font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
         text_color = tokens["muted"]
         pct_text = f"{progress * 100:.0f}%"
         text_rect = Rect(cx + padding, bar_y + (bar_height - font_size) / 2, bar_width, font_size)
@@ -573,7 +573,7 @@ class VirtualTableCellsMixin:
                 Rect(box_x, box_y, box_size, box_size),
                 fill_color=None,
                 border_color=border_color,
-                border_width=1,
+                border_width=theme_manager.current_theme.line_width,
                 radius=theme.border_radius_sm,
             )
 
@@ -599,7 +599,7 @@ class VirtualTableCellsMixin:
 
         # 外圆
         context.draw_rectangle(
-            Rect(x, y, size, size), fill_color=None, border_color=border_color, border_width=1, radius=size / 2
+            Rect(x, y, size, size), fill_color=None, border_color=border_color, border_width=theme_manager.current_theme.line_width, radius=size / 2
         )
 
         if checked:
@@ -646,7 +646,7 @@ class VirtualTableCellsMixin:
             Rect(img_x, img_y, img_size, img_size),
             fill_color=bg_color,
             border_color=border_color,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             radius=theme.border_radius_sm,
         )
 
@@ -654,7 +654,7 @@ class VirtualTableCellsMixin:
         if cell_value:
             display = str(cell_value)[:2]
             placeholder_font_size = int(tokens["image_placeholder_font_size"])
-            font = Font(size=placeholder_font_size, weight=400)
+            font = Font(size=placeholder_font_size, weight=theme_manager.current_theme.font_weight_normal)
             text_color = tokens["empty"]
             text_rect = Rect(
                 img_x, img_y + (img_size - placeholder_font_size) / 2, img_size, placeholder_font_size

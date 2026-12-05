@@ -4,7 +4,7 @@ Tabs 选项卡组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
@@ -14,11 +14,10 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin
 from .._hit_area import HIT_MIN_SIZE, expand_hit_rect
-from .._metrics import tabs_metrics
-from .._semantic_colors import make_variants, resolve_color
+from .._metrics import resolve_component_tokens, tabs_metrics
+from .._semantic_colors import make_variants
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, TabPosition, TabType
@@ -131,14 +130,14 @@ class _TabTitle(Component):
         return (size, size)
 
     def _close_icon_size(self) -> float:
-        """关闭图标视觉尺寸（AntD tab-remove 用 fontSizeSM）。"""
-        return float(theme_manager.current_theme.font_size_sm)
+        """关闭图标视觉尺寸（组件 token ``close_icon_size``，默认 AntD fontSizeSM）。"""
+        return float(resolve_component_tokens("Tabs", self._tabs_ref.size)["close_icon_size"])
 
     def _close_slot(self) -> float:
-        """关闭按钮占用的右侧宽度：marginXS 间隙 + 图标。"""
+        """关闭按钮占用的右侧宽度：``close_gap`` 间隙 + 图标。"""
         if not self._closable:
             return 0.0
-        return float(theme_manager.current_theme.spacing_xs) + self._close_icon_size()
+        return float(resolve_component_tokens("Tabs", self._tabs_ref.size)["close_gap"]) + self._close_icon_size()
 
     def _close_icon_rect(self) -> Optional[Tuple[float, float, float, float]]:
         """关闭图标视觉矩形（右对齐，落在 padding_x 内）。"""
@@ -235,28 +234,28 @@ class _TabTitle(Component):
         indicator_height = self._tabs_ref.effective_indicator_height
         content_height = tab_height - indicator_height
 
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Tabs", self._tabs_ref.size)
         tab_type = self._tabs_ref.type
         if tab_type in (TabType.CARD, TabType.EDITABLE_CARD):
             # antd card：选中 bgContainer / 未选中 fillTertiary（F-NAV-25）
-            bg = t.bg_container if self._is_active else t.fill_tertiary
+            bg = tokens["card_bg_active"] if self._is_active else tokens["card_bg"]
             context.draw_rectangle(
                 Rect(0, 0, self.width, tab_height),
                 fill_color=bg,
-                border_color=t.border_secondary,
-                border_width=1,
-                radius=t.border_radius_sm,
+                border_color=tokens["card_border"],
+                border_width=int(tokens["card_border_width"]),
+                radius=float(tokens["card_border_radius"]),
             )
         # line 模式：标题不绘制整块 bg_container 背景（逐标题铺色会形成条带，F-NAV-25）
 
         # 渲染图标 + 文字（整体居中；关闭按钮占右侧）
         self._sync_motion_targets()
         if self._disabled:
-            color = t.text_disabled
+            color = tokens["item_disabled_color"]
         elif self._is_active:
             color = self._tabs_ref.effective_color
         else:
-            color = t.text
+            color = tokens["item_color"]
         # hover 文字色过渡（0.3s）：从基础态插值到 colorPrimaryHover（禁用态不动）
         hover_progress = max(0.0, min(1.0, self._hover_motion.value))
         if not self._disabled and hover_progress > 0.0:
@@ -275,7 +274,10 @@ class _TabTitle(Component):
 
         from ...core import Font
 
-        font = Font(size=self._font_size, weight=600 if self._is_active else 400)
+        font = Font(
+            size=self._font_size,
+            weight=int(tokens["selected_font_weight"] if self._is_active else tokens["font_weight"]),
+        )
         context.draw_text(
             self._label,
             Rect(text_x, text_y, text_w, text_h),
@@ -289,9 +291,9 @@ class _TabTitle(Component):
             x, y, size, h = rect
             close_progress = max(0.0, min(1.0, self._close_motion.value))
             if self._disabled:
-                close_color = t.text_disabled
+                close_color = tokens["item_disabled_color"]
             else:
-                close_color = lerp_color(t.text_tertiary, t.text, close_progress)
+                close_color = lerp_color(tokens["close_color"], tokens["close_hover_color"], close_progress)
             cx, cy = x + size / 2, y + size / 2
             half = size / 2 - 1.5
             context.draw_line(cx - half, cy - half, cx + half, cy + half, close_color, 1.0)
@@ -335,20 +337,20 @@ class _TabAddButton(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Tabs", self._tabs_ref.size)
         if self._tabs_ref.type is TabType.EDITABLE_CARD:
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
-                fill_color=t.fill_secondary if not self._hovered else t.fill_tertiary,
-                border_color=t.border_secondary,
-                border_width=1,
-                radius=t.border_radius_sm,
+                fill_color=tokens["add_bg_hover"] if self._hovered else tokens["add_bg"],
+                border_color=tokens["card_border"],
+                border_width=int(tokens["card_border_width"]),
+                radius=float(tokens["card_border_radius"]),
             )
         elif self._hovered:
-            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=t.fill_secondary)
-        color = t.primary if self._hovered else t.text_secondary
+            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=tokens["add_bg"])
+        color = tokens["add_color_hover"] if self._hovered else tokens["add_color"]
         cx, cy = self.width / 2, self.height / 2
-        half = 5.0
+        half = float(tokens["add_icon_size"]) / 2
         context.draw_line(cx - half, cy, cx + half, cy, color, 1.5)
         context.draw_line(cx, cy - half, cx, cy + half, color, 1.5)
 
@@ -501,16 +503,18 @@ class Tabs(FocusableMixin, Component):
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的主色（用户值优先于主题 primary）。"""
-        return resolve_color(self.color, default_token="primary")
+        """最终生效的主色（用户值优先于组件 token ``item_selected_color``）。"""
+        if self.color is not None:
+            return self.color
+        return cast(Color, resolve_component_tokens("Tabs", self._size)["item_selected_color"])
 
     @property
     def effective_hover_color(self) -> Color:
-        """悬停色：自定义主色按 AntD 色板派生，否则 colorPrimaryHover。"""
+        """悬停色：自定义主色按 AntD 色板派生，否则组件 token ``item_hover_color``。"""
         theme = theme_manager.current_theme
         if self.color is not None:
             return make_variants(self.color, theme=theme).hover
-        return surface_colors(theme).border_hover
+        return cast(Color, resolve_component_tokens("Tabs", self._size)["item_hover_color"])
 
     @property
     def effective_font_size(self) -> int:
@@ -777,7 +781,7 @@ class Tabs(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(x, y, w, h),
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=float(resolve_component_tokens("Tabs", self.size)["card_border_radius"]),
         )
 
     def on_mount(self):
@@ -1092,7 +1096,9 @@ class Tabs(FocusableMixin, Component):
             return
         bar = float(self.effective_tab_height)
         position = self.tab_position
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Tabs", self.size)
+        separator_color = tokens["card_border"]
+        separator_width = int(tokens["card_border_width"])
 
         for title in self._tab_titles:
             title.paint(context)
@@ -1100,19 +1106,18 @@ class Tabs(FocusableMixin, Component):
         # 分隔线
         if position in (TabPosition.TOP, TabPosition.BOTTOM):
             line_y = bar if position is TabPosition.TOP else self.height - bar
-            context.draw_line(0, line_y, self.width, line_y, t.border_secondary, 1)
+            context.draw_line(0, line_y, self.width, line_y, separator_color, separator_width)
         else:
             bar_w = self._title_rects[0][2] if self._title_rects else 120
             line_x = bar_w if position is TabPosition.LEFT else self.width - bar_w
-            context.draw_line(line_x, 0, line_x, self.height, t.border_secondary, 1)
+            context.draw_line(line_x, 0, line_x, self.height, separator_color, separator_width)
 
         # 指示条（line 外观）：绘制期 Tween 插值矩形（动画帧不触发布局）
         active_idx = self._active_index_of()
         if self.type is TabType.LINE and self._ink_display is not None:
             ink_x, ink_y, ink_w, ink_h = self._ink_display
-            context.draw_rectangle(
-                Rect(ink_x, ink_y, ink_w, ink_h), fill_color=self.effective_color
-            )
+            ink_color = self.color if self.color is not None else tokens["ink"]
+            context.draw_rectangle(Rect(ink_x, ink_y, ink_w, ink_h), fill_color=ink_color)
 
         if self._add_button is not None and self._add_button.visible:
             self._add_button.paint(context)

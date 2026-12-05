@@ -3,15 +3,15 @@ Image 图片组件
 支持从文件路径或字节流加载图片，支持多种填充模式
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Rect
 from ...core.events import EventType
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._color import ColorLike
+from .._metrics import resolve_component_tokens
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ImageFit
@@ -136,10 +136,10 @@ class Image(Component):
 
     @property
     def effective_placeholder_color(self) -> Color:
-        """最终生效的占位颜色（未指定时使用主题 bg_layout）。"""
+        """最终生效的占位颜色（未指定时使用组件 token ``placeholder_bg``）。"""
         if self.placeholder_color is not None:
             return self.placeholder_color
-        return theme_manager.current_theme.bg_layout
+        return cast(Color, resolve_component_tokens("Image")["placeholder_bg"])
 
     def __init__(
         self,
@@ -286,12 +286,13 @@ class Image(Component):
             self._render_image(context, active)
 
     def _render_placeholder(self, context: IGraphicsContext):
+        tokens = resolve_component_tokens("Image")
         rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(
             rect,
             fill_color=self.effective_placeholder_color,
-            border_color=theme_manager.current_theme.border_secondary,
-            border_width=1,
+            border_color=tokens["border"],
+            border_width=int(tokens["border_width"]),
             radius=self.radius,
         )
 
@@ -370,16 +371,17 @@ class PreviewGroup(Component):
     def __init__(
         self,
         sources: Optional[List[Union[str, bytes]]] = None,
-        width: float = 120,
-        height: float = 90,
-        spacing: int = 8,
+        width: Optional[float] = None,
+        height: Optional[float] = None,
+        spacing: Optional[int] = None,
         key=None,
     ):
         super().__init__(key=key)
+        tokens = resolve_component_tokens("PreviewGroup")
         self._sources = list(sources or [])
-        self._thumb_width = width
-        self._thumb_height = height
-        self._spacing = int(spacing)
+        self._thumb_width = float(tokens["thumb_width"]) if width is None else float(width)
+        self._thumb_height = float(tokens["thumb_height"]) if height is None else float(height)
+        self._spacing = int(tokens["spacing"]) if spacing is None else int(spacing)
         self._root: Optional[Component] = None
         self._rebuild()
 
@@ -397,6 +399,7 @@ class PreviewGroup(Component):
 
     def _rebuild(self):
         old = self._root
+        tokens = resolve_component_tokens("PreviewGroup")
         thumbs: List[Component] = []
         for index, src in enumerate(self._sources):
             thumb = Image(
@@ -404,7 +407,7 @@ class PreviewGroup(Component):
                 width=self._thumb_width,
                 height=self._thumb_height,
                 fit="cover",
-                radius=theme_manager.current_theme.border_radius_sm,
+                radius=int(tokens["border_radius"]),
             )
             thumb.on(EventType.MOUSE_CLICK, self._thumb_handler(index))
             thumbs.append(thumb)
@@ -496,9 +499,10 @@ def _show_image_preview(
     state = {"index": max(0, min(start_index, len(sources) - 1))}
 
     image = Image(src=sources[state["index"]], width=max_width, height=max_height, fit="contain")
+    tokens = resolve_component_tokens("PreviewGroup")
     counter = Text(
         text=f"{state['index'] + 1} / {len(sources)}",
-        color=theme_manager.current_theme.text_light_solid,
+        color=tokens["preview_text"],
     )
 
     def apply(index: int):
@@ -524,17 +528,17 @@ def _show_image_preview(
         children=[
             Row(
                 children=[prev_btn, image, next_btn],
-                spacing=theme_manager.current_theme.spacing_xs,
+                spacing=int(tokens["preview_gap"]),
                 main_axis_align="center",
                 cross_axis_align="center",
             ),
             Row(
                 children=[counter, close_btn],
-                spacing=theme_manager.current_theme.spacing_md,
+                spacing=int(tokens["preview_row_gap"]),
                 main_axis_align="center",
             ),
         ],
-        spacing=theme_manager.current_theme.spacing_xs,
+        spacing=int(tokens["preview_gap"]),
         cross_axis_align="center",
     )
     if len(sources) == 1:

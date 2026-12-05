@@ -482,7 +482,7 @@ class Collapse(FocusableMixin, Component):
                     context,
                     Rect(1.0, header_y + 1.0, max(0.0, self.width - 2.0), header_h - 2.0),
                     float(theme_manager.current_theme.border_radius_sm),
-                    border_width=1.0,
+                    border_width=theme_manager.current_theme.line_width,
                 )
                 return
             header_y += header_h
@@ -513,7 +513,7 @@ class Collapse(FocusableMixin, Component):
             border_color=None,
         )
 
-        font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=theme_manager.current_theme.font_weight_strong)
         metrics = collapse_metrics()
         arrow_reserve = float(
             metrics["arrow_reserve"] if item.show_arrow else metrics["arrow_reserve_no_arrow"]

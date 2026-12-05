@@ -494,7 +494,7 @@ class Segmented(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=track_radius,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

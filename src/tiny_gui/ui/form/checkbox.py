@@ -664,7 +664,7 @@ class Checkbox(FocusableMixin, Component):
             box_rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             radius=border_radius,
         )
 
@@ -675,7 +675,7 @@ class Checkbox(FocusableMixin, Component):
             self._draw_checkmark(context, box_rect, check_color, mark_scale)
 
         if self.text:
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
             _, text_height = context.measure_text(self.text, font)
 
             # 局部坐标：label 起始 x = box + label_gap，y 居中
@@ -697,7 +697,7 @@ class Checkbox(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=border_radius,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color, scale: float = 1.0):

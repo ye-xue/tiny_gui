@@ -617,7 +617,7 @@ class Carousel(FocusableMixin, Component):
                 context,
                 Rect(rect.x, rect.y, rect.width, rect.height),
                 radius,
-                border_width=1.0,
+                border_width=theme_manager.current_theme.line_width,
             )
             break
 

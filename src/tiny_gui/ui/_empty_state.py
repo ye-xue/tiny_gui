@@ -98,7 +98,7 @@ def draw_empty_graphic(context: "IGraphicsContext", rect: Rect) -> None:
         ),
         fill_color=theme.fill_quaternary,
         border_color=theme.border_secondary,
-        border_width=1,
+        border_width=theme_manager.current_theme.line_width,
         radius=theme.border_radius_sm,
     )
     # 盒口横线（text_quaternary 描边语义）
@@ -209,8 +209,8 @@ def draw_empty_state(
     theme = theme_manager.current_theme
     gap = float(theme.spacing_xs)
     icon_size = float(empty_metrics()["icon_size"])
-    description_font = Font(size=theme.font_size_lg, weight=400)
-    details_font = Font(size=theme.font_size_sm, weight=400)
+    description_font = Font(size=theme.font_size_lg, weight=theme_manager.current_theme.font_weight_normal)
+    details_font = Font(size=theme.font_size_sm, weight=theme_manager.current_theme.font_weight_normal)
 
     desc_w, desc_h = context.measure_text(description, description_font)
     details_w, details_h = context.measure_text(details, details_font) if details else (0.0, 0.0)
@@ -220,7 +220,7 @@ def draw_empty_state(
     if image is EMPTY_GRAPHIC:
         icon_w = icon_h = icon_size
     elif isinstance(image, str) and image:
-        icon_font = Font(size=int(icon_size), weight=400)
+        icon_font = Font(size=int(icon_size), weight=theme_manager.current_theme.font_weight_normal)
         icon_w, icon_h = context.measure_text(image, icon_font)
 
     has_image = icon_font is not None or image is EMPTY_GRAPHIC

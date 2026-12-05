@@ -319,7 +319,7 @@ class Avatar(Component):
         if self.text:
             display_char = self.text[0]
             font_size = self.effective_font_size
-            font = Font(size=font_size, weight=600)
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_strong)
             text_color = self.effective_text_color
 
             tw, th = (

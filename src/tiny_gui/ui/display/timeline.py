@@ -7,9 +7,8 @@ from typing import List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
 from .._color import ColorLike, coerce_color, is_color_literal
-from .._metrics import timeline_metrics
+from .._metrics import resolve_component_tokens, timeline_metrics
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -77,8 +76,10 @@ class Timeline(Component):
         color = item.color
         if isinstance(color, Color):
             return color
-        if color in (None, "default", "primary"):
-            return theme_manager.current_theme.primary
+        if color in (None, "default"):
+            return resolve_component_tokens("Timeline")["dot"]
+        if color == "primary":
+            return resolve_component_tokens("Timeline")["dot"]
         return resolve_type_color(color, default_token="primary")
 
     # ── 声明式属性（reactive_attr）──
@@ -106,11 +107,12 @@ class Timeline(Component):
 
     def _get_item_height(self, item: TimelineItem) -> float:
         metrics = timeline_metrics()
-        h = theme_manager.current_theme.font_size_base + metrics["item_gap"]
+        tokens = resolve_component_tokens("Timeline")
+        h = float(tokens["title_font_size"]) + metrics["item_gap"]
         if item.content:
-            h += theme_manager.current_theme.font_size_sm + metrics["row_gap"]
+            h += float(tokens["content_font_size"]) + metrics["row_gap"]
         if self.show_timestamp and item.timestamp:
-            h += theme_manager.current_theme.font_size_xs + metrics["row_gap"]
+            h += float(tokens["time_font_size"]) + metrics["row_gap"]
         return max(h, metrics["min_height"])
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -130,37 +132,42 @@ class Timeline(Component):
 
     def render(self, context: IGraphicsContext):
         metrics = timeline_metrics()
+        tokens = resolve_component_tokens("Timeline")
         dot_r = metrics["dot_radius"]
         left_margin = metrics["left_margin"]
         content_gap = metrics["content_gap"]
         item_gap = metrics["item_gap"]
         row_gap = metrics["row_gap"]
+        dot_offset_y = float(tokens["dot_offset_y"])
         # 局部坐标：line_x 即 left_margin，y 起始为 0
         line_x = left_margin
         y = 0
 
-        font_title = Font(size=theme_manager.current_theme.font_size_base, weight=600)
-        font_content = Font(size=theme_manager.current_theme.font_size_sm, weight=400)
-        font_time = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
+        title_size = int(tokens["title_font_size"])
+        content_size = int(tokens["content_font_size"])
+        time_size = int(tokens["time_font_size"])
+        font_title = Font(size=title_size, weight=int(tokens["title_weight"]))
+        font_content = Font(size=content_size, weight=int(tokens["content_weight"]))
+        font_time = Font(size=time_size, weight=int(tokens["time_weight"]))
 
         # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
-        border_color = theme_manager.current_theme.border_secondary
-        title_color = theme_manager.current_theme.text
-        content_color = theme_manager.current_theme.text_secondary
-        time_color = theme_manager.current_theme.text_tertiary
+        border_color = tokens["tail"]
+        title_color = tokens["title"]
+        content_color = tokens["content"]
+        time_color = tokens["time"]
 
         for i, item in enumerate(self._items):
             # 动态解析节点颜色（当前主题）
             dot_color = self._get_item_color(item)
 
-            dot_rect = Rect(line_x - dot_r, y + 2, dot_r * 2, dot_r * 2)
+            dot_rect = Rect(line_x - dot_r, y + dot_offset_y, dot_r * 2, dot_r * 2)
             context.draw_ellipse(dot_rect, fill_color=dot_color)
 
             if i < len(self._items) - 1:
                 item_h = self._get_item_height(item) + item_gap
                 context.draw_line(
                     line_x,
-                    y + dot_r * 2 + 2,
+                    y + dot_r * 2 + dot_offset_y,
                     line_x,
                     y + item_h,
                     border_color,
@@ -170,18 +177,18 @@ class Timeline(Component):
             content_x = line_x + dot_r + content_gap
             content_w = self.width - left_margin - dot_r - content_gap
 
-            title_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_base)
+            title_rect = Rect(content_x, y, content_w, title_size)
             context.draw_text(item.title, title_rect, font_title, title_color)
-            y += theme_manager.current_theme.font_size_base + row_gap
+            y += title_size + row_gap
 
             if item.content:
-                content_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_sm)
+                content_rect = Rect(content_x, y, content_w, content_size)
                 context.draw_text(item.content, content_rect, font_content, content_color)
-                y += theme_manager.current_theme.font_size_sm + row_gap
+                y += content_size + row_gap
 
             if self.show_timestamp and item.timestamp:
-                time_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_xs)
+                time_rect = Rect(content_x, y, content_w, time_size)
                 context.draw_text(item.timestamp, time_rect, font_time, time_color)
-                y += theme_manager.current_theme.font_size_xs + row_gap
+                y += time_size + row_gap
 
             y += item_gap

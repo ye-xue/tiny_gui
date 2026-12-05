@@ -138,7 +138,7 @@ class _CheckMark(Component):
             Rect(0, 0, self.width, self.height),
             fill_color=fill,
             border_color=border_color,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             radius=t.border_radius_xs,
         )
         if self.checked:
@@ -1524,7 +1524,7 @@ class Cascader(ThemeListenerMixin):
             Rect(0, 0, self.width, self.height),
             fill_color=bg,
             border_color=self._effective_border_color(),
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             radius=t.border_radius,
         )
         if self._value_text is not None:

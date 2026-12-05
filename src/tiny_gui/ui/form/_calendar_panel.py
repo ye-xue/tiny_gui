@@ -625,7 +625,7 @@ class Calendar(ThemeListenerMixin):
             text.color = t.text
         elif cell_date == self._today:
             cell.border_color = t.primary
-            cell.border_width = 1
+            cell.border_width = theme_manager.current_theme.line_width
             text.color = t.primary
         elif self._hovered == cell_date:
             cell.bg_color = t.fill_tertiary

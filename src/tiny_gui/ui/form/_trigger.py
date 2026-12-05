@@ -30,7 +30,7 @@ def build_trigger(
         height=height,
         color=bg_color,
         border_color=border_color,
-        border_width=1,
+        border_width=theme_manager.current_theme.line_width,
         border_radius=border_radius,
     )
 

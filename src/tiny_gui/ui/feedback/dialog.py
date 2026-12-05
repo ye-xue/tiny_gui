@@ -16,7 +16,7 @@ from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import modal_metrics
+from .._metrics import modal_metrics, resolve_component_tokens
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -251,7 +251,7 @@ class Modal(_AnimatedOverlayBase):
         """最终生效的面板宽度（用户值优先于 metrics 默认值）。"""
         if self._panel_width is not None:
             return self._panel_width
-        return modal_metrics()["width"]
+        return int(resolve_component_tokens("Modal")["width"])
 
     @property
     def ok_text(self) -> str:
@@ -373,17 +373,23 @@ class Modal(_AnimatedOverlayBase):
         # 内容会在属性 / 主题变化时重建（``_rebuild_modal``），此处读取 metrics
         # 即可让 ``SeedTokens(components={"Modal": {...}})`` 覆盖生效（§6）。
         metrics = modal_metrics()
+        tokens = resolve_component_tokens("Modal")
         children: List[Component] = []
 
         header_children: List[Component] = []
         icon_fn = icon_for_type(self._type, default=None)
         if icon_fn is not None:
             icon_color = resolve_type_color(self._type, default_token="info")
-            header_children.append(icon_fn(size=theme_manager.current_theme.font_size_xl, color=icon_color))
+            header_children.append(icon_fn(size=float(tokens["icon_size"]), color=icon_color))
             header_children.append(SizedBox(width=metrics["title_icon_gap"]))
 
         header_children.append(
-            Text(text=self._title or "提示", font_size=theme_manager.current_theme.font_size_lg, strong=True)
+            Text(
+                text=self._title or "提示",
+                font_size=int(tokens["title_font_size"]),
+                color=tokens["title"],
+                strong=True,
+            )
         )
 
         header = Row(children=header_children, spacing=0)
@@ -392,7 +398,7 @@ class Modal(_AnimatedOverlayBase):
         if self._closable:
             close_btn = Close(
                 size=metrics["close_size"],
-                color=theme_manager.current_theme.text_tertiary,
+                color=tokens["close"],
                 on_click=self._handle_close,
             )
             # hover / 按下反馈（Icon 自身只处理光标；颜色状态由 Modal 统一驱动）
@@ -415,7 +421,12 @@ class Modal(_AnimatedOverlayBase):
         if self._custom_child:
             children.append(self._custom_child)
         elif self._content:
-            content_text = Text(text=self._content, font_size=theme_manager.current_theme.font_size_base, wrap=True)
+            content_text = Text(
+                text=self._content,
+                font_size=int(tokens["content_font_size"]),
+                color=tokens["content"],
+                wrap=True,
+            )
             children.append(content_text)
 
         children.append(SizedBox(height=metrics["content_gap"]))
@@ -473,8 +484,8 @@ class Modal(_AnimatedOverlayBase):
         container = Container(
             child=self._modal_body,
             width=self.effective_panel_width,
-            color=theme_manager.current_theme.bg_elevated,
-            border_radius=theme_manager.current_theme.border_radius_lg,
+            color=tokens["bg"],
+            border_radius=int(tokens["border_radius"]),
         )
         self._modal_container = container
         # 单组件模型（O4.1）：面板是 Modal 的子组件，遮罩由 Modal 自身绘制
@@ -710,13 +721,13 @@ class Modal(_AnimatedOverlayBase):
         return expand_hit_rect(x - container.offset_x, y - container.offset_y, width, height)
 
     def _close_button_color(self):
-        """关闭件颜色：按下 > 悬停 > 常态（只读当前主题 token）。"""
-        theme = theme_manager.current_theme
+        """关闭件颜色：按下 > 悬停 > 常态（只读组件 token）。"""
+        tokens = resolve_component_tokens("Modal")
         if self._close_pressed:
-            return theme.text
+            return tokens["close_pressed"]
         if self._close_hovered:
-            return theme.text_secondary
-        return theme.text_tertiary
+            return tokens["close_hover"]
+        return tokens["close"]
 
     def _sync_close_button_color(self) -> None:
         button = self._close_button
@@ -791,13 +802,14 @@ class Modal(_AnimatedOverlayBase):
         if progress <= 0:
             return
         inline = self._is_inline()
+        tokens = resolve_component_tokens("Modal")
         zoom = 1.0 if inline else self._anim_scale
         if not inline:
             render_mask(
                 context,
                 self.width,
                 self.height,
-                theme_manager.current_theme.bg_mask,
+                tokens["mask"],
                 progress,
             )
             if progress < 1.0:
@@ -816,7 +828,7 @@ class Modal(_AnimatedOverlayBase):
             paint_shadow_group(
                 context,
                 Rect(container.offset_x, container.offset_y, container.width, container.height),
-                float(theme_manager.current_theme.border_radius_lg),
+                float(tokens["border_radius"]),
             )
         for child in self._children:
             if child.visible:

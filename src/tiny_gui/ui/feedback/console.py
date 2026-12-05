@@ -103,7 +103,8 @@ class ConsoleLine:
     @property
     def effective_font(self) -> Font:
         fs = self.effective_font_size
-        return Font(size=fs, weight=700 if self.bold else 400)
+        theme = theme_manager.current_theme
+        return Font(size=fs, weight=theme.font_weight_bold if self.bold else theme.font_weight_normal)
 
 
 class _WrappedLine:
@@ -445,7 +446,7 @@ class _JumpToLatestButton(FocusableMixin, Component):
 
     def _font(self) -> Font:
         """按钮文案字体：小档控件字号（主题 ``font_size_sm``，compact 收缩）。"""
-        return Font(size=theme_manager.current_theme.font_size_sm, weight=400)
+        return Font(size=theme_manager.current_theme.font_size_sm, weight=theme_manager.current_theme.font_weight_normal)
 
     def _measure_label_width(self) -> float:
         """实测文案宽度；未挂载（无渲染器）时回退到文本宽估算。"""
@@ -583,7 +584,7 @@ class _JumpToLatestButton(FocusableMixin, Component):
             Rect(0.0, 0.0, self.width, self.height),
             fill_color=fill,
             border_color=border,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
             radius=radius,
         )
 
@@ -611,7 +612,7 @@ class _JumpToLatestButton(FocusableMixin, Component):
             context,
             Rect(0.0, 0.0, self.width, self.height),
             radius=radius,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
 
@@ -840,10 +841,11 @@ class Console(FocusableMixin, Component):
 
     def _line_font(self, line: ConsoleLine) -> Font:
         """行字体（测量与绘制同源）：mono 模式显式传等宽族，否则走 ``Font`` 默认族。"""
+        theme = theme_manager.current_theme
         return Font(
             family=self._mono_font_family() if self.mono else None,
             size=line.effective_font_size,
-            weight=700 if line.bold else 400,
+            weight=theme.font_weight_bold if line.bold else theme.font_weight_normal,
         )
 
     # ── 滚动条外扩命中（F-CON-11）──
@@ -1808,7 +1810,8 @@ class Console(FocusableMixin, Component):
         # 估算路径不实例化 Font（超大量行时 Font 构造本身也是成本）；
         # 等宽族参与标定缓存键，mono 切换后首行会重新标定（F-CON-06）
         size = line.effective_font_size
-        weight = 700 if line.bold else 400
+        theme = theme_manager.current_theme
+        weight = theme.font_weight_bold if line.bold else theme.font_weight_normal
         family = self._mono_font_family() if self.mono else None
         ascii_width, wide_width, measured_h = self._calibrate(renderer, size, weight, family)
         line_h = self._effective_line_height(measured_h, spacing)
@@ -2009,7 +2012,7 @@ class Console(FocusableMixin, Component):
 
         # focus-visible：统一焦点环（2px 10% primary 外环 + 1px primary 边框；
         # 未聚焦时零绘制）。绘制期属性，不触发布局（F-CON-02）。
-        self.paint_focus_ring(context, bg_rect, radius=radius, border_width=1.0)
+        self.paint_focus_ring(context, bg_rect, radius=radius, border_width=theme_manager.current_theme.line_width)
 
     def _render_selection(self, context: IGraphicsContext):
         flat_text = self._get_flat_text()

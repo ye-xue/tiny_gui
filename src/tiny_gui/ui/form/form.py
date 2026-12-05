@@ -27,6 +27,7 @@ from ...core.animation import AnimationController
 from ...core.background import run_in_background
 from ...core.logger import logger
 from ...theme import theme_manager
+from .._metrics import resolve_component_tokens
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..effects._base import _SingleChildEffectBase
@@ -938,6 +939,7 @@ class FormItem(Component):
         signature = self._structure_signature()
         self._built_signature = signature
         (label_width,) = signature
+        tokens = resolve_component_tokens("FormItem")
 
         self._label_text.text = self._label or ""
         self._required_mark.visible = (
@@ -945,7 +947,7 @@ class FormItem(Component):
         )
         label_row = Row(
             children=[self._required_mark, self._label_text],
-            spacing=theme_manager.current_theme.spacing_xxs,
+            spacing=int(tokens["label_gap"]),
             main_axis_size=MainAxisSize.MIN,
             cross_axis_align=CrossAxisAlignment.CENTER,
         )
@@ -953,7 +955,7 @@ class FormItem(Component):
 
         self._body = Column(
             children=[child for child in (self._control, self._help_reveal, self._extra_text) if child is not None],
-            spacing=theme_manager.current_theme.spacing_xxs,
+            spacing=int(tokens["body_gap"]),
             cross_axis_align=CrossAxisAlignment.STRETCH,
             main_axis_size=MainAxisSize.MIN,
         )
@@ -961,7 +963,7 @@ class FormItem(Component):
         if label_width is None:
             return Column(
                 children=[label_row, self._body],
-                spacing=theme_manager.current_theme.spacing_xs,
+                spacing=int(tokens["help_gap"]),
                 cross_axis_align=CrossAxisAlignment.STRETCH,
                 main_axis_size=MainAxisSize.MIN,
             )
@@ -973,7 +975,7 @@ class FormItem(Component):
         )
         return Row(
             children=[label_box, Expanded(child=self._body)],
-            spacing=theme_manager.current_theme.spacing_sm,
+            spacing=int(tokens["horizontal_gap"]),
             cross_axis_align=CrossAxisAlignment.START,
             main_axis_size=MainAxisSize.MAX,
         )
@@ -1108,7 +1110,7 @@ class Form(Column):
         on_finish_failed: Optional[Callable[[Dict[str, str]], None]] = None,
         form: Optional[FormInstance] = None,
         spacing: Optional[int] = None,
-        padding: int = 0,
+        padding: Optional[int] = None,
         key=None,
     ):
         """
@@ -1121,17 +1123,18 @@ class Form(Column):
             on_finish: ``submit()`` 校验通过后的回调，参数为 values
             on_finish_failed: ``submit()`` 校验失败后的回调，参数为 {name: message}
             form: use_form() 创建的表单实例（None 时自动创建）
-            spacing: 表单项间距（None 使用主题 spacing_lg）
-            padding: 内边距
+            spacing: 表单项间距（None 使用 Form 组件 token ``spacing``）
+            padding: 内边距（None 使用 Form 组件 token ``padding``）
             key: 组件标识
         """
+        tokens = resolve_component_tokens("Form")
         super().__init__(
             children=None,
             main_axis_align=MainAxisAlignment.START,
             cross_axis_align=CrossAxisAlignment.STRETCH,
             main_axis_size=MainAxisSize.MAX,
-            spacing=spacing if spacing is not None else theme_manager.current_theme.spacing_lg,
-            padding=padding,
+            spacing=spacing if spacing is not None else int(tokens["spacing"]),
+            padding=padding if padding is not None else int(tokens["padding"]),
             key=key,
         )
 
@@ -1167,8 +1170,15 @@ class Form(Column):
 
     @property
     def label_width(self) -> Optional[float]:
-        """标签固定宽度（None = label 在控件上方；数值 = label 在左侧）。"""
-        return self._label_width
+        """标签固定宽度（None = label 在控件上方；数值 = label 在左侧）。
+
+        未显式指定时读取 Form 组件 token ``label_width``；``0`` 表示标签在控件上方
+        （与 ``None`` 等价，方便只通过 components 覆盖表达「统一左侧标签」）。
+        """
+        if self._label_width is not None:
+            return self._label_width
+        token_width = float(resolve_component_tokens("Form")["label_width"])
+        return token_width if token_width > 0 else None
 
     @label_width.setter
     def label_width(self, value: Optional[float]):
@@ -1540,7 +1550,7 @@ class Form(Column):
     def _on_theme_changed(self, theme_name: str) -> None:
         """主题切换：未显式指定 spacing 时重读主题间距（B3-6）。"""
         if not self._spacing_explicit:
-            self.spacing = theme_manager.current_theme.spacing_lg
+            self.spacing = int(resolve_component_tokens("Form")["spacing"])
             self.request_layout()
 
     def _on_field_value_changed(self, item: FormItem) -> None:

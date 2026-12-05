@@ -446,7 +446,7 @@ class Switch(FocusableMixin, Component):
         inner_text = self.checked_children if self.checked else self.un_checked_children
         if inner_text:
             inner_font_size = max(9, self.effective_font_size - 4)
-            font = Font(size=inner_font_size, weight=400)
+            font = Font(size=inner_font_size, weight=theme_manager.current_theme.font_weight_normal)
             tw: float
             th: float
             tw, th = (
@@ -468,7 +468,7 @@ class Switch(FocusableMixin, Component):
             # 局部坐标：label 起始 x = sw + label_gap
             label_gap = switch_metrics(self.size)["label_gap"]
             label_x = sw + label_gap
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
 
             if not self.enabled:
                 text_color = theme_manager.current_theme.text_disabled
@@ -493,7 +493,7 @@ class Switch(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=theme.border_radius_sm,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def on_unmount(self):

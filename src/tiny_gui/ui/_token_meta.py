@@ -1,4 +1,4 @@
-"""ComponentToken 元数据层（Phase 1 pilot）。
+"""ComponentToken 元数据层。
 
 每个组件 token 声明一条 :class:`TokenMeta`：类型（颜色 / 尺寸 / 字号 / 枚举）、
 失效语义（layout / repaint）、是否公开契约、稳定性。
@@ -6,15 +6,18 @@
 设计约束（``docs/PLAN_component_token_system.md`` §2.3）：
 
 - **public key 是契约**，internal key 只给组件内部使用；
-- 新增公开 key 必须同时补 ``TOKEN_META`` 与测试（``tests/theme/test_component_tokens_phase1.py``）；
-- Phase 1 迁移期校验器仍接受 schema 全量 key（``public=False`` 仅作标注，
+- 新增公开 key 必须同时补 ``TOKEN_META`` 与测试
+  （``tests/theme/test_component_tokens_phase1.py`` /
+  ``test_component_tokens_phase2.py``）；
+- 颜色 key 从 ``COLOR_SCHEMAS`` 自动派生（单一来源），尺寸 / 字号 / 枚举在本模块
+  显式登记；迁移期校验器仍接受 schema 全量 key（``public=False`` 仅作标注，
   不拒绝覆盖），收紧到 ``public`` 子集留给后续批次。
-
-本模块只放数据，不导入 ``_metrics`` / ``_component_tokens``，避免循环依赖。
 """
 
 from dataclasses import dataclass
 from typing import Dict, Literal, Sequence, Tuple
+
+from ._component_tokens import COLOR_SCHEMAS
 
 TokenKind = Literal["color", "size", "font", "enum"]
 TokenInvalidates = Literal["layout", "repaint"]
@@ -48,17 +51,18 @@ def _enum(*, public: bool = True, stability: TokenStability = "stable") -> Token
 
 
 def _meta_map(
+    component: str,
     *,
-    colors: Sequence[str] = (),
     sizes: Sequence[str] = (),
     fonts: Sequence[str] = (),
     enums: Sequence[str] = (),
     internal: Sequence[str] = (),
 ) -> Dict[str, TokenMeta]:
-    """按类别批量声明（``internal`` = 尺寸类但暂不承诺公开）。"""
-    meta: Dict[str, TokenMeta] = {}
-    for key in colors:
-        meta[key] = _color()
+    """按类别批量声明（``internal`` = 尺寸类但暂不承诺公开）。
+
+    颜色 key 直接来自 ``COLOR_SCHEMAS[component]``，避免 schema 与 meta 两处维护。
+    """
+    meta: Dict[str, TokenMeta] = {key: _color() for key in COLOR_SCHEMAS.get(component, ())}
     for key in sizes:
         meta[key] = _size()
     for key in fonts:
@@ -70,100 +74,13 @@ def _meta_map(
     return meta
 
 
-_BUTTON_COLORS = (
-    "bg",
-    "bg_hover",
-    "bg_active",
-    "bg_disabled",
-    "border",
-    "border_hover",
-    "border_active",
-    "border_disabled",
-    "text",
-    "text_hover",
-    "text_active",
-    "text_disabled",
-)
-
-_INPUT_COLORS = (
-    "bg",
-    "text",
-    "border",
-    "border_hover",
-    "border_focus",
-    "disabled_bg",
-    "disabled_border",
-    "disabled_text",
-    "placeholder",
-    "icon",
-    "icon_active",
-    "icon_hover_bg",
-    "count",
-    "selection_bg",
-    "cursor",
-    "resize_handle",
-    "addon_bg",
-    "addon_text",
-    "addon_disabled_text",
-)
-
-_CARD_COLORS = (
-    "bg",
-    "border",
-    "border_hover",
-    "disabled_bg",
-    "disabled_border",
-)
-
-_TABLE_COLORS = (
-    "bg",
-    "text",
-    "header_bg",
-    "header_color",
-    "row_hover_bg",
-    "row_selected_bg",
-    "stripe_bg",
-    "border",
-    "summary_bg",
-    "summary_color",
-    "progress_track",
-    "muted",
-    "empty",
-)
-
-_SELECT_COLORS = (
-    "selector_bg",
-    "selector_border",
-    "selector_border_active",
-    "disabled_bg",
-    "disabled_border",
-    "disabled_text",
-    "placeholder",
-    "arrow",
-    "clear_icon",
-    "icon_hover_bg",
-    "dropdown_bg",
-    "option_selected_bg",
-    "option_hover_bg",
-    "option_disabled_text",
-    "option_group_text",
-    "option_selected_color",
-    "empty_text",
-    "chip_bg",
-    "chip_text",
-    "chip_icon",
-    "chip_icon_active",
-    "chip_close_bg",
-    "chip_plus_text",
-)
-
 #: 组件 → token key → 元数据。
 #:
-#: Phase 1 pilot：Button / Input / Card / Table / Select。其余组件的 schema key
-#: 在后续批次登记；校验器仍接受其全量 schema（迁移期）。
+#: Phase 1 pilot + Phase 2 高价值组件全量登记；其余组件的 schema key 在后续批次
+#: 登记（校验器仍接受其全量 schema，迁移期）。
 TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
     "Button": _meta_map(
-        colors=_BUTTON_COLORS,
+        "Button",
         sizes=(
             "height",
             "padding_x",
@@ -178,13 +95,13 @@ TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
         internal=("addon_pad_x", "resize_handle_size"),
     ),
     "Input": _meta_map(
-        colors=_INPUT_COLORS,
+        "Input",
         sizes=("height", "padding_x", "padding_y", "addon_pad_x", "resize_handle_size", "border_radius"),
         fonts=("font_size",),
         internal=("icon_gap", "ring_spread", "ring_alpha"),
     ),
     "Card": _meta_map(
-        colors=_CARD_COLORS,
+        "Card",
         sizes=(
             "padding",
             "header_padding",
@@ -200,7 +117,7 @@ TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
         internal=("preferred_width", "preferred_height"),
     ),
     "Table": _meta_map(
-        colors=_TABLE_COLORS,
+        "Table",
         sizes=(
             "cell_padding_x",
             "header_padding_x",
@@ -211,8 +128,20 @@ TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
             "icon_gap",
             "expand_icon_size",
             "progress_bar_height",
+            # Phase 2：表面圆角 / 行高 / 焦点与选中框 / 排序与编辑字号
+            "surface_border_radius",
+            "cell_line_height",
+            "focus_ring_radius",
+            "header_indicator_radius",
+            "selection_check_radius",
         ),
-        fonts=("cell_font_size", "header_font_size", "summary_font_size"),
+        fonts=(
+            "cell_font_size",
+            "header_font_size",
+            "summary_font_size",
+            "sort_number_font_size",
+            "edit_error_font_size",
+        ),
         internal=(
             "expand_column_padding",
             "ellipsis_reserve",
@@ -237,7 +166,7 @@ TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
         ),
     ),
     "Select": _meta_map(
-        colors=_SELECT_COLORS,
+        "Select",
         sizes=(
             "height",
             "padding_x",
@@ -259,6 +188,278 @@ TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
         ),
         fonts=("font_size", "option_group_font_size"),
     ),
+    # ==================== Phase 2：高价值组件 ====================
+    "Menu": _meta_map(
+        "Menu",
+        sizes=(
+            "item_height",
+            "item_pad_x",
+            "bar_pad_x",
+            "bar_gap",
+            "icon_gap",
+            "icon_slot",
+            "shortcut_gap",
+            "hover_inset",
+            "indent",
+            "base_indent",
+            "bar_item_min_width",
+            "popup_min_width",
+            "popup_max_width",
+            "arrow_size",
+            "divider_height",
+            "item_border_radius",
+            "panel_border_radius",
+            "divider_width",
+            "indicator_height",
+        ),
+        fonts=("font_size", "shortcut_font_size"),
+        internal=("font_weight", "selected_font_weight"),
+    ),
+    "Tabs": _meta_map(
+        "Tabs",
+        sizes=(
+            "tab_height",
+            "indicator_height",
+            "gap",
+            "card_gap",
+            "card_padding_x",
+            "icon_gap",
+            "extra_gap",
+            "add_button_width",
+            "min_tab_width",
+            "card_border_width",
+            "card_border_radius",
+            "close_icon_size",
+            "close_gap",
+            "add_icon_size",
+        ),
+        fonts=("font_size",),
+        internal=("font_weight", "selected_font_weight"),
+    ),
+    "Modal": _meta_map(
+        "Modal",
+        sizes=(
+            "width",
+            "padding",
+            "header_gap",
+            "title_icon_gap",
+            "content_gap",
+            "footer_gap",
+            "close_size",
+            "icon_size",
+            "border_radius",
+        ),
+        fonts=("title_font_size", "content_font_size"),
+    ),
+    "Drawer": _meta_map(
+        "Drawer",
+        sizes=(
+            "width",
+            "large_width",
+            "padding_h",
+            "padding_v",
+            "footer_padding_v",
+            "header_height",
+            "close_size",
+            "close_gap",
+            "border_radius",
+            "border_width",
+        ),
+        fonts=("title_font_size",),
+        internal=("title_weight",),
+    ),
+    "Message": _meta_map(
+        "Message",
+        sizes=(
+            "top",
+            "padding_x",
+            "padding_y",
+            "icon_gap",
+            "item_gap",
+            "stack_peek",
+            "max_width",
+            "edge_margin",
+            "border_radius",
+            "icon_size",
+            "close_size",
+        ),
+        fonts=("font_size",),
+    ),
+    "Notification": _meta_map(
+        "Notification",
+        sizes=(
+            "width",
+            "padding_top",
+            "padding_bottom",
+            "padding_left",
+            "icon_size",
+            "close_size",
+            "group_left",
+            "group_right",
+            "desc_gap",
+            "close_inset",
+            "item_gap",
+            "stack_gap",
+            "desc_line_height",
+            "border_radius",
+        ),
+        fonts=("title_font_size", "text_font_size"),
+        internal=("title_weight", "text_weight"),
+    ),
+    "Steps": _meta_map(
+        "Steps",
+        sizes=(
+            "step_height",
+            "circle_radius",
+            "step_width",
+            "preferred_height",
+            "circle_gap",
+            "title_gap",
+            "desc_gap",
+            "line_gap",
+            "vertical_text_gap",
+            "vertical_width",
+            "check_size",
+            "number_size",
+            "icon_slot",
+            "line_width",
+            "active_border_width",
+            "check_line_width",
+        ),
+        fonts=("title_font_size", "desc_font_size", "number_font_size"),
+        internal=("title_weight", "number_weight", "desc_weight"),
+    ),
+    "Timeline": _meta_map(
+        "Timeline",
+        sizes=("dot_radius", "left_margin", "content_gap", "item_gap", "line_width", "row_gap", "min_height", "dot_offset_y"),
+        fonts=("title_font_size", "content_font_size", "time_font_size"),
+        internal=("title_weight", "content_weight", "time_weight"),
+    ),
+    "Pagination": _meta_map(
+        "Pagination",
+        sizes=(
+            "btn_size",
+            "gap",
+            "simple_label_pad",
+            "total_gap",
+            "jump_gap",
+            "extra_gap",
+            "arrow_size",
+            "size_select_width",
+            "jump_input_width",
+            "border_width",
+            "item_border_radius",
+        ),
+        fonts=("font_size",),
+        internal=("font_weight", "active_font_weight"),
+    ),
+    "Tree": _meta_map(
+        "Tree",
+        sizes=(
+            "indent",
+            "search_pad_y",
+            "search_height",
+            "text_gap",
+            "checkbox_gap",
+            "checkbox_size",
+            "arrow_size",
+            "row_height",
+            "item_border_radius",
+            "checkbox_radius",
+            "check_border_width",
+            "check_mark_width",
+        ),
+        fonts=("font_size",),
+        internal=("font_weight",),
+    ),
+    "Upload": _meta_map(
+        "Upload",
+        sizes=(
+            "drop_height",
+            "row_height",
+            "pad",
+            "row_padding_x",
+            "row_padding_y",
+            "status_width",
+            "bar_width",
+            "bar_height",
+            "remove_size",
+            "row_gap",
+            "row_text_line_height",
+            "border_width",
+            "row_border_radius",
+            "remove_icon_size",
+            "remove_icon_width",
+        ),
+        fonts=("font_size", "row_font_size"),
+        internal=("font_weight",),
+    ),
+    "Transfer": _meta_map(
+        "Transfer",
+        sizes=(
+            "header_height",
+            "item_height",
+            "header_padding_x",
+            "check_padding_x",
+            "label_offset_x",
+            "scrollbar_margin",
+            "gap_width",
+            "scrollbar_width",
+            "check_size",
+            "button_size",
+            "panel_border_width",
+            "border_radius",
+            "check_border_width",
+            "track_width",
+            "title_offset_y",
+            "thumb_min_size",
+        ),
+        fonts=("font_size",),
+        internal=("header_font_weight", "item_font_weight"),
+    ),
+    "Chart": _meta_map(
+        "Chart",
+        sizes=(
+            "title_height",
+            "subtitle_height",
+            "legend_height",
+            "x_axis_height",
+            "y_label_gap",
+            "axis_top_margin",
+            "char_width",
+            "paint_margin",
+            "legend_swatch_size",
+            "legend_swatch_radius",
+            "legend_gap",
+            "legend_item_gap",
+            "legend_padding_y",
+            "title_padding_y",
+            "subtitle_padding_y",
+            "x_label_gap",
+            "background_radius",
+            "bar_radius",
+            "grid_width",
+            "axis_width",
+        ),
+        fonts=("title_font_size", "subtitle_font_size", "axis_font_size", "legend_font_size"),
+        internal=(
+            "axis_font_weight",
+            "legend_font_weight",
+            "label_font_weight",
+            "title_font_weight",
+            "subtitle_font_weight",
+        ),
+    ),
+    # ==================== Phase 2.4：补齐缺失 schema ====================
+    "Form": _meta_map("Form", sizes=("spacing", "padding", "label_width")),
+    "FormItem": _meta_map("FormItem", sizes=("label_gap", "body_gap", "help_gap", "horizontal_gap")),
+    "FormList": _meta_map("FormList", sizes=("spacing",)),
+    "Image": _meta_map("Image", sizes=("border_width",)),
+    "PreviewGroup": _meta_map(
+        "PreviewGroup",
+        sizes=("thumb_width", "thumb_height", "spacing", "border_radius", "preview_gap", "preview_row_gap"),
+    ),
+    "Fullscreen": _meta_map("Fullscreen", sizes=("close_size", "corner_margin")),
 }
 
 

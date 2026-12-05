@@ -15,7 +15,7 @@ from ...theme import theme_manager
 from .._color import ColorLike, coerce_color, coerce_color_list
 from .._component_tokens import chart_colors
 from .._empty_state import EMPTY_DESCRIPTION, create_empty_view, create_error_view, create_loading_view
-from .._metrics import chart_metrics
+from .._metrics import chart_metrics, resolve_component_tokens
 from .._semantic_colors import make_variants
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
@@ -154,10 +154,10 @@ class Chart(Component):
 
     @property
     def effective_grid_color(self) -> Color:
-        """最终生效的网格色（用户值优先于主题 border_secondary）。"""
+        """最终生效的网格色（用户值优先于 Chart 组件 token ``grid``）。"""
         if self.grid_color is not None:
             return self.grid_color
-        return theme_manager.current_theme.border_secondary
+        return cast(Color, resolve_component_tokens("Chart")["grid"])
 
     # bar_radius 保留手写 property：未显式设置时需在读取/渲染期回退主题 border_radius_xs
     _bar_radius: Optional[float]
@@ -522,7 +522,7 @@ class Chart(Component):
         """
         if self.background_color is not None:
             return self.background_color
-        return theme_manager.current_theme.bg_layout
+        return cast(Color, resolve_component_tokens("Chart")["background"])
 
     # ==================== 数据处理 ====================
 
@@ -1058,7 +1058,9 @@ class Chart(Component):
             ]
         if not items:
             return
-        font = self._theme_font("sm")
+        font = self._theme_font(
+            "sm", weight=int(resolve_component_tokens("Chart")["legend_font_weight"])
+        )
         # 图例几何统一读 chart metrics（P2-5，默认值=迁移前字面量）。
         legend_metrics = chart_metrics()
         box_size = float(legend_metrics["legend_swatch_size"])
@@ -1073,8 +1075,7 @@ class Chart(Component):
             total_w += w
         start_x = (self.width - total_w) / 2
         y = self.height - self._legend_offset() + float(legend_metrics["legend_padding_y"])
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        text_color = theme_manager.current_theme.text_secondary
+        text_color = resolve_component_tokens("Chart")["legend_text"]
         x = start_x
         for i, (label, color, symbol) in enumerate(items):
             # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
@@ -1095,9 +1096,13 @@ class Chart(Component):
     # ==================== 副标题 ====================
 
     def _render_subtitle(self, context):
-        font = self._theme_font("sm")
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        text_color = theme_manager.current_theme.text_secondary
+        tokens = resolve_component_tokens("Chart")
+        font = self._theme_font(
+            "sm",
+            weight=int(tokens["subtitle_font_weight"]),
+            token="subtitle_font_size",
+        )
+        text_color = tokens["subtitle"]
         tw, th = context.measure_text(self._subtitle, font)
         y = self._title_offset() + float(chart_metrics()["subtitle_padding_y"])
         context.draw_text(self._subtitle, Rect((self.width - tw) / 2, y, tw, th), font, text_color)
@@ -1105,9 +1110,9 @@ class Chart(Component):
     # ==================== 标题 ====================
 
     def _render_title(self, context):
-        font = self._theme_font("base", weight=600)
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        text_color = theme_manager.current_theme.text
+        tokens = resolve_component_tokens("Chart")
+        font = self._theme_font("base", weight=int(tokens["title_font_weight"]))
+        text_color = tokens["title"]
         tw, th = (
             context.measure_text(self._title, font)
         )
@@ -1182,7 +1187,7 @@ class Chart(Component):
             if self.show_values:
                 val_font = self._theme_font("xs")
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
-                axis_text_color = theme_manager.current_theme.text_secondary
+                axis_text_color = resolve_component_tokens("Chart")["axis_text"]
                 for pi, (px, py) in enumerate(points):
                     val_text = self._format_value(series[pi])
                     tw, th = context.measure_text(val_text, val_font)
@@ -1212,7 +1217,7 @@ class Chart(Component):
     def _render_reference_line(self, context, ref, plot_x, plot_y, plot_w, plot_h, min_val, val_range):
         ref_val = ref.get("value", 0)
         ref_label = ref.get("label", "")
-        ref_color = ref.get("color", theme_manager.current_theme.error)
+        ref_color = ref.get("color", resolve_component_tokens("Chart")["reference"])
         ref_style = ref.get("style", "dashed")
         ref_width = ref.get("width", 1.5)
         ratio = (ref_val - min_val) / val_range
@@ -1457,7 +1462,7 @@ class Chart(Component):
 
     def _render_bar_value(self, context, val, bar_rect, horizontal):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        axis_text_color = theme_manager.current_theme.text_secondary
+        axis_text_color = resolve_component_tokens("Chart")["axis_text"]
         val_text = self._format_value(val)
         val_font = self._theme_font("xs")
         tw, th = (
@@ -1526,10 +1531,12 @@ class Chart(Component):
                     label_parts.append(f"{(val / total) * 100:.0f}%")
                 if label_parts:
                     label_text = " ".join(label_parts)
-                    label_font = self._theme_font("xs", weight=600)
+                    label_font = self._theme_font(
+                        "xs", weight=int(resolve_component_tokens("Chart")["label_font_weight"])
+                    )
                     tw, th = context.measure_text(label_text, label_font)
                     brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
-                    text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
+                    text_color = resolve_component_tokens("Chart")["label_text_inverse"] if brightness < 150 else resolve_component_tokens("Chart")["label_text"]
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
                 val_text = self._format_value(val)
@@ -1539,7 +1546,7 @@ class Chart(Component):
                 vx = draw_cx + radius * 0.85 * math.cos(val_mid_rad)
                 vy = draw_cy + radius * 0.85 * math.sin(val_mid_rad)
                 brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
-                val_text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
+                val_text_color = resolve_component_tokens("Chart")["label_text_inverse"] if brightness < 150 else resolve_component_tokens("Chart")["label_text"]
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
         if is_doughnut:
@@ -1570,7 +1577,7 @@ class Chart(Component):
             return
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
-        axis_text_color = theme_manager.current_theme.text_secondary
+        axis_text_color = resolve_component_tokens("Chart")["axis_text"]
         # 同心多边形网格
         num_rings = 5
         for ring in range(1, num_rings + 1):
@@ -1641,7 +1648,7 @@ class Chart(Component):
             if self.show_values:
                 val_font = self._theme_font("xs")
                 # ✅ theme_manager.current_theme.X 已是 Color 实例
-                axis_text_color = theme_manager.current_theme.text_secondary
+                axis_text_color = resolve_component_tokens("Chart")["axis_text"]
                 for j in range(min(num_axes, len(series))):
                     px, py = self._cached_radar_points.get((si, j), (0, 0))
                     val_text = self._format_value(series[j])
@@ -1696,15 +1703,20 @@ class Chart(Component):
             path.move_to(draw_cx, draw_cy)
             path.arc_to(Rect(draw_cx - r, draw_cy - r, r * 2, r * 2), start_angle, sweep)
             path.close()
-            context.draw_path(path, fill_color=slice_color, border_color=slice_base_color, border_width=1.0)
+            context.draw_path(
+                path,
+                fill_color=slice_color,
+                border_color=slice_base_color,
+                border_width=int(resolve_component_tokens("Chart")["axis_width"]),
+            )
             if self.show_labels and i < len(self._labels):
                 mid_rad = math.radians(start_angle + sweep / 2)
                 lx = draw_cx + r * 0.6 * math.cos(mid_rad)
                 ly = draw_cy + r * 0.6 * math.sin(mid_rad)
-                label_font = self._theme_font("xs", weight=600)
+                label_font = self._theme_font("xs", weight=theme_manager.current_theme.font_weight_strong)
                 tw, th = context.measure_text(self._labels[i], label_font)
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
-                text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
+                text_color = resolve_component_tokens("Chart")["label_text_inverse"] if brightness < 150 else resolve_component_tokens("Chart")["label_text"]
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self.show_values:
                 val_text = self._format_value(val)
@@ -1714,7 +1726,7 @@ class Chart(Component):
                 vx = draw_cx + r * 0.8 * math.cos(mid_rad)
                 vy = draw_cy + r * 0.8 * math.sin(mid_rad)
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
-                val_text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
+                val_text_color = resolve_component_tokens("Chart")["label_text_inverse"] if brightness < 150 else resolve_component_tokens("Chart")["label_text"]
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
 
@@ -1793,7 +1805,7 @@ class Chart(Component):
                 if self.show_values:
                     val_font = self._theme_font("xs")
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
-                    axis_text_color = theme_manager.current_theme.text_secondary
+                    axis_text_color = resolve_component_tokens("Chart")["axis_text"]
                     val_text = (
                         f"({self._format_value(x_val)}, {self._format_value(y_val)})"
                     )
@@ -1834,7 +1846,7 @@ class Chart(Component):
                 if self.show_values:
                     val_font = self._theme_font("xs")
                     # ✅ theme_manager.current_theme.X 已是 Color 实例
-                    axis_text_color = theme_manager.current_theme.text_secondary
+                    axis_text_color = resolve_component_tokens("Chart")["axis_text"]
                     val_text = (
                         f"({self._format_value(x_val)}, {self._format_value(y_val)})"
                     )
@@ -1869,21 +1881,23 @@ class Chart(Component):
         return make_variants(base).hover
 
     @staticmethod
-    def _theme_font(tier: str = "xs", weight: int = 400) -> Font:
-        """按主题字号档位构建绘制字体（§6 排版令牌：xs/sm/base/lg/xl）。
+    def _theme_font(tier: str = "xs", weight: Optional[int] = None, *, token: Optional[str] = None) -> Font:
+        """按 Chart 组件 token 构建绘制字体（§6 排版令牌：轴 / 图例 / 标题各档）。
 
-        每次调用从 ``theme_manager.current_theme`` 动态读取，切主题后字号
+        每次调用从 ``resolve_component_tokens("Chart")`` 动态读取，切主题后字号
         随种子派生值更新（禁止在类属性中缓存）。
         """
-        theme = theme_manager.current_theme
-        sizes = {
-            "xs": theme.font_size_xs,
-            "sm": theme.font_size_sm,
-            "base": theme.font_size_base,
-            "lg": theme.font_size_lg,
-            "xl": theme.font_size_xl,
-        }
-        return Font(size=sizes[tier], weight=weight)
+        tokens = resolve_component_tokens("Chart")
+        if token is None:
+            token = {
+                "xs": "axis_font_size",
+                "sm": "legend_font_size",
+                "base": "title_font_size",
+                "lg": "title_font_size",
+                "xl": "title_font_size",
+            }[tier]
+        resolved_weight = int(tokens["axis_font_weight"]) if weight is None else int(weight)
+        return Font(size=int(tokens[token]), weight=resolved_weight)
 
     # ==================== 布局计算 ====================
 
@@ -1947,7 +1961,7 @@ class Chart(Component):
         """
         if not labels:
             return 0.0
-        font_size = float(theme_manager.current_theme.font_size_xs)
+        font_size = float(resolve_component_tokens("Chart")["axis_font_size"])
         char_width = float(chart_metrics()["char_width"])
         cjk_ratio = char_width / font_size if font_size > 0 else 0.6
         width = max(
@@ -1976,7 +1990,7 @@ class Chart(Component):
         分层渲染按该边界归因脏区；不重写会把越界的标签 / 标记裁掉不重绘。
         余量至少覆盖轴标签半高（CJK / 大字号种子下 ``paint_margin`` 不足）。
         """
-        font_size = float(theme_manager.current_theme.font_size_xs)
+        font_size = float(resolve_component_tokens("Chart")["axis_font_size"])
         margin = max(float(chart_metrics()["paint_margin"]), font_size / 2)
         return (-margin, -margin, self.width + margin * 2, self.height + margin * 2)
 
@@ -2042,7 +2056,7 @@ class Chart(Component):
     def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
-        axis_text_color = theme_manager.current_theme.text_secondary
+        axis_text_color = resolve_component_tokens("Chart")["axis_text"]
         axis_font = self._theme_font("xs")
         # 轴标签与轴的间距：测量（_calc_label_width）与绘制必须同源（P2-5）。
         axis_metrics = chart_metrics()
@@ -2053,7 +2067,14 @@ class Chart(Component):
             ratio = (tick - min_val) / val_range
             y_pos = plot_y + plot_h - ratio * plot_h
             if self.show_grid:
-                context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
+                context.draw_line(
+                    plot_x,
+                    y_pos,
+                    plot_x + plot_w,
+                    y_pos,
+                    grid_color,
+                    float(resolve_component_tokens("Chart")["grid_width"]),
+                )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(
@@ -2071,7 +2092,7 @@ class Chart(Component):
     def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
-        axis_text_color = theme_manager.current_theme.text_secondary
+        axis_text_color = resolve_component_tokens("Chart")["axis_text"]
         axis_font = self._theme_font("xs")
         axis_metrics = chart_metrics()
         y_gap = float(axis_metrics["y_label_gap"])
@@ -2082,7 +2103,14 @@ class Chart(Component):
             ratio = (tick - min_val) / val_range
             x_pos = plot_x + ratio * plot_w
             if self.show_grid:
-                context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
+                context.draw_line(
+                    x_pos,
+                    plot_y,
+                    x_pos,
+                    plot_y + plot_h,
+                    grid_color,
+                    float(resolve_component_tokens("Chart")["grid_width"]),
+                )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(
@@ -2102,7 +2130,7 @@ class Chart(Component):
     def _draw_xy_axes(self, context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
-        axis_text_color = theme_manager.current_theme.text_secondary
+        axis_text_color = resolve_component_tokens("Chart")["axis_text"]
         axis_font = self._theme_font("xs")
         axis_metrics = chart_metrics()
         y_gap = float(axis_metrics["y_label_gap"])
@@ -2114,7 +2142,14 @@ class Chart(Component):
             ratio = (tick - x_min) / x_range
             x_pos = plot_x + ratio * plot_w
             if self.show_grid:
-                context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
+                context.draw_line(
+                    x_pos,
+                    plot_y,
+                    x_pos,
+                    plot_y + plot_h,
+                    grid_color,
+                    float(resolve_component_tokens("Chart")["grid_width"]),
+                )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(
@@ -2125,7 +2160,14 @@ class Chart(Component):
             ratio = (tick - y_min) / y_range
             y_pos = plot_y + plot_h - ratio * plot_h
             if self.show_grid:
-                context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
+                context.draw_line(
+                    plot_x,
+                    y_pos,
+                    plot_x + plot_w,
+                    y_pos,
+                    grid_color,
+                    float(resolve_component_tokens("Chart")["grid_width"]),
+                )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
             context.draw_text(

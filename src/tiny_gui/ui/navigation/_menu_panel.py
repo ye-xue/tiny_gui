@@ -12,9 +12,7 @@ from ...core.animation import AnimationController, Curves
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
-from .._component_tokens import surface_colors
-from .._metrics import menu_metrics
+from .._metrics import menu_metrics, resolve_component_tokens
 from .._presence import Presence
 from ..core import BoxConstraints, Component
 from ..feedback._shadow import paint_shadow_group, shadow_group_bounds
@@ -486,11 +484,13 @@ class MenuPanel(OverlayComponent):
 
     def _paint_panel(self, context: IGraphicsContext):
         host = self._host
-        t = theme_manager.current_theme
-        font_size = t.font_size_base
-        font = Font(size=font_size, weight=400)
-        active_font = Font(size=font_size, weight=600)
-        panel_radius = t.border_radius_lg
+        tokens = resolve_component_tokens("Menu")
+        font_size = int(tokens["font_size"])
+        font = Font(size=font_size, weight=int(tokens["font_weight"]))
+        active_font = Font(size=font_size, weight=int(tokens["selected_font_weight"]))
+        panel_radius = float(tokens["panel_border_radius"])
+        divider_color = tokens["divider"]
+        divider_width = float(tokens["divider_width"])
         active_key = host.menu_active_key()
         show_icon = host.menu_show_icon()
         metrics = menu_metrics()
@@ -502,7 +502,7 @@ class MenuPanel(OverlayComponent):
         paint_shadow_group(context, Rect(0, 0, self.width, self.height), panel_radius)
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
-            fill_color=t.bg_elevated,
+            fill_color=tokens["panel_bg"],
             border_color=None,
             border_width=0,
             radius=panel_radius,
@@ -530,11 +530,11 @@ class MenuPanel(OverlayComponent):
                     context.draw_rectangle(
                         Rect(
                             2 * hover_inset,
-                            row_y + (row_h - 1) / 2,
+                            row_y + (row_h - divider_width) / 2,
                             self.width - 4 * hover_inset,
-                            1,
+                            divider_width,
                         ),
-                        fill_color=t.border_secondary,
+                        fill_color=divider_color,
                     )
                     row_y += row_h
                     continue
@@ -546,8 +546,8 @@ class MenuPanel(OverlayComponent):
                 # 分割线（divided 项顶部，首行不画）
                 if item.divided and i > 0:
                     context.draw_rectangle(
-                        Rect(2 * hover_inset, row_y, self.width - 4 * hover_inset, 1),
-                        fill_color=t.border_secondary,
+                        Rect(2 * hover_inset, row_y, self.width - 4 * hover_inset, divider_width),
+                        fill_color=divider_color,
                     )
 
                 # antd 语义：hover = controlItemBgHover；选中/激活 = controlItemBgActive；
@@ -561,13 +561,9 @@ class MenuPanel(OverlayComponent):
                             row_h - 2,
                         ),
                         fill_color=(
-                            surface_colors(t).bg
+                            tokens["item_selected_bg"]
                             if is_active
-                            else (
-                                surface_colors(t, role="error").bg
-                                if danger
-                                else t.fill_tertiary
-                            )
+                            else (tokens["item_danger_hover_bg"] if danger else tokens["item_hover_bg"])
                         ),
                         radius=panel_radius,
                     )
@@ -576,13 +572,13 @@ class MenuPanel(OverlayComponent):
                 # itemSelectedColor = colorPrimary（仅选中/激活项）；
                 # danger 项始终 error，disabled 优先
                 if item.disabled:
-                    color_obj = t.text_disabled
+                    color_obj = tokens["item_disabled_color"]
                 elif danger:
-                    color_obj = t.error
+                    color_obj = tokens["item_danger_color"]
                 elif is_active:
-                    color_obj = t.primary
+                    color_obj = tokens["item_selected_color"]
                 else:
-                    color_obj = t.text
+                    color_obj = tokens["item_color"]
 
                 content_x = self._item_pad_x()
                 if has_icon_col:
@@ -615,7 +611,7 @@ class MenuPanel(OverlayComponent):
                     label_right -= arrow_size + 8
                 shortcut_w = 0.0
                 if item.shortcut:
-                    shortcut_w = menu_text_width(item.shortcut, t.font_size_sm)
+                    shortcut_w = menu_text_width(item.shortcut, int(tokens["shortcut_font_size"]))
                     label_right -= shortcut_w + host.menu_icon_gap()
                 label_max_w = max(8.0, label_right - content_x)
                 label_text = ellipsize_text(item.label, font_size, label_max_w)
@@ -633,11 +629,11 @@ class MenuPanel(OverlayComponent):
                 )
 
                 if item.shortcut:
-                    shortcut_size = t.font_size_sm
+                    shortcut_size = int(tokens["shortcut_font_size"])
                     shortcut_right = self.width - self._item_pad_x()
                     if item.children:
                         shortcut_right -= arrow_size + 8
-                    shortcut_color = t.text_disabled if item.disabled else t.text_tertiary
+                    shortcut_color = tokens["shortcut_disabled"] if item.disabled else tokens["shortcut"]
                     context.draw_text(
                         item.shortcut,
                         Rect(
@@ -655,7 +651,7 @@ class MenuPanel(OverlayComponent):
 
                     arrow = Right(
                         size=arrow_size,
-                        color=t.text_disabled if item.disabled else t.text,
+                        color=tokens["shortcut_disabled"] if item.disabled else tokens["item_color"],
                     )
                     arrow.parent = self
                     arrow.layout(BoxConstraints.tight(arrow_size, arrow_size))
@@ -673,9 +669,9 @@ class MenuPanel(OverlayComponent):
             context.restore_clip()
 
         if self.can_scroll():
-            self._paint_scrollbar(context, t)
+            self._paint_scrollbar(context, tokens["panel_border"])
 
-    def _paint_scrollbar(self, context: IGraphicsContext, theme) -> None:
+    def _paint_scrollbar(self, context: IGraphicsContext, thumb_color) -> None:
         """内容溢出时绘制细滚动条指示（antd 弹层为原生滚动条的可视等价物）。"""
         content_h = self.content_height
         if content_h <= 0:
@@ -688,7 +684,7 @@ class MenuPanel(OverlayComponent):
         thumb_y = travel * min(max(progress, 0.0), 1.0)
         context.draw_rectangle(
             Rect(self.width - _SCROLLBAR_WIDTH - 1, thumb_y, _SCROLLBAR_WIDTH, thumb_h),
-            fill_color=theme.border_secondary,
+            fill_color=thumb_color,
             radius=_SCROLLBAR_WIDTH / 2,
         )
 

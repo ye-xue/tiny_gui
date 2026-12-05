@@ -533,7 +533,7 @@ class Slider(FocusableMixin, Component):
 
         # 刻度标记
         if self._marks:
-            mark_font = Font(size=theme.font_size_sm, weight=400)
+            mark_font = Font(size=theme.font_size_sm, weight=theme_manager.current_theme.font_weight_normal)
             mark_y = self._content_height() + 2
             for value, label in sorted(self._marks.items()):
                 if not (self._min <= float(value) <= self._max):
@@ -572,7 +572,7 @@ class Slider(FocusableMixin, Component):
                 thumb_rect,
                 fill_color=thumb_fill,
                 border_color=thumb_border,
-                border_width=2 if thumb_border is not None else 0,
+                border_width=theme_manager.current_theme.line_width_bold if thumb_border is not None else 0,
                 radius=thumb / 2,
             )
 
@@ -581,7 +581,7 @@ class Slider(FocusableMixin, Component):
                 val_text = self._format_value(self._value[0]) + " - " + self._format_value(self._value[1])
             else:
                 val_text = self._format_value(self._single())
-            font = Font(size=font_size, weight=400)
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
             context.draw_text(val_text, self._get_value_text_rect(), font, theme.text)
 
         # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦零绘制）
@@ -589,7 +589,7 @@ class Slider(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=theme.border_radius_sm,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def on_unmount(self):

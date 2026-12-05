@@ -192,6 +192,20 @@ Button("提交", style=ButtonStyle(padding_x=20, bg=TokenRef("primary")))
 
 ### Phase 2 — 高价值组件覆盖（2–3 周）
 
+> **状态：已完成（2026-12-05）。** 落地内容：
+> `Theme` 新增 `line_width` / `line_width_bold` / `font_weight_normal` / `medium` /
+> `strong` / `bold`，组件内 1 / 2 / 400 / 600 / 700 字面量已清零（光学常量 1.2 / 0.5
+> 与文档示例除外）；新增 16 个组件的静态颜色 schema（Menu / Tabs / Modal / Drawer /
+> Message / Notification / Steps / Timeline / Pagination / Tree / Upload / Transfer /
+> Chart / Image / PreviewGroup / Fullscreen），Table 扩展字号 / 圆角 / 行高 key；
+> Form / FormItem / FormList / Image / PreviewGroup / Fullscreen 补组件级 metrics
+> schema（移出 `COMPONENT_METRICS_PENDING`）；`resolve_component_tokens()` 按
+> `(theme identity, component, size)` 缓存；逐组件 token 表与覆盖示例见
+> [GUIDE_implementation_patterns.md §6.4.2](GUIDE_implementation_patterns.md#642-phase-2高价值组件-token-与公开子集)，
+> 回归矩阵见 [tests/theme/test_component_tokens_phase2.py](../tests/theme/test_component_tokens_phase2.py)
+> （238 例，含 3 例无颜色 token 的组件跳过颜色覆盖）。Phase 2.5 的
+> 「key / 类型 / 默认来源 / public」以 §6.4.2 表格为准。
+
 | # | 任务 | 范围 |
 |:--|:---|:---|
 | 2.1 | 扩颜色 schema | Card / Input / Table / Menu / Tabs / Modal / Drawer / Message / Notification / Steps / Timeline / Pagination / Tree / Upload / Transfer |

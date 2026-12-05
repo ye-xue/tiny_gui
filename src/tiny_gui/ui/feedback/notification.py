@@ -9,7 +9,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, paint_focus_ring
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import notification_metrics
+from .._metrics import notification_metrics, resolve_component_tokens
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -163,7 +163,7 @@ class Notification(OverlayComponent):
     def effective_item_gap(self) -> float:
         if self.item_gap is not None:
             return self.item_gap
-        return float(theme_manager.current_theme.spacing_md)
+        return float(resolve_component_tokens("Notification")["item_gap"])
 
     @property
     def items(self) -> List[NotificationItem]:
@@ -258,7 +258,7 @@ class Notification(OverlayComponent):
         if geometry is not None:
             width, height = geometry.width, geometry.height
         else:
-            width = self.width if self.width > 0 else float(notification_metrics()["width"])
+            width = self.width if self.width > 0 else float(resolve_component_tokens("Notification")["width"])
             height = self._get_item_height(item)
         dx, dy = self._slide_offset(width, height)
         item.motion.move_to(
@@ -350,25 +350,27 @@ class Notification(OverlayComponent):
 
     def _get_item_height(self, item: NotificationItem) -> float:
         metrics = notification_metrics()
+        tokens = resolve_component_tokens("Notification")
         h = float(metrics["padding_top"] + metrics["icon_size"] + metrics["padding_bottom"])
         if item.description:
-            # 描述行高 24（与 _render_item 的描述绘制矩形同源，schema 暂无行高 key）
-            h += float(metrics["desc_gap"]) + 24
+            # 描述行高由组件 token ``desc_line_height`` 派生（与 _render_item 同源）
+            h += float(metrics["desc_gap"]) + float(tokens["desc_line_height"])
         return h
 
     def _collapsed(self, active: List[NotificationItem]) -> bool:
         return self.stack and len(active) > self.stack_threshold and not self._hovered
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        tokens = resolve_component_tokens("Notification")
         active = self._active_items()
         if not active:
-            return notification_metrics()["width"], 0.0
+            return float(tokens["width"]), 0.0
         if self._collapsed(active):
             visible_count = min(3, self.stack_threshold, len(active))
-            height = self._get_item_height(active[0]) + max(0, visible_count - 1) * theme_manager.current_theme.spacing_xs
+            height = self._get_item_height(active[0]) + max(0, visible_count - 1) * float(tokens["stack_gap"])
         else:
             height = sum(self._get_item_height(item) for item in active) + (len(active) - 1) * self.effective_item_gap
-        return notification_metrics()["width"], height
+        return float(tokens["width"]), height
 
     def _update_group_height(self, height: float) -> float:
         """列表容器高度过渡（v6 ``height calc(motionDurationSlow*2) easeInOut``）。
@@ -441,6 +443,7 @@ class Notification(OverlayComponent):
         return self.width, self.height
 
     def _retarget(self) -> None:
+        tokens = resolve_component_tokens("Notification")
         active = self._active_items()
         collapsed = self._collapsed(active)
         latest_height = self._get_item_height(active[0]) if active else 0.0
@@ -449,7 +452,7 @@ class Notification(OverlayComponent):
         targets = {}
         for index, item in enumerate(active):
             height = self._get_item_height(item)
-            gap = theme_manager.current_theme.spacing_xs
+            gap = float(tokens["stack_gap"])
             offset = latest_height + index * gap - height if collapsed else distance
             y = self._edge + offset if self._top else self._edge - offset - height
             fold = stack_fold_pose(index, collapsed=collapsed, visible_count=visible_count)
@@ -556,8 +559,8 @@ class Notification(OverlayComponent):
 
     def _render_item(self, context: IGraphicsContext, item: NotificationItem, close_hovered: bool):
         geometry = self._layouts[item]
-        theme = theme_manager.current_theme
         metrics = notification_metrics()
+        tokens = resolve_component_tokens("Notification")
         padding_top = float(metrics["padding_top"])
         padding_left = float(metrics["padding_left"])
         icon_size = float(metrics["icon_size"])
@@ -565,10 +568,12 @@ class Notification(OverlayComponent):
         group_left = float(metrics["group_left"])
         group_right_gap = float(metrics["group_right"])
         desc_gap = float(metrics["desc_gap"])
+        desc_line_height = float(tokens["desc_line_height"])
         close_inset = float(metrics["close_inset"])
+        radius = float(tokens["border_radius"])
         item_rect = Rect(0, 0, geometry.width, geometry.height)
-        paint_elevated_shadow(context, item_rect, radius=theme.border_radius_lg)
-        context.draw_rectangle(item_rect, fill_color=theme.bg_elevated, radius=theme.border_radius_lg)
+        paint_elevated_shadow(context, item_rect, radius=radius)
+        context.draw_rectangle(item_rect, fill_color=tokens["bg"], radius=radius)
         if item.icon is not None:
             item.icon.paint(context)
 
@@ -577,18 +582,22 @@ class Notification(OverlayComponent):
         # 再为关闭按钮留宽
         group_right = group_right_gap + close_size
         group_w = geometry.width - group_x - group_right
-        font_title = Font(size=theme.font_size_lg, weight=600)
+        font_title = Font(size=int(tokens["title_font_size"]), weight=int(tokens["title_weight"]))
         title_rect = Rect(group_x, padding_top, group_w, icon_size)
-        context.draw_text(item.title, title_rect, font_title, theme.text)
+        context.draw_text(item.title, title_rect, font_title, tokens["title"])
         if item.description:
-            font_msg = Font(size=theme.font_size_base, weight=400)
+            font_msg = Font(size=int(tokens["text_font_size"]), weight=int(tokens["text_weight"]))
             msg_y = padding_top + icon_size + desc_gap
-            # 描述行高 24（schema 暂无行高 key，与 _get_item_height 保持一致）
-            context.draw_text(item.description, Rect(group_x, msg_y, group_w, 24), font_msg, theme.text_secondary)
+            context.draw_text(
+                item.description,
+                Rect(group_x, msg_y, group_w, desc_line_height),
+                font_msg,
+                tokens["text"],
+            )
 
         close_cx = geometry.width - close_inset
         close_cy = 18.0
-        close_color = theme.text_tertiary if close_hovered else theme.text_placeholder
+        close_color = tokens["close_hover"] if close_hovered else tokens["close"]
         s = close_size / 2 - 3
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)
@@ -599,7 +608,7 @@ class Notification(OverlayComponent):
             paint_focus_ring(
                 context,
                 Rect(close_cx - close_size / 2, close_cy - close_size / 2, close_size, close_size),
-                float(theme.border_radius_sm),
+                float(theme_manager.current_theme.border_radius_sm),
             )
 
     def find_component_at(self, x: float, y: float) -> Optional[Component]:

@@ -145,7 +145,7 @@ class _RangeTrigger(Component):
             constraints.max_height if constraints.max_height != float("inf") else picker.effective_height,
             float(picker.effective_height),
         )
-        font = Font(size=picker.effective_font_size, weight=400)
+        font = Font(size=picker.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         left_x, right_x, left_w, right_w = self._text_areas()
         start_text = picker._start_text()
         end_text = picker._end_text()
@@ -214,10 +214,10 @@ class _RangeTrigger(Component):
             Rect(0, 0, self.width, self.height),
             fill_color=bg,
             border_color=border,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             radius=t.border_radius,
         )
-        font = Font(size=picker.effective_font_size, weight=400)
+        font = Font(size=picker.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         left_x, right_x, left_w, right_w = self._text_areas()
         left_color = t.text if picker._start_date is not None else t.text_placeholder
         right_color = t.text if picker._end_date is not None else t.text_placeholder
@@ -722,7 +722,7 @@ class RangePicker(ThemeListenerMixin):
             padding=picker_metrics_["panel_padding"],
             color=t.bg_elevated,
             border_color=t.border_secondary,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             border_radius=t.border_radius_lg,
             alignment="top_left",
         )

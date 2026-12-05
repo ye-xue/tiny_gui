@@ -131,6 +131,11 @@ class TestMetricsDefaults:
             "content_gap": 16,
             "footer_gap": 8,
             "close_size": 14,
+            # Phase 2 ComponentToken：字号 / 图标尺寸 / 表面圆角（Alias 派生）
+            "title_font_size": 16,
+            "content_font_size": 14,
+            "icon_size": 18,
+            "border_radius": 8,
         }
         drawer = drawer_metrics()
         assert (drawer["padding_h"], drawer["padding_v"], drawer["footer_padding_v"]) == (24, 12, 12)

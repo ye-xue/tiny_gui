@@ -6,15 +6,14 @@ Pagination 分页器组件
 import math
 from typing import Any, Callable, List, Optional, Tuple, Union, cast
 
-from ...core import Color, Font, Rect
+from ...core import Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
-from .._metrics import pagination_metrics
+from .._metrics import pagination_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
@@ -409,7 +408,7 @@ class Pagination(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(offset_x + rx, ry, rw, rh),
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=float(resolve_component_tokens("Pagination", self.size)["item_border_radius"]),
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -776,8 +775,8 @@ class Pagination(FocusableMixin, Component):
         self._paint_focus_ring_at_pager(context, self._get_offset_x())
 
     def _render_simple(self, context: IGraphicsContext):
-        theme = theme_manager.current_theme
-        active_font = Font(size=self.effective_font_size, weight=600)
+        tokens = resolve_component_tokens("Pagination", self.size)
+        active_font = Font(size=self.effective_font_size, weight=int(tokens["active_font_weight"]))
         offset_x = self._get_offset_x()
 
         for i, (key, rx, ry, rw, rh) in enumerate(self._simple_rects()):
@@ -788,11 +787,11 @@ class Pagination(FocusableMixin, Component):
                 )
                 if is_disabled:
                     # antd 语义：禁用箭头用 textDisabled（F-NAV-24）
-                    icon_color = theme.text_disabled
+                    icon_color = tokens["item_disabled_color"]
                 elif is_hovered:
-                    icon_color = theme.primary
+                    icon_color = tokens["item_hover_color"]
                 else:
-                    icon_color = theme.text
+                    icon_color = tokens["item_color"]
                 # 与完整模式同一套箭头字形（矢量图标按槽位居中，不用文字字形，避免偏下/偏小）
                 arrow_s = float(pagination_metrics(self.size)["arrow_size"])
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
@@ -811,7 +810,7 @@ class Pagination(FocusableMixin, Component):
                 continue
 
             # 简洁模式的中间文本即当前页：disabled 只禁交互，不覆盖 primary 语义色
-            text_color = theme.primary
+            text_color = tokens["item_active_color"]
             text = self._simple_label()
             btn_font = active_font
             tw, th = self._measure_text(text, self.effective_font_size)
@@ -823,8 +822,9 @@ class Pagination(FocusableMixin, Component):
             )
 
     def _render_widgets(self, context: IGraphicsContext):
-        font = Font(size=self.effective_font_size, weight=400)
-        color = theme_manager.current_theme.text_secondary
+        tokens = resolve_component_tokens("Pagination", self.size)
+        font = Font(size=self.effective_font_size, weight=int(tokens["font_weight"]))
+        color = tokens["widget_color"]
         if self._jump_prefix_rect is not None:
             x, y, w, h = self._jump_prefix_rect
             context.draw_text("跳至", Rect(x, y, w, h), font, color)
@@ -837,16 +837,18 @@ class Pagination(FocusableMixin, Component):
             self._jump_input.paint(context)
 
     def _render_total(self, context: IGraphicsContext):
-        font = Font(size=self.effective_font_size, weight=400)
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        text_color = theme_manager.current_theme.text_secondary
+        tokens = resolve_component_tokens("Pagination", self.size)
+        font = Font(size=self.effective_font_size, weight=int(tokens["font_weight"]))
+        text_color = tokens["total_color"]
         text = self._total_text() or ""
         tw, th = self._measure_text(text, self.effective_font_size)
         text_rect = Rect(0, (self.height - th) / 2, tw, th)
         context.draw_text(text, text_rect, font, text_color)
 
-    def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
+    def _measure_text(self, text: str, font_size: int, font_weight: Optional[int] = None) -> Tuple[float, float]:
         """使用平台渲染器精确测量文本宽高，返回 (width, height)"""
+        if font_weight is None:
+            font_weight = int(resolve_component_tokens("Pagination", self.size)["font_weight"])
         with self.measure_context() as mctx:
             if mctx:
                 try:
@@ -875,15 +877,16 @@ class Pagination(FocusableMixin, Component):
         rects = self._get_pager_rects()
         offset_x = self._get_offset_x()
 
-        font = Font(size=self.effective_font_size, weight=400)
-        active_font = Font(size=self.effective_font_size, weight=600)
+        tokens = resolve_component_tokens("Pagination", self.size)
+        font = Font(size=self.effective_font_size, weight=int(tokens["font_weight"]))
+        active_font = Font(size=self.effective_font_size, weight=int(tokens["active_font_weight"]))
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
-        primary_color = theme_manager.current_theme.primary
-        transparent = Color(0, 0, 0, 0)
-        border_default = theme_manager.current_theme.border_secondary
-        text_primary_tok = theme_manager.current_theme.text
-        text_disabled_tok = theme_manager.current_theme.text_disabled
+        primary_color = tokens["item_active_color"]
+        border_default = tokens["item_border"]
+        text_primary_tok = tokens["item_color"]
+        text_disabled_tok = tokens["item_disabled_color"]
+        border_width = int(tokens["border_width"])
+        item_radius = float(tokens["item_border_radius"])
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             rx_abs = offset_x + rx
@@ -897,20 +900,20 @@ class Pagination(FocusableMixin, Component):
             if is_active:
                 # EP 语义：激活 = 文字主色 + 加粗，无实底；
                 # disabled 只禁交互、不覆盖语义色（F-NAV-24 / AGENTS §6）
-                bg_color = transparent
+                bg_color = tokens["item_bg"]
                 text_color = primary_color
                 btn_font = active_font
             elif is_hovered and not is_disabled:
                 # EP 语义：悬停 = 文字主色，无背景/边框变化
-                bg_color = transparent
-                text_color = primary_color
+                bg_color = tokens["item_bg"]
+                text_color = tokens["item_hover_color"]
                 btn_font = font
             elif is_disabled:
-                bg_color = transparent
+                bg_color = tokens["item_bg"]
                 text_color = text_disabled_tok
                 btn_font = font
             else:
-                bg_color = transparent
+                bg_color = tokens["item_bg"]
                 text_color = text_primary_tok
                 btn_font = font
 
@@ -918,14 +921,13 @@ class Pagination(FocusableMixin, Component):
 
             # 边框颜色：EP 悬停/激活不改变边框，统一浅色边框
             border_color = border_default
-            border_width = 1
 
             context.draw_rectangle(
                 btn_rect,
                 fill_color=bg_color,
                 border_color=border_color,
                 border_width=border_width,
-                radius=theme_manager.current_theme.border_radius_sm,
+                radius=item_radius,
             )
 
             if key == "prev" or key == "next":
@@ -933,13 +935,9 @@ class Pagination(FocusableMixin, Component):
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
                 arrow_y = ry + (rh - arrow_s) / 2
                 icon_color = (
-                    theme_manager.current_theme.primary
+                    tokens["item_hover_color"]
                     if is_hovered and not is_disabled
-                    else (
-                        theme_manager.current_theme.text_disabled
-                        if is_disabled
-                        else theme_manager.current_theme.text
-                    )
+                    else (text_disabled_tok if is_disabled else text_primary_tok)
                 )
                 icon_factory = Left if key == "prev" else Right
                 paint_glyph_cached(

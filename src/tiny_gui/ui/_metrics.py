@@ -131,6 +131,18 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "x_label_gap",
         "background_radius",
         "bar_radius",
+        # Phase 2 ComponentToken：字号 / 字重 / 网格与轴描边宽度（Alias 派生）
+        "title_font_size",
+        "subtitle_font_size",
+        "axis_font_size",
+        "legend_font_size",
+        "axis_font_weight",
+        "legend_font_weight",
+        "label_font_weight",
+        "title_font_weight",
+        "subtitle_font_weight",
+        "grid_width",
+        "axis_width",
     ),
     "card": (
         "padding",
@@ -158,7 +170,23 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "dash_on",
         "dash_off",
     ),
-    "timeline": ("dot_radius", "left_margin", "content_gap", "item_gap", "line_width", "row_gap", "min_height"),
+    "timeline": (
+        "dot_radius",
+        "left_margin",
+        "content_gap",
+        "item_gap",
+        "line_width",
+        "row_gap",
+        "min_height",
+        # Phase 2 ComponentToken：字号 / 字重 / 节点纵向偏移（Alias 派生）
+        "title_font_size",
+        "content_font_size",
+        "time_font_size",
+        "title_weight",
+        "content_weight",
+        "time_weight",
+        "dot_offset_y",
+    ),
     "steps": (
         "step_height",
         "circle_radius",
@@ -173,6 +201,16 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "check_size",
         "number_size",
         "icon_slot",
+        # Phase 2 ComponentToken：字号 / 字重 / 线宽（Alias 派生）
+        "title_font_size",
+        "desc_font_size",
+        "number_font_size",
+        "title_weight",
+        "number_weight",
+        "desc_weight",
+        "line_width",
+        "active_border_width",
+        "check_line_width",
     ),
     "checkbox": ("box_size", "font_size", "label_gap"),
     "radio": ("dot_size", "font_size", "label_gap"),
@@ -192,6 +230,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "arrow_size",
         "size_select_width",
         "jump_input_width",
+        # Phase 2 ComponentToken：字重 / 描边 / 按钮圆角（Alias 派生）
+        "font_weight",
+        "active_font_weight",
+        "border_width",
+        "item_border_radius",
     ),
     "tabs": (
         "tab_height",
@@ -204,6 +247,14 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "extra_gap",
         "add_button_width",
         "min_tab_width",
+        # Phase 2 ComponentToken：字重 / 卡片描边 / 关闭图标（Alias 派生）
+        "font_weight",
+        "selected_font_weight",
+        "card_border_width",
+        "card_border_radius",
+        "close_icon_size",
+        "close_gap",
+        "add_icon_size",
     ),
     "menu": (
         "item_height",
@@ -221,6 +272,15 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "popup_max_width",
         "arrow_size",
         "divider_height",
+        # Phase 2 ComponentToken：字号 / 字重 / 圆角 / 描边（Alias 派生）
+        "font_size",
+        "shortcut_font_size",
+        "item_border_radius",
+        "panel_border_radius",
+        "font_weight",
+        "selected_font_weight",
+        "divider_width",
+        "indicator_height",
     ),
     "context_menu": (
         "item_height",
@@ -241,6 +301,14 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "checkbox_gap",
         "checkbox_size",
         "arrow_size",
+        # Phase 2 ComponentToken：字号 / 字重 / 行高 / 勾选与行圆角（Alias 派生）
+        "row_height",
+        "font_size",
+        "font_weight",
+        "item_border_radius",
+        "checkbox_radius",
+        "check_border_width",
+        "check_mark_width",
     ),
     "scrollbar": ("size", "min_thumb_size"),
     "loading": ("spinner_size", "gap"),
@@ -262,6 +330,15 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "bar_height",
         "remove_size",
         "row_gap",
+        # Phase 2 ComponentToken：字号 / 字重 / 描边 / 圆角 / 删除叉几何（Alias 派生）
+        "font_size",
+        "row_font_size",
+        "row_text_line_height",
+        "font_weight",
+        "border_width",
+        "row_border_radius",
+        "remove_icon_size",
+        "remove_icon_width",
     ),
     "console": ("padding_x", "padding_y", "line_spacing", "scrollbar_gap", "line_height"),
     "button": ("icon_gap", "loading_gap", "loading_icon_size", "border_radius"),
@@ -285,6 +362,16 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "scrollbar_width",
         "check_size",
         "button_size",
+        # Phase 2 ComponentToken：字号 / 字重 / 描边 / 圆角 / 滚动条（Alias 派生）
+        "font_size",
+        "header_font_weight",
+        "item_font_weight",
+        "panel_border_width",
+        "border_radius",
+        "check_border_width",
+        "track_width",
+        "title_offset_y",
+        "thumb_min_size",
     ),
     "modal": (
         "width",
@@ -294,6 +381,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "content_gap",
         "footer_gap",
         "close_size",
+        # Phase 2 ComponentToken：标题 / 正文 / 图标字号与表面圆角（Alias 派生）
+        "title_font_size",
+        "content_font_size",
+        "icon_size",
+        "border_radius",
     ),
     "perf_overlay": (
         "width",
@@ -317,6 +409,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "header_height",
         "close_size",
         "close_gap",
+        # Phase 2 ComponentToken：标题字号 / 字重 / 表面圆角与描边（Alias 派生）
+        "title_font_size",
+        "title_weight",
+        "border_radius",
+        "border_width",
     ),
     "notification": (
         "width",
@@ -329,8 +426,45 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "group_right",
         "desc_gap",
         "close_inset",
+        # Phase 2 ComponentToken：字号 / 字重 / 间距 / 圆角（Alias 派生）
+        "item_gap",
+        "stack_gap",
+        "title_font_size",
+        "text_font_size",
+        "desc_line_height",
+        "title_weight",
+        "text_weight",
+        "border_radius",
     ),
-    "message": ("top",),
+    "message": (
+        "top",
+        # Phase 2 ComponentToken：内边距 / 间距 / 字号 / 圆角（Alias 派生）
+        "padding_x",
+        "padding_y",
+        "icon_gap",
+        "item_gap",
+        "stack_peek",
+        "max_width",
+        "edge_margin",
+        "border_radius",
+        "font_size",
+        "icon_size",
+        "close_size",
+    ),
+    # Phase 2.4：补齐此前无组件级 schema 的公开组件
+    "form": ("spacing", "padding", "label_width"),
+    "form_item": ("label_gap", "body_gap", "help_gap", "horizontal_gap"),
+    "form_list": ("spacing",),
+    "image": ("border_width",),
+    "preview_group": (
+        "thumb_width",
+        "thumb_height",
+        "spacing",
+        "border_radius",
+        "preview_gap",
+        "preview_row_gap",
+    ),
+    "fullscreen": ("close_size", "corner_margin"),
     "tooltip": ("padding_v", "padding_h", "min_width"),
     "popover": (
         "padding_v",
@@ -439,6 +573,14 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "summary_font_size",
         "progress_font_size",
         "image_placeholder_font_size",
+        # Phase 2 ComponentToken：表面圆角 / 行高 / 选中框与表头条圆角 / 字号（Alias 派生）
+        "surface_border_radius",
+        "cell_line_height",
+        "focus_ring_radius",
+        "header_indicator_radius",
+        "selection_check_radius",
+        "sort_number_font_size",
+        "edit_error_font_size",
     ),
 }
 
@@ -589,6 +731,13 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Cascader": "cascader",
     "TreeSelect": "tree_select",
     "Table": "table",
+    # Phase 2.4：补齐此前无组件级 schema 的公开组件
+    "Form": "form",
+    "FormItem": "form_item",
+    "FormList": "form_list",
+    "Image": "image",
+    "PreviewGroup": "preview_group",
+    "Fullscreen": "fullscreen",
 }
 
 #: 组件实际消费的全部 metrics schema（一个组件可读取多个 schema）。
@@ -623,19 +772,13 @@ COMPONENT_METRICS_ALIASES: Dict[str, str] = {
     "RangePicker": "DatePicker",
 }
 
-#: 尚无组件级 schema 的公开组件（Phase 2.4 补 schema）→ 当前可用入口提示。
+#: 尚无组件级 schema 的公开组件 → 当前可用入口提示。
 #: 校验器拒绝这些名字并给出替代入口，避免“接受但覆盖不生效”的假入口。
 COMPONENT_METRICS_PENDING: Dict[str, str] = {
-    "Form": "use Form(label_width=..., spacing=..., padding=...) or theme Alias overrides",
-    "FormItem": "use FormItem(label_width=...) or theme Alias overrides",
-    "FormList": "use FormList parameters or theme Alias overrides",
-    "Image": "use Image(width=..., height=..., radius=..., placeholder_color=...) or theme Alias",
-    "PreviewGroup": "use PreviewGroup(width=..., height=..., spacing=...) or theme Alias",
-    "Svg": "use Svg(color=...) or theme Alias",
-    "SimpleLoading": "use SimpleLoading(color=..., size=...) or theme Alias",
-    "DotLoading": "use DotLoading(color=..., size=...) or theme Alias",
+    "Svg": "use Svg(color=...) or theme Alias overrides",
+    "SimpleLoading": "use SimpleLoading(color=..., size=...) or theme Alias overrides",
+    "DotLoading": "use DotLoading(color=..., size=...) or theme Alias overrides",
     "ModalMask": "use ModalMask(mask_color=...); Modal's metrics do not apply to the mask",
-    "Fullscreen": "use Fullscreen(background_color=...) or theme Alias",
 }
 
 #: 已废弃的组件覆盖 key → 规范 key（迁移期别名，校验与合并都按规范 key 处理）。
@@ -715,7 +858,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         metrics = control[size]
         return {key: metrics[key] for key in ("height", "font_size", "padding_x", "padding_y")}
 
-    tables = {
+    tables: Dict[str, _Metrics] = {
         "control": control,
         "input": {
             size: {
@@ -760,6 +903,18 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # 圆角默认跟随 Alias（自定义 border_radius 时同步）；作为「表面」用 lg=8
                 "background_radius": theme.border_radius_lg,
                 "bar_radius": theme.border_radius_xs,
+                # Phase 2 ComponentToken：字号 / 字重 / 网格与轴描边（Alias 派生）
+                "title_font_size": theme.font_size_base,
+                "subtitle_font_size": theme.font_size_sm,
+                "axis_font_size": theme.font_size_xs,
+                "legend_font_size": theme.font_size_sm,
+                "axis_font_weight": theme.font_weight_normal,
+                "legend_font_weight": theme.font_weight_normal,
+                "label_font_weight": theme.font_weight_strong,
+                "title_font_weight": theme.font_weight_strong,
+                "subtitle_font_weight": theme.font_weight_normal,
+                "grid_width": theme.line_width,
+                "axis_width": theme.line_width,
             }
         },
         "card": {
@@ -792,7 +947,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "margin_vertical_medium": theme.spacing_md,
                 "margin_horizontal": theme.spacing_xs,
                 "title_padding": theme.font_size_lg,
-                "line_width": 1,
+                "line_width": theme.line_width,
                 "dash_on": _DIVIDER_DASH_ON,
                 "dash_off": _DIVIDER_DASH_OFF,
             }
@@ -803,9 +958,17 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "left_margin": 20,
                 "content_gap": 12,
                 "item_gap": 8,
-                "line_width": 2,
+                "line_width": theme.line_width_bold,
                 "row_gap": 4,
                 "min_height": 50,
+                # Phase 2 ComponentToken：字号 / 字重 / 节点纵向偏移（Alias 派生）
+                "title_font_size": theme.font_size_base,
+                "content_font_size": theme.font_size_sm,
+                "time_font_size": theme.font_size_xs,
+                "title_weight": theme.font_weight_strong,
+                "content_weight": theme.font_weight_normal,
+                "time_weight": theme.font_weight_normal,
+                "dot_offset_y": 2,
             }
         },
         "steps": {
@@ -826,6 +989,16 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "number_size": 8,
                 # 图标槽宽（原 render 字面量 20；值不变，F-NAV-20）
                 "icon_slot": 20,
+                # Phase 2 ComponentToken：字号 / 字重 / 线宽（Alias 派生）
+                "title_font_size": theme.font_size_lg,
+                "desc_font_size": theme.font_size_base,
+                "number_font_size": theme.font_size_sm,
+                "title_weight": theme.font_weight_strong,
+                "number_weight": theme.font_weight_strong,
+                "desc_weight": theme.font_weight_normal,
+                "line_width": theme.line_width_bold,
+                "active_border_width": theme.line_width_bold,
+                "check_line_width": theme.line_width_bold,
             }
         },
         "select": {
@@ -1504,6 +1677,14 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "label_reserve": 48,
             },
         },
+        # Phase 2.4：补齐此前无组件级 schema 的公开组件（默认值由下方
+        # ``_phase2_tokens`` 统一按 Alias 派生）。
+        "form": {medium: {}},
+        "form_item": {medium: {}},
+        "form_list": {medium: {}},
+        "image": {medium: {}},
+        "preview_group": {medium: {}},
+        "fullscreen": {medium: {}},
     }
 
     # Phase 1 ComponentToken：pilot 组件的圆角 / 字号默认值统一由 Alias 派生
@@ -1525,6 +1706,140 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
     for size in (small, medium, large):
         tables["select"][size] = {**tables["select"][size], **_select_tokens}
         tables["table"][size] = {**tables["table"][size], **_table_font_tokens}
+
+    # Phase 2 ComponentToken：高价值组件的字号 / 字重 / 圆角 / 描边 / 间距默认值，
+    # 全部由 Alias 派生（零视觉迁移；compact / 自定义种子自动跟随）。
+    _phase2_tokens: Dict[str, Dict[str, int]] = {
+        "message": {
+            "padding_x": theme.spacing_xs,
+            "padding_y": theme.spacing_xs,
+            "icon_gap": theme.spacing_xxs,
+            "item_gap": theme.spacing_md,
+            "stack_peek": theme.spacing_xxs,
+            "max_width": 600,
+            "edge_margin": theme.spacing_lg,
+            "border_radius": theme.border_radius_lg,
+            "font_size": theme.font_size_base,
+            "icon_size": theme.font_size_xl,
+            "close_size": theme.font_size_base,
+        },
+        "notification": {
+            "item_gap": theme.spacing_md,
+            "stack_gap": theme.spacing_xs,
+            "title_font_size": theme.font_size_lg,
+            "text_font_size": theme.font_size_base,
+            "desc_line_height": 24,
+            "title_weight": theme.font_weight_strong,
+            "text_weight": theme.font_weight_normal,
+            "border_radius": theme.border_radius_lg,
+        },
+        "menu": {
+            "font_size": theme.font_size_base,
+            "shortcut_font_size": theme.font_size_sm,
+            "item_border_radius": theme.border_radius_sm,
+            "panel_border_radius": theme.border_radius_lg,
+            "font_weight": theme.font_weight_normal,
+            "selected_font_weight": theme.font_weight_strong,
+            "divider_width": theme.line_width,
+            "indicator_height": theme.line_width_bold,
+        },
+        "tabs": {
+            "font_weight": theme.font_weight_normal,
+            "selected_font_weight": theme.font_weight_strong,
+            "card_border_width": theme.line_width,
+            "card_border_radius": theme.border_radius_sm,
+            "close_icon_size": theme.font_size_sm,
+            "close_gap": theme.spacing_xs,
+            "add_icon_size": 10,
+        },
+        "pagination": {
+            "font_weight": theme.font_weight_normal,
+            "active_font_weight": theme.font_weight_strong,
+            "border_width": theme.line_width,
+            "item_border_radius": theme.border_radius_sm,
+        },
+        "tree": {
+            "font_size": theme.font_size_base,
+            "row_height": theme.height_small,
+            "font_weight": theme.font_weight_normal,
+            "item_border_radius": theme.border_radius_sm,
+            "checkbox_radius": theme.border_radius_sm,
+            "check_border_width": theme.line_width,
+            "check_mark_width": theme.line_width_bold,
+        },
+        "upload": {
+            "font_size": theme.font_size_base,
+            "row_font_size": theme.font_size_sm,
+            "row_text_line_height": 18,
+            "font_weight": theme.font_weight_normal,
+            "border_width": theme.line_width,
+            "row_border_radius": theme.border_radius_sm,
+            "remove_icon_size": 8,
+            "remove_icon_width": theme.line_width,
+        },
+        "transfer": {
+            "font_size": theme.font_size_base,
+            "header_font_weight": theme.font_weight_strong,
+            "item_font_weight": theme.font_weight_normal,
+            "panel_border_width": theme.line_width,
+            "border_radius": theme.border_radius_sm,
+            "check_border_width": theme.line_width,
+            "track_width": theme.line_width_bold,
+            "title_offset_y": 8,
+            "thumb_min_size": 20,
+        },
+        "modal": {
+            "title_font_size": theme.font_size_lg,
+            "content_font_size": theme.font_size_base,
+            "icon_size": theme.font_size_xl,
+            "border_radius": theme.border_radius_lg,
+        },
+        "drawer": {
+            "title_font_size": theme.font_size_lg,
+            "title_weight": theme.font_weight_strong,
+            "border_radius": theme.border_radius_lg,
+            "border_width": theme.line_width,
+        },
+        "table": {
+            "surface_border_radius": theme.border_radius_lg,
+            "cell_line_height": theme.line_height_base,
+            "focus_ring_radius": theme.border_radius_sm,
+            "header_indicator_radius": theme.border_radius_xs,
+            "selection_check_radius": theme.border_radius_sm,
+            "sort_number_font_size": theme.font_size_sm,
+            "edit_error_font_size": theme.font_size_xs,
+        },
+        "form": {
+            "spacing": theme.spacing_lg,
+            "padding": 0,
+            # 0 = 标签在控件上方（与 label_width=None 等价）；覆盖为正数启用左侧标签
+            "label_width": 0,
+        },
+        "form_item": {
+            "label_gap": theme.spacing_xxs,
+            "body_gap": theme.spacing_xxs,
+            "help_gap": theme.spacing_xs,
+            "horizontal_gap": theme.spacing_sm,
+        },
+        "form_list": {"spacing": theme.spacing_xxs},
+        "image": {"border_width": theme.line_width},
+        "preview_group": {
+            "thumb_width": 120,
+            "thumb_height": 90,
+            "spacing": 8,
+            "border_radius": theme.border_radius_sm,
+            "preview_gap": theme.spacing_xs,
+            "preview_row_gap": theme.spacing_md,
+        },
+        "fullscreen": {
+            "close_size": 14,
+            "corner_margin": theme.spacing_md,
+        },
+    }
+    for _schema_name, _values in _phase2_tokens.items():
+        _row = tables[_schema_name]
+        for _size in list(_row):
+            _row[_size] = {**_row[_size], **_values}
 
     if theme.compact:
         _apply_compact_tables(tables, theme)
@@ -1657,7 +1972,7 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "margin_vertical_medium": 12,
             "margin_horizontal": 8,
             "title_padding": 12,
-            "line_width": 1,
+            "line_width": theme.line_width,
             "dash_on": 4,
             "dash_off": 2,
         }
@@ -1994,6 +2309,11 @@ def apply_component_overrides(
     return {**tokens, **effective}
 
 
+#: 最终 token 解析缓存：``(id(theme), component, size)`` → (theme, resolved)。
+#: 值里保留 theme 引用，避免 id 复用；主题切换 / ThemeScope 交替读取时无需重复合并。
+_resolved_token_cache: Dict[Tuple[int, str, ComponentSize], Tuple[Theme, Mapping[str, Any]]] = {}
+
+
 def resolve_component_tokens(
     component: str,
     size: ComponentSize = _MEDIUM,
@@ -2002,12 +2322,20 @@ def resolve_component_tokens(
 ) -> Mapping[str, Any]:
     """组件最终 token（默认 → ``theme.components``），只读映射。
 
-    实例级 ``tokens=`` 覆盖（Phase 3）会在此之上再合并；Phase 1 只到
-    ``theme.components`` 层。
+    Phase 3 的实例级 ``tokens=`` 会在此之上再合并；Phase 2 只到
+    ``theme.components`` 层。结果按 ``(theme identity, component, size)`` 缓存，
+    主题切换 / compact 后自动重建（值中保留 theme 引用，避免 id 复用）。
     """
-    base = build_component_tokens(component, size, theme=theme)
-    merged = apply_component_overrides(base, component, theme=theme)
-    return MappingProxyType(merged)
+    resolved_theme = theme if theme is not None else theme_manager.current_theme
+    cache_key = (id(resolved_theme), component, size)
+    cached = _resolved_token_cache.get(cache_key)
+    if cached is not None and cached[0] is resolved_theme:
+        return cached[1]
+    base = build_component_tokens(component, size, theme=resolved_theme)
+    merged = apply_component_overrides(base, component, theme=resolved_theme)
+    resolved: Mapping[str, Any] = MappingProxyType(merged)
+    _resolved_token_cache[cache_key] = (resolved_theme, resolved)
+    return resolved
 
 
 def input_metrics(size: ComponentSize) -> Dict[str, int]:

@@ -492,7 +492,7 @@ class Popover(SingleChildPropertyMixin, Component):
         y_cursor = float(padding_v)
 
         if self.title:
-            title_font = Font(size=t.font_size_lg, weight=600)
+            title_font = Font(size=t.font_size_lg, weight=theme_manager.current_theme.font_weight_strong)
             title_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, t.font_size_lg)
             context.draw_text(self.title, title_rect, title_font, text_color)
             y_cursor += t.font_size_lg + title_gap
@@ -504,7 +504,7 @@ class Popover(SingleChildPropertyMixin, Component):
         if isinstance(self.content, Component):
             self.content.paint(context)
         else:
-            content_font = Font(size=content_font_size, weight=400)
+            content_font = Font(size=content_font_size, weight=theme_manager.current_theme.font_weight_normal)
             lines = wrap_text(self.content, pw - padding_h * 2, content_font_size)
             line_height = content_font_size + line_spacing
             for line in lines:

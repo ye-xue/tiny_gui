@@ -3,14 +3,13 @@ Fullscreen 全屏组件
 将子组件全屏显示在整个显示器上
 """
 
-from typing import Any, Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple, cast
 
 from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import theme_manager
 from .._color import ColorLike
-from .._metrics import modal_metrics
+from .._metrics import resolve_component_tokens
 from .._single_child import SingleChildPropertyMixin
 from ..attributes import color_attr
 from ..core import BoxConstraints, Component
@@ -179,7 +178,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         尺寸复用 Modal 关闭件 token（同为浮层 dismiss 件；Fullscreen 无专属 metrics）。
         """
         button = Close(
-            size=modal_metrics()["close_size"],
+            size=float(resolve_component_tokens("Fullscreen")["close_size"]),
             on_click=self._handle_exit_button_click,
         )
         button.visible = self._active
@@ -195,7 +194,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         """退出按钮在 Fullscreen 局部坐标中的布局矩形（右上角，安全边距取主题间距）。"""
         button = self._close_button
         size = button.width if button is not None else 0.0
-        margin = float(theme_manager.current_theme.spacing_md)
+        margin = float(resolve_component_tokens("Fullscreen")["corner_margin"])
         return (self.width - margin - size, margin, size, size)
 
     def _handle_exit_button_click(self, event=None):
@@ -305,10 +304,10 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
     @property
     def effective_background_color(self) -> Color:
-        """最终生效的背景色（未指定时使用主题 bg_layout）。"""
+        """最终生效的背景色（未指定时使用组件 token ``bg``）。"""
         if self.background_color is not None:
             return self.background_color
-        return theme_manager.current_theme.bg_layout
+        return cast(Color, resolve_component_tokens("Fullscreen")["bg"])
 
     @property
     def visible(self) -> bool:

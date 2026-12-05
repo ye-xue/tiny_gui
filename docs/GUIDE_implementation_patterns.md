@@ -520,6 +520,67 @@ resolved = resolve_component_tokens("Table", self.size)
   `test_public_tokens_have_no_direct_alias_reads`）；共享语义（`primary` / `error` /
   `warning` / `white` / 文本语义）仍可直接读主题。
 
+#### 6.4.2 Phase 2：高价值组件 token 与公开子集
+
+Phase 2 把 ComponentToken 层从 5 个试点扩到 20 个组件，并补齐 3 个全局 token
+（`docs/PLAN_component_token_system.md` Phase 2）：
+
+| 层 | Phase 2 落地 |
+|:---|:---|
+| 全局 token | `Theme.line_width` / `line_width_bold` / `font_weight_normal` / `medium` / `strong` / `bold` |
+| 颜色 schema | Menu / Tabs / Modal / Drawer / Message / Notification / Steps / Timeline / Pagination / Tree / Upload / Transfer / Chart / Image / PreviewGroup / Fullscreen（静态颜色表 `_STATIC_COLOR_DEFAULTS`） |
+| 尺寸 / 字号 | 上列组件 + Table 扩展；默认值全部在 `_build(theme)` 中由 Alias 派生 |
+| 缺失 schema | Form / FormItem / FormList / Image / PreviewGroup / Fullscreen 从 `COMPONENT_METRICS_PENDING` 移入真实 schema |
+| 解析缓存 | `resolve_component_tokens()` 按 `(theme identity, component, size)` 缓存；切主题自动重建 |
+
+**公开 token 表**（`public` 由列分组表达；`internal` 只给组件内部 / 非契约）：
+
+| 组件 | 颜色 token | 尺寸 / 字号 token（public） | internal |
+|:---|:---|:---|:---|
+| Menu | `bg` `panel_bg` `panel_border` `item_color` `item_hover_bg` `item_selected_bg` `item_selected_color` `item_disabled_color` `item_danger_color` `item_danger_hover_bg` `divider` `arrow` `shortcut` `shortcut_disabled` | `item_height` `item_pad_x` `bar_pad_x` `bar_gap` `icon_gap` `icon_slot` `shortcut_gap` `hover_inset` `indent` `base_indent` `bar_item_min_width` `popup_min_width` `popup_max_width` `arrow_size` `divider_height` `font_size` `shortcut_font_size` `item_border_radius` `panel_border_radius` `divider_width` `indicator_height` | `font_weight` `selected_font_weight` |
+| Tabs | `card_bg` `card_bg_active` `card_border` `item_color` `item_selected_color` `item_hover_color` `item_disabled_color` `close_color` `close_hover_color` `add_bg` `add_bg_hover` `add_color` `add_color_hover` `ink` | `tab_height` `indicator_height` `gap` `card_gap` `card_padding_x` `icon_gap` `extra_gap` `add_button_width` `min_tab_width` `font_size` `card_border_width` `card_border_radius` `close_icon_size` `close_gap` `add_icon_size` | `font_weight` `selected_font_weight` |
+| Modal | `bg` `title` `content` `close` `close_hover` `close_pressed` `mask` | `width` `padding` `header_gap` `title_icon_gap` `content_gap` `footer_gap` `close_size` `title_font_size` `content_font_size` `icon_size` `border_radius` | — |
+| Drawer | `bg` `title` `close` `close_hover` `border` `mask` | `width` `large_width` `padding_h` `padding_v` `footer_padding_v` `header_height` `close_size` `close_gap` `title_font_size` `border_radius` `border_width` | `title_weight` |
+| Message | `bg` `text` `close` | `top` `padding_x` `padding_y` `icon_gap` `item_gap` `stack_peek` `max_width` `edge_margin` `border_radius` `font_size` `icon_size` `close_size` | — |
+| Notification | `bg` `title` `text` `close` `close_hover` | `width` `padding_top` `padding_bottom` `padding_left` `icon_size` `close_size` `group_left` `group_right` `desc_gap` `close_inset` `item_gap` `stack_gap` `title_font_size` `text_font_size` `desc_line_height` `border_radius` | `title_weight` `text_weight` |
+| Steps | `finish_bg` `finish_text` `active_border` `wait_bg` `wait_text` `title` `title_hover` `description` `line` | `step_height` `circle_radius` `step_width` `preferred_height` `circle_gap` `title_gap` `desc_gap` `line_gap` `vertical_text_gap` `vertical_width` `check_size` `number_size` `icon_slot` `title_font_size` `desc_font_size` `number_font_size` `line_width` `active_border_width` `check_line_width` | `title_weight` `number_weight` `desc_weight` |
+| Timeline | `tail` `dot` `title` `content` `time` | `dot_radius` `left_margin` `content_gap` `item_gap` `line_width` `row_gap` `min_height` `title_font_size` `content_font_size` `time_font_size` `dot_offset_y` | `title_weight` `content_weight` `time_weight` |
+| Pagination | `item_bg` `item_border` `item_color` `item_active_color` `item_hover_color` `item_disabled_color` `total_color` `widget_color` | `btn_size` `font_size` `gap` `simple_label_pad` `total_gap` `jump_gap` `extra_gap` `arrow_size` `size_select_width` `jump_input_width` `border_width` `item_border_radius` | `font_weight` `active_font_weight` |
+| Tree | `text` `selected_color` `disabled_text` `arrow` `hover_bg` `selected_bg` `check_border` `check_border_disabled` `check_bg` `check_mark` | `indent` `search_pad_y` `search_height` `text_gap` `checkbox_gap` `checkbox_size` `arrow_size` `row_height` `font_size` `item_border_radius` `checkbox_radius` `check_border_width` `check_mark_width` | `font_weight` |
+| Upload | `drop_bg` `drop_bg_hover` `drop_border` `drop_border_hover` `text` `row_bg` `progress_track` `remove_bg` `remove_bg_active` `remove_color` `remove_color_active` `error` `success` `primary` | `drop_height` `row_height` `pad` `row_padding_x` `row_padding_y` `status_width` `bar_width` `bar_height` `remove_size` `row_gap` `font_size` `row_font_size` `row_text_line_height` `border_width` `row_border_radius` `remove_icon_size` `remove_icon_width` | `font_weight` |
+| Transfer | `panel_bg` `panel_border` `header_bg` `title` `item_color` `item_disabled` `item_selected_bg` `item_selected_color` `item_hover_bg` `check_border` `check_bg` `check_mark` `track` `thumb` `button_bg` `button_bg_disabled` `button_icon` `button_icon_disabled` | `header_height` `item_height` `header_padding_x` `check_padding_x` `label_offset_x` `scrollbar_margin` `gap_width` `scrollbar_width` `check_size` `button_size` `font_size` `panel_border_width` `border_radius` `check_border_width` `track_width` `title_offset_y` `thumb_min_size` | `header_font_weight` `item_font_weight` |
+| Chart | `background` `grid` `axis_text` `title` `subtitle` `legend_text` `label_text` `label_text_inverse` `reference` | `title_height` `subtitle_height` `legend_height` `x_axis_height` `y_label_gap` `axis_top_margin` `char_width` `paint_margin` `legend_swatch_size` `legend_swatch_radius` `legend_gap` `legend_item_gap` `legend_padding_y` `title_padding_y` `subtitle_padding_y` `x_label_gap` `background_radius` `bar_radius` `title_font_size` `subtitle_font_size` `axis_font_size` `legend_font_size` `grid_width` `axis_width` | `axis_font_weight` `legend_font_weight` `label_font_weight` `title_font_weight` `subtitle_font_weight` |
+| Table（Phase 2 扩展） | 同 Phase 1 13 色 | Phase 1 + `surface_border_radius` `cell_line_height` `focus_ring_radius` `header_indicator_radius` `selection_check_radius` `sort_number_font_size` `edit_error_font_size` | 同 Phase 1 |
+| Form | — | `spacing` `padding` `label_width`（`0` = 标签在控件上方） | — |
+| FormItem | — | `label_gap` `body_gap` `help_gap` `horizontal_gap` | — |
+| FormList | — | `spacing` | — |
+| Image | `placeholder_bg` `border` | `border_width` | — |
+| PreviewGroup | `preview_text` | `thumb_width` `thumb_height` `spacing` `border_radius` `preview_gap` `preview_row_gap` | — |
+| Fullscreen | `bg` | `close_size` `corner_margin` | — |
+
+- **默认来源**：颜色默认值来自 `_component_tokens._STATIC_COLOR_DEFAULTS`（Alias 名或
+  `surface_colors()` 派生）；尺寸 / 字号默认值来自 `_metrics._build(theme)` 的
+  `_phase2_tokens`（`spacing_*` / `font_size_*` / `border_radius_*` / `line_width*` /
+  `font_weight_*`），默认值与迁移前字面量一致（零视觉迁移）。
+- **状态**：以上 key 均为 `stable`；`internal` 列 `public=False`（迁移期校验器仍接受，
+  但非公开契约）。
+- **覆盖**：与 Phase 1 相同——`SeedTokens(components={"Steps": {"title_font_size": 18}})`
+  或 `Theme(overrides=...)`；显式实例参数仍优先于组件 token。
+- **测试**：`tests/theme/test_component_tokens_phase2.py`（238 例，3 例无颜色
+  token 的组件跳过颜色覆盖）覆盖 meta、覆盖、读取层、主题 / compact / 缓存、字面量扫描。
+
+```python
+# 单组件覆盖（组件 token）
+SeedTokens(components={
+    "Steps": {"title_font_size": 18, "line_width": 3},
+    "Menu": {"item_selected_bg": "#E6F4FF"},
+    "Chart": {"axis_font_size": 11, "grid": "#F0F0F0"},
+})
+
+# 全局排版 / 描边（影响所有消费方）
+SeedTokens(overrides={"line_width": 2, "font_weight_strong": 600})
+```
+
 ### 6.5 语义色使用纪律
 
 语义色**只表达状态与意图**，不做装饰性着色：

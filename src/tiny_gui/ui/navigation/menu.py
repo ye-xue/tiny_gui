@@ -15,11 +15,9 @@ from ...core.animation import (
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
-from .._component_tokens import surface_colors
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
-from .._metrics import menu_metrics
+from .._metrics import menu_metrics, resolve_component_tokens
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode, MenuTriggerAction
@@ -700,7 +698,7 @@ class Menu(FocusableMixin, Component):
         self.paint_focus_ring(
             context,
             Rect(x, y, w, h),
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=float(resolve_component_tokens("Menu")["item_border_radius"]),
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -1281,7 +1279,7 @@ class Menu(FocusableMixin, Component):
 
     def _label_width(self, label: str) -> float:
         """文字宽度估算（东亚全角 / 其他 0.6 倍，跨平台降级方案）。"""
-        return menu_text_width(label, theme_manager.current_theme.font_size_base)
+        return menu_text_width(label, int(resolve_component_tokens("Menu")["font_size"]))
 
     def _bar_item_width(self, item: MenuItem) -> float:
         """单个顶级项的宽度（内容自适应：文字估算 + 图标/箭头占位）。"""
@@ -1395,7 +1393,7 @@ class Menu(FocusableMixin, Component):
         宽度上限 ``menu_metrics()["popup_max_width"]``（默认 360）：超长标签的
         弹层不再无限加宽，超出部分由 ``_paint_panel`` 以省略号截断。
         """
-        theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Menu")
         metrics = menu_metrics()
         has_icon = any(item.checked is not None for item in items) or (
             self._show_icon and any(item.icon for item in items)
@@ -1407,7 +1405,7 @@ class Menu(FocusableMixin, Component):
             width += float(metrics["icon_slot"]) + float(metrics["icon_gap"])
         shortcut_w = max(
             (
-                menu_text_width(item.shortcut, theme.font_size_sm)
+                menu_text_width(item.shortcut, int(tokens["shortcut_font_size"]))
                 for item in items
                 if item.shortcut
             ),
@@ -1809,26 +1807,27 @@ class Menu(FocusableMixin, Component):
         self._select_key(key, event)
 
     def _render_horizontal(self, context: IGraphicsContext):
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         # 激活文字/指示条用 primary；悬停/展开背景用 fill_tertiary（antd 语义）。
         # 水平菜单激活态不铺底色，仅靠文字色与指示条区分。
-        bg_color = theme_manager.current_theme.bg_container
-        primary_color = theme_manager.current_theme.primary
-        hover_bg = theme_manager.current_theme.fill_tertiary
-        item_radius = theme_manager.current_theme.border_radius_sm
-        font_size = theme_manager.current_theme.font_size_base
+        tokens = resolve_component_tokens("Menu")
+        bg_color = tokens["bg"]
+        primary_color = tokens["item_selected_color"]
+        hover_bg = tokens["item_hover_bg"]
+        item_radius = float(tokens["item_border_radius"])
+        font_size = int(tokens["font_size"])
         item_h = self._get_item_height()
         metrics = menu_metrics()
         icon_gap = float(metrics["icon_gap"])
         icon_slot = float(metrics["icon_slot"])
         arrow_size = float(metrics["arrow_size"])
         hover_inset = float(metrics["hover_inset"])
+        indicator_height = float(tokens["indicator_height"])
 
         bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
-        font = Font(size=font_size, weight=400)
-        active_font = Font(size=font_size, weight=600)
+        font = Font(size=font_size, weight=int(tokens["font_weight"]))
+        active_font = Font(size=font_size, weight=int(tokens["selected_font_weight"]))
 
         for item, bx, bw in self._bar_layout_current():
             is_active = item.key in self._selected_keys or self._is_ancestor_of_active(item)
@@ -1851,29 +1850,21 @@ class Menu(FocusableMixin, Component):
                     bw - hover_inset,
                     item_h - hover_inset,
                 )
-                hover_fill = (
-                    surface_colors(theme_manager.current_theme, role="error").bg
-                    if danger
-                    else hover_bg
-                )
+                hover_fill = tokens["item_danger_hover_bg"] if danger else hover_bg
                 context.draw_rectangle(hover_rect, fill_color=hover_fill, radius=item_radius)
 
             # 激活项（自身或子孙被选中）：文字 primary + 底部 2px 指示条（antd 水平菜单语义）
-            if self.disabled:
-                color_obj = theme_manager.current_theme.text_disabled
-            elif item.disabled:
-                color_obj = theme_manager.current_theme.text_disabled
+            if self.disabled or item.disabled:
+                color_obj = tokens["item_disabled_color"]
             elif danger:
-                color_obj = theme_manager.current_theme.error
-            elif is_active:
-                color_obj = primary_color
-            elif is_hovered or is_open:
+                color_obj = tokens["item_danger_color"]
+            elif is_active or is_hovered or is_open:
                 color_obj = primary_color
             else:
-                color_obj = theme_manager.current_theme.text
+                color_obj = tokens["item_color"]
 
             if is_active and not item.disabled and not self.disabled:
-                indicator_rect = Rect(bx, item_h - 2, bw, 2)
+                indicator_rect = Rect(bx, item_h - indicator_height, bw, indicator_height)
                 context.draw_rectangle(indicator_rect, fill_color=primary_color)
 
             content_x = bx + menu_metrics()["item_pad_x"]
@@ -1914,14 +1905,15 @@ class Menu(FocusableMixin, Component):
                 )
 
     def _render_vertical(self, context: IGraphicsContext):
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         # 激活背景用 primary_bg（T10 后 = AntD colorPrimaryBg）
-        theme = theme_manager.current_theme
-        bg_color = theme.bg_container
-        primary_color = theme.primary
-        active_bg = surface_colors(theme).bg
-        hover_bg = theme.fill_tertiary
-        item_radius = theme.border_radius_sm
+        tokens = resolve_component_tokens("Menu")
+        bg_color = tokens["bg"]
+        primary_color = tokens["item_selected_color"]
+        active_bg = tokens["item_selected_bg"]
+        hover_bg = tokens["item_hover_bg"]
+        item_radius = float(tokens["item_border_radius"])
+        divider_color = tokens["divider"]
+        divider_width = float(tokens["divider_width"])
         metrics = menu_metrics()
         if self._inline_indent is None:
             indent_px = float(metrics["indent"])
@@ -1932,14 +1924,14 @@ class Menu(FocusableMixin, Component):
             base_indent = float(metrics["base_indent"])
         hover_inset = float(metrics["hover_inset"])
         arrow_size = float(metrics["arrow_size"])
-        font_size_base = theme.font_size_base
+        font_size_base = int(tokens["font_size"])
 
         bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
         rows, blocks, _total = self._layout_inline_rows()
-        font = Font(size=font_size_base, weight=400)
-        active_font = Font(size=font_size_base, weight=600)
+        font = Font(size=font_size_base, weight=int(tokens["font_weight"]))
+        active_font = Font(size=font_size_base, weight=int(tokens["selected_font_weight"]))
 
         controller = self._overlay
         popup_root = controller.root_panel if (controller is not None and self._popup_open) else None
@@ -1980,8 +1972,13 @@ class Menu(FocusableMixin, Component):
                 # 独立分割项（空标签 + divided）：整行就是一根线（垂直居中）
                 if self._is_divider_item(item):
                     context.draw_rectangle(
-                        Rect(2 * hover_inset, iy + (item_h - 1) / 2, self.width - 4 * hover_inset, 1),
-                        fill_color=theme.border_secondary,
+                        Rect(
+                            2 * hover_inset,
+                            iy + (item_h - divider_width) / 2,
+                            self.width - 4 * hover_inset,
+                            divider_width,
+                        ),
+                        fill_color=divider_color,
                     )
                     continue
 
@@ -1998,8 +1995,8 @@ class Menu(FocusableMixin, Component):
                 # 分割线（divided 项顶部，首行不画）
                 if item.divided and i > 0:
                     context.draw_rectangle(
-                        Rect(2 * hover_inset, iy, self.width - 4 * hover_inset, 1),
-                        fill_color=theme.border_secondary,
+                        Rect(2 * hover_inset, iy, self.width - 4 * hover_inset, divider_width),
+                        fill_color=divider_color,
                     )
 
                 # 激活项：primary_bg 圆角背景 + rounded corners
@@ -2015,26 +2012,20 @@ class Menu(FocusableMixin, Component):
                     hover_rect = Rect(
                         hover_inset, iy + 2, self.width - 2 * hover_inset, item_h - 4
                     )
-                    hover_fill = (
-                        surface_colors(theme, role="error").bg if danger else hover_bg
-                    )
+                    hover_fill = tokens["item_danger_hover_bg"] if danger else hover_bg
                     context.draw_rectangle(hover_rect, fill_color=hover_fill, radius=item_radius)
 
                 # disabled：text_disabled；danger：error
-                if self.disabled:
-                    color_obj = theme.text_disabled
-                elif item.disabled:
-                    color_obj = theme.text_disabled
+                if self.disabled or item.disabled:
+                    color_obj = tokens["item_disabled_color"]
                 elif danger:
-                    color_obj = theme.error
-                elif is_active:
-                    color_obj = primary_color
-                elif is_ancestor_active:
+                    color_obj = tokens["item_danger_color"]
+                elif is_active or is_ancestor_active:
                     color_obj = primary_color
                 elif is_hovered or is_open:
                     color_obj = primary_color  # antd: hover 文字 = colorPrimary
                 else:
-                    color_obj = theme.text  # antd: 未选中 = colorText
+                    color_obj = tokens["item_color"]  # antd: 未选中 = colorText
 
                 # 缩进：base_indent + depth * indent（menu schema indent/base_indent）
                 indent: float = depth * indent_px + base_indent
@@ -2096,7 +2087,7 @@ class Menu(FocusableMixin, Component):
 
                     if item.children:
                         arrow_s = arrow_size
-                        arrow_color = theme.text
+                        arrow_color = tokens["arrow"]
                         arrow_x = self.width - 20
                         arrow_y = iy + (item_h - arrow_s) / 2
                         glyph_key: Tuple[object, ...] = ("submenu-arrow-right",)

@@ -13,7 +13,7 @@ from ...._empty_state import (
     draw_empty_graphic,
 )
 from ...._focus_ring import focus_ring_bounds, paint_focus_ring
-from ...._metrics import empty_metrics, table_metrics
+from ...._metrics import empty_metrics, resolve_component_tokens, table_metrics
 from ....attributes import color_attr, reactive_attr
 from ....core import BoxConstraints, Component
 from ....enums import (
@@ -136,7 +136,7 @@ class VirtualTableRenderMixin:
         explicit = self.border_radius
         if explicit is not None:
             return float(explicit)
-        return float(theme_manager.current_theme.border_radius_lg)
+        return float(resolve_component_tokens("Table", self._size)["surface_border_radius"])
 
     @property
     def row_height(self: Any) -> float:
@@ -509,7 +509,7 @@ class VirtualTableRenderMixin:
 
     def _auto_wrap_line_height(self: "VirtualTableHost") -> float:
         font = self._get_body_font()
-        return max(float(theme_manager.current_theme.line_height_base), font.size * 1.4)
+        return max(float(resolve_component_tokens("Table", self._size)["cell_line_height"]), font.size * 1.4)
 
     def _auto_wrap_height(self: "VirtualTableHost", row_data: Dict, row_idx: int) -> float:
         """按最长折行数计算行高（仅纯文本列参与）。"""
@@ -1470,7 +1470,7 @@ class VirtualTableRenderMixin:
         self._render_summary_background(context, summary_y)
 
         tokens = self._tokens()
-        font = Font(size=int(tokens["summary_font_size"]), weight=600)
+        font = Font(size=int(tokens["summary_font_size"]), weight=theme_manager.current_theme.font_weight_strong)
         text_color = tokens["summary_color"]
         border_color = tokens["border"]
         cells_config = self._summary_config.get("cells", {})
@@ -1595,8 +1595,8 @@ class VirtualTableRenderMixin:
         paint_focus_ring(
             context,
             Rect(cx, row_y, col_widths[col_idx], row_h),
-            radius=theme_manager.current_theme.border_radius_sm,
-            border_width=1.0,
+            radius=float(resolve_component_tokens("Table", self._size)["focus_ring_radius"]),
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -1753,7 +1753,7 @@ class VirtualTableRenderMixin:
         context.draw_rectangle(header_rect, fill_color=header_bg_color)
 
         tokens = self._tokens()
-        font = Font(size=int(tokens["header_font_size"]), weight=600)
+        font = Font(size=int(tokens["header_font_size"]), weight=theme_manager.current_theme.font_weight_strong)
         text_color = tokens["header_color"]
         border_color = tokens["border"]
 
@@ -1927,8 +1927,8 @@ class VirtualTableRenderMixin:
                 Rect(cx, header_y, col_width, row_height),
                 fill_color=None,
                 border_color=theme_manager.current_theme.primary,
-                border_width=1,
-                radius=theme_manager.current_theme.border_radius_xs,
+                border_width=int(theme_manager.current_theme.line_width),
+                radius=float(resolve_component_tokens("Table", self._size)["header_indicator_radius"]),
             )
 
         if self._is_selection_column(col):
@@ -2026,8 +2026,8 @@ class VirtualTableRenderMixin:
         # 正文 12，仅允许密集 HUD / 角标使用（如工具栏图标内数字）。
         if self._multiple_sort and sort_info is not None and len(self._sort_states) > 1:
             number_gap = float(sort_metrics["sort_indicator_number_gap"])
-            num_font_size = theme_manager.current_theme.font_size_sm
-            num_font = Font(size=num_font_size, weight=600)
+            num_font_size = int(resolve_component_tokens("Table", self._size)["sort_number_font_size"])
+            num_font = Font(size=num_font_size, weight=int(theme_manager.current_theme.font_weight_strong))
             context.draw_text(
                 str(sort_info[0] + 1),
                 Rect(
@@ -2338,7 +2338,7 @@ class VirtualTableRenderMixin:
             Rect(0, 0, self.width, self.height),
             fill_color=None,
             border_color=border_color,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
         )
 
         # 表头分隔线

@@ -538,9 +538,9 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
             radius=radius,
         )
 
-        title_font = Font(size=theme.font_size_sm, weight=600)
-        small_font = Font(size=theme.font_size_xs, weight=400)
-        value_font = Font(size=theme.font_size_xs, weight=600)
+        title_font = Font(size=theme.font_size_sm, weight=theme_manager.current_theme.font_weight_strong)
+        small_font = Font(size=theme.font_size_xs, weight=theme_manager.current_theme.font_weight_normal)
+        value_font = Font(size=theme.font_size_xs, weight=theme_manager.current_theme.font_weight_strong)
 
         # ── header：标题 / 目标刷新率 / 关闭按钮 ──
         self._draw_text_centered(context, "PERF", padding, padding, header_height, title_font, theme.text_secondary)
@@ -584,13 +584,13 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
                 context,
                 close_rect,
                 radius=float(theme.border_radius_sm),
-                border_width=1.0,
+                border_width=theme_manager.current_theme.line_width,
             )
 
         # ── FPS 主数值 ──
         fps_y = padding + header_height + content_gap
         fps_row_height = float(metrics["fps_row_height"])
-        fps_font = Font(size=theme.font_size_xxl, weight=600)
+        fps_font = Font(size=theme.font_size_xxl, weight=theme_manager.current_theme.font_weight_strong)
         fps_value = "--" if snapshot.samples == 0 else "%.1f" % snapshot.fps
         if snapshot.idle:
             fps_color = theme.text_tertiary

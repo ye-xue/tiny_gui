@@ -144,8 +144,11 @@ class TestMultiSchemaConsumption:
 
 
 def test_audit_component_names_are_all_explicitly_resolved():
+    # Phase 2.4 补齐 Form / FormItem / FormList / Image / PreviewGroup / Fullscreen
+    # 的组件级 schema 后，这些名字从「别名 / 待补」清单移出，由真实 schema 接受。
+    phase2_supported = {"Form", "FormItem", "FormList", "Image", "PreviewGroup", "Fullscreen"}
     resolved = set(COMPONENT_METRICS_ALIASES) | set(COMPONENT_METRICS_PENDING)
-    assert resolved == _AUDIT_NAMES
+    assert resolved == _AUDIT_NAMES - phase2_supported
 
 
 @pytest.mark.parametrize(("alias", "parent"), sorted(COMPONENT_METRICS_ALIASES.items()))

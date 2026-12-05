@@ -314,6 +314,14 @@ class Theme:
         self.border_radius_full = 9999
 
         self.font_family = seeds.font_family
+        # === 字重 / 描边宽度（对齐 antd fontWeightStrong / lineWidth / lineWidthBold）===
+        # 全局排版与描边 token：组件不再写字面量 400 / 600 / 700 / 1 / 2。
+        self.font_weight_normal = 400
+        self.font_weight_medium = 500
+        self.font_weight_strong = 600
+        self.font_weight_bold = 700
+        self.line_width = 1
+        self.line_width_bold = 2
         if seeds.compact:
             # AntD compactAlgorithm：以默认 fontSizeSM 作为新基准字号
             compact_base = seeds.font_size_base - 2

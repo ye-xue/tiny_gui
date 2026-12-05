@@ -238,7 +238,7 @@ class Spin(_LoadingBase):
             self._render_spinner(context, center_x, center_y, display_size)
             if self.tip:
                 font_size = theme_manager.current_theme.font_size_base
-                font = Font(size=font_size, weight=400)
+                font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
                 gap = float(loading_metrics()["gap"])
                 _, text_h = context.measure_text(self.tip, font)
                 context.draw_text(

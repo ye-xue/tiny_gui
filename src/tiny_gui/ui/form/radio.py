@@ -604,10 +604,10 @@ class Radio(FocusableMixin, Component):
                 Rect(0, 0, self.width, self.height),
                 fill_color=bg,
                 border_color=border,
-                border_width=1,
+                border_width=theme_manager.current_theme.line_width,
                 radius=theme.border_radius_sm,
             )
-            font = Font(size=fs, weight=400)
+            font = Font(size=fs, weight=theme_manager.current_theme.font_weight_normal)
             _, text_h = context.measure_text(self.text, font)
             context.draw_text(
                 self.text,
@@ -625,7 +625,7 @@ class Radio(FocusableMixin, Component):
                 context,
                 Rect(0, 0, self.width, self.height),
                 radius=theme.border_radius_sm,
-                border_width=1.0,
+                border_width=theme_manager.current_theme.line_width,
             )
             return
 
@@ -661,7 +661,7 @@ class Radio(FocusableMixin, Component):
             outer_rect,
             fill_color=fill_color,
             border_color=border_color,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             radius=dot / 2,
         )
 
@@ -681,7 +681,7 @@ class Radio(FocusableMixin, Component):
             # 局部坐标：label 起始 x = dot + label_gap
             label_gap = radio_metrics(self._resolve_size())["label_gap"]
             label_x = dot + label_gap
-            font = Font(size=fs, weight=400)
+            font = Font(size=fs, weight=theme_manager.current_theme.font_weight_normal)
 
             text_width: float
             text_height: float
@@ -707,7 +707,7 @@ class Radio(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=theme.border_radius_sm,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def on_unmount(self):

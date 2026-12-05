@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Set, Tuple
 from .....core import Color, Rect
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
-from ...._metrics import checkbox_metrics, radio_metrics
+from ...._metrics import checkbox_metrics, radio_metrics, resolve_component_tokens
 from ....enums import ComponentSize
 from ..column import TableColumn
 
@@ -239,7 +239,7 @@ class VirtualTableSelectionMixin:
                 Rect(box_x, box_y, size, size),
                 fill_color=None,
                 border_color=border_color,
-                border_width=1,
+                border_width=theme_manager.current_theme.line_width,
                 radius=size / 2,
             )
             if checked:
@@ -309,7 +309,7 @@ class VirtualTableSelectionMixin:
                 Rect(box_x, box_y, box_size, box_size),
                 fill_color=fill_color,
                 border_color=border_color,
-                border_width=1,
+                border_width=theme_manager.current_theme.line_width,
                 radius=theme.border_radius_sm,
             )
 
@@ -373,7 +373,7 @@ class VirtualTableSelectionMixin:
         border_color = self._tokens()["border"]
         primary_color = theme_manager.current_theme.primary
         white_color = theme_manager.current_theme.white
-        radius = theme_manager.current_theme.border_radius_sm
+        radius = float(resolve_component_tokens("Table", self._size)["selection_check_radius"])
 
         if checked_count == total and total > 0:
             # 全选：填充 + 勾选
@@ -406,7 +406,7 @@ class VirtualTableSelectionMixin:
                 Rect(box_x, box_y, box_size, box_size),
                 fill_color=white_color,
                 border_color=border_color,
-                border_width=1,
+                border_width=theme_manager.current_theme.line_width,
                 radius=radius,
             )
 

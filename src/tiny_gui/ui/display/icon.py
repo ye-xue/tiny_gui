@@ -359,18 +359,18 @@ class Icon(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=theme_manager.current_theme.border_radius_sm,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
         font_size = int(self.size)
-        font = Font(size=font_size, weight=400)
+        font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
 
         # 测量文本宽度，自动缩小字体以适配图标边界
         text_w, text_h = context.measure_text(self._text, font)
         if text_w > self.width and text_w > 0:
             font_size = max(6, int(font_size * self.width / text_w))
-            font = Font(size=font_size, weight=400)
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
 
         # 垂直居中（局部坐标：原点即组件左上角）
         actual_h = font_size

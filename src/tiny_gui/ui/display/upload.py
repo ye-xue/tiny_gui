@@ -18,10 +18,9 @@ from ...core.events import EventType
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds, register_focusable, unregister_focusable
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import upload_metrics
+from .._metrics import resolve_component_tokens, upload_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..motion import animation_manager_of, motion_duration
@@ -628,7 +627,7 @@ class Upload(FocusableMixin, Component):
 
     def render(self, context: IGraphicsContext):
         self._prune_progress_state()
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Upload")
         metrics = upload_metrics()
         row_padding_x = metrics["row_padding_x"]
         row_padding_y = metrics["row_padding_y"]
@@ -637,6 +636,10 @@ class Upload(FocusableMixin, Component):
         bar_height = metrics["bar_height"]
         remove_size = metrics["remove_size"]
         row_gap = metrics["row_gap"]
+        border_width = int(tokens["border_width"])
+        row_radius = float(tokens["row_border_radius"])
+        row_text_line_height = float(tokens["row_text_line_height"])
+
         # 行有效高度（行距从行高里扣除，行底色之间留出间隙）
         row_height = self._row_height - row_gap
         # 进度条胶囊半径 = 条高/2（antd Upload 复用 Progress 的 lineBorderRadius，§0.1 B-2）
@@ -650,12 +653,12 @@ class Upload(FocusableMixin, Component):
             drop_rect = Rect(0, 0, self.width, self._drop_height)
             context.draw_rectangle(
                 drop_rect,
-                fill_color=t.fill_quaternary if self._hovered else t.bg_container,
-                border_color=t.primary if self._hovered else t.border_secondary,
-                border_width=1,
-                radius=t.border_radius_sm,
+                fill_color=tokens["drop_bg_hover"] if self._hovered else tokens["drop_bg"],
+                border_color=tokens["drop_border_hover"] if self._hovered else tokens["drop_border"],
+                border_width=border_width,
+                radius=row_radius,
             )
-            font = Font(size=t.font_size_base, weight=400)
+            font = Font(size=int(tokens["font_size"]), weight=int(tokens["font_weight"]))
             _, text_h = context.measure_text(self.button_text, font)
             context.draw_text(
                 self.button_text,
@@ -666,11 +669,11 @@ class Upload(FocusableMixin, Component):
                     text_h,
                 ),
                 font,
-                t.text_secondary,
+                tokens["text"],
             )
 
             # 文件列表
-            row_font = Font(size=t.font_size_sm, weight=400)
+            row_font = Font(size=int(tokens["row_font_size"]), weight=int(tokens["font_weight"]))
             # 文件名可用宽度 = 行宽 - 右侧状态/进度/删除区预留（豁免几何：预留宽度非间距令牌）
             name_width = max(0.0, self.width - 160)
             for index, entry in enumerate(self._files if self.show_upload_list else []):
@@ -678,17 +681,22 @@ class Upload(FocusableMixin, Component):
                 row_top = y + row_padding_y
                 context.draw_rectangle(
                     Rect(0, y, max(0.0, self.width), row_height),
-                    fill_color=t.fill_quaternary,
-                    radius=t.border_radius_sm,
+                    fill_color=tokens["row_bg"],
+                    radius=row_radius,
                 )
                 name = self._truncate(context, entry.name, max(1.0, name_width), row_font)
-                context.draw_text(name, Rect(row_padding_x, row_top, name_width, 18), row_font, t.text)
+                context.draw_text(
+                    name,
+                    Rect(row_padding_x, row_top, name_width, row_text_line_height),
+                    row_font,
+                    tokens["text"],
+                )
                 status_text = self._status_text(entry)
                 context.draw_text(
                     status_text,
-                    Rect(max(0.0, self.width - status_width * 2), row_top, status_width, 18),
+                    Rect(max(0.0, self.width - status_width * 2), row_top, status_width, row_text_line_height),
                     row_font,
-                    t.error if entry.status == "error" else t.text_secondary,
+                    tokens["error"] if entry.status == "error" else tokens["text"],
                 )
                 # 进度条：底端对齐删除按钮左侧（行内垂直居中）
                 bar = Rect(
@@ -697,12 +705,16 @@ class Upload(FocusableMixin, Component):
                     bar_width,
                     bar_height,
                 )
-                context.draw_rectangle(bar, fill_color=t.fill_secondary, radius=bar_radius)
+                context.draw_rectangle(bar, fill_color=tokens["progress_track"], radius=bar_radius)
                 # 进度条宽度读绘制期过渡值（0.3s easeInOutCirc；关闭动效直接落终值）
                 display_progress = self._display_progress.get(id(entry), entry.progress)
                 progress = max(0.0, min(100.0, display_progress)) / 100.0
                 if progress > 0:
-                    color = t.success if entry.status == "done" else (t.error if entry.status == "error" else t.primary)
+                    color = (
+                        tokens["success"]
+                        if entry.status == "done"
+                        else (tokens["error"] if entry.status == "error" else tokens["primary"])
+                    )
                     context.draw_rectangle(
                         Rect(bar.x, bar.y, bar.width * progress, bar.height), fill_color=color, radius=bar_radius
                     )
@@ -716,14 +728,16 @@ class Upload(FocusableMixin, Component):
                     # 按下比悬停深一档（主题中性填充 token；禁用不改语义色，AGENTS §6）
                     context.draw_rectangle(
                         Rect(hover_x, hover_y, hover_size, hover_size),
-                        fill_color=t.fill_secondary if pressed else t.fill_tertiary,
+                        fill_color=tokens["remove_bg_active"] if pressed else tokens["remove_bg"],
                         radius=hover_size / 2,
                     )
-                cross_color = t.text if (pressed or hovered) else t.text_secondary
+                cross_color = tokens["remove_color_active"] if (pressed or hovered) else tokens["remove_color"]
                 cx = hover_x + hover_size / 2
                 cy = hover_y + hover_size / 2
-                context.draw_line(cx - 4, cy - 4, cx + 4, cy + 4, cross_color, 1.2)
-                context.draw_line(cx + 4, cy - 4, cx - 4, cy + 4, cross_color, 1.2)
+                icon_half = float(tokens["remove_icon_size"]) / 2
+                icon_width = float(tokens["remove_icon_width"])
+                context.draw_line(cx - icon_half, cy - icon_half, cx + icon_half, cy + icon_half, cross_color, icon_width)
+                context.draw_line(cx + icon_half, cy - icon_half, cx - icon_half, cy + icon_half, cross_color, icon_width)
                 # focus-visible：键盘焦点删除件绘制统一焦点环（未聚焦 / 禁用零绘制）
                 if not self.disabled and index == self._focus_remove_index:
                     self.paint_focus_ring(

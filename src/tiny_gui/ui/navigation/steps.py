@@ -10,9 +10,8 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds
-from .._metrics import steps_metrics
+from .._metrics import resolve_component_tokens, steps_metrics
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import StepsOrientation
@@ -387,6 +386,7 @@ class Steps(FocusableMixin, Component):
             return
         step_w = self.width / n
         metrics = steps_metrics()
+        tokens = resolve_component_tokens("Steps")
         circle_r = float(metrics["circle_radius"])
         circle_gap = float(metrics["circle_gap"])
         title_gap = float(metrics["title_gap"])
@@ -395,18 +395,22 @@ class Steps(FocusableMixin, Component):
         check_size = float(metrics["check_size"])
         number_size = float(metrics["number_size"])
         icon_slot = float(metrics["icon_slot"])
-        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
-        font_title = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
-        font_desc = Font(size=theme_manager.current_theme.font_size_base, weight=400)
-        font_sm = float(theme_manager.current_theme.font_size_sm)
+        line_width = float(tokens["line_width"])
+        active_width = float(tokens["active_border_width"])
+        check_width = float(tokens["check_line_width"])
+        font_num = Font(size=int(tokens["number_font_size"]), weight=int(tokens["number_weight"]))
+        font_title = Font(size=int(tokens["title_font_size"]), weight=int(tokens["title_weight"]))
+        font_desc = Font(size=int(tokens["desc_font_size"]), weight=int(tokens["desc_weight"]))
+        font_sm = float(tokens["number_font_size"])
 
         # 状态语义色（F-NAV-21）：语义色只表达状态，不硬编码；finished 主色实心 +
         # ✓、active 主色描边 + 数字（不填充）、waiting 中性 fill_secondary/text_secondary
-        primary_color = theme_manager.current_theme.primary
-        white_color = theme_manager.current_theme.white
-        wait_fill = theme_manager.current_theme.fill_secondary
-        wait_text = theme_manager.current_theme.text_secondary
-        pending_line = theme_manager.current_theme.border_secondary
+        primary_color = tokens["finish_bg"]
+        active_color = tokens["active_border"]
+        white_color = tokens["finish_text"]
+        wait_fill = tokens["wait_bg"]
+        wait_text = tokens["wait_text"]
+        pending_line = tokens["line"]
         # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
         hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
@@ -421,8 +425,8 @@ class Steps(FocusableMixin, Component):
                 icon_color = white_color
             elif status == "active":
                 # 进行中：主色描边圆环（不填充），数字用主色——与 finished 区分（F-NAV-21）
-                context.draw_arc(circle_rect, 0, 360, primary_color, 2.0)
-                icon_color = primary_color
+                context.draw_arc(circle_rect, 0, 360, active_color, active_width)
+                icon_color = active_color
             else:
                 context.draw_ellipse(circle_rect, fill_color=wait_fill)
                 icon_color = wait_text
@@ -431,8 +435,8 @@ class Steps(FocusableMixin, Component):
                 icon_rect = Rect(cx - icon_slot / 2, cy - font_sm / 2, icon_slot, font_sm)
                 context.draw_text(item.icon, icon_rect, font_num, icon_color)
             elif status == "finished":
-                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, 2)
-                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, 2)
+                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, check_width)
+                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, check_width)
             else:
                 num_text = str(i + 1)
                 # 数字宽度按实测文本取 max(number_size)（两位数不裁剪，F-NAV-20）
@@ -442,7 +446,7 @@ class Steps(FocusableMixin, Component):
                 context.draw_text(num_text, num_rect, font_num, icon_color)
 
             # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
-            title_color = primary_color if i == hovered_step else theme_manager.current_theme.text
+            title_color = tokens["title_hover"] if i == hovered_step else tokens["title"]
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx - title_w / 2, cy + circle_r + title_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -452,20 +456,21 @@ class Steps(FocusableMixin, Component):
                 desc_rect = Rect(
                     cx - desc_w / 2, cy + circle_r + title_gap + title_h + desc_gap, desc_w, desc_h
                 )
-                context.draw_text(item.content, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
+                context.draw_text(item.content, desc_rect, font_desc, tokens["description"])
 
             if i < n - 1:
                 line_y = cy
                 line_start = cx + circle_r + line_gap
                 line_end = step_w * (i + 1) + step_w / 2 - circle_r - line_gap
                 line_color = primary_color if status == "finished" else pending_line
-                context.draw_line(line_start, line_y, line_end, line_y, line_color, 2)
+                context.draw_line(line_start, line_y, line_end, line_y, line_color, line_width)
 
     def _render_vertical(self, context: IGraphicsContext):
         n = len(self._items)
         if n == 0:
             return
         metrics = steps_metrics()
+        tokens = resolve_component_tokens("Steps")
         step_h = float(metrics["step_height"])
         circle_r = float(metrics["circle_radius"])
         circle_gap = float(metrics["circle_gap"])
@@ -475,18 +480,22 @@ class Steps(FocusableMixin, Component):
         check_size = float(metrics["check_size"])
         number_size = float(metrics["number_size"])
         icon_slot = float(metrics["icon_slot"])
-        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
-        font_title = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
-        font_desc = Font(size=theme_manager.current_theme.font_size_base, weight=400)
-        font_sm = float(theme_manager.current_theme.font_size_sm)
+        line_width = float(tokens["line_width"])
+        active_width = float(tokens["active_border_width"])
+        check_width = float(tokens["check_line_width"])
+        font_num = Font(size=int(tokens["number_font_size"]), weight=int(tokens["number_weight"]))
+        font_title = Font(size=int(tokens["title_font_size"]), weight=int(tokens["title_weight"]))
+        font_desc = Font(size=int(tokens["desc_font_size"]), weight=int(tokens["desc_weight"]))
+        font_sm = float(tokens["number_font_size"])
 
         # 状态语义色（F-NAV-21）：finished 主色实心 + ✓、active 主色描边 + 数字
         #（不填充）、waiting 中性 fill_secondary/text_secondary
-        primary_color = theme_manager.current_theme.primary
-        white_color = theme_manager.current_theme.white
-        wait_fill = theme_manager.current_theme.fill_secondary
-        wait_text = theme_manager.current_theme.text_secondary
-        pending_line = theme_manager.current_theme.border_secondary
+        primary_color = tokens["finish_bg"]
+        active_color = tokens["active_border"]
+        white_color = tokens["finish_text"]
+        wait_fill = tokens["wait_bg"]
+        wait_text = tokens["wait_text"]
+        pending_line = tokens["line"]
         # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
         hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
@@ -500,8 +509,8 @@ class Steps(FocusableMixin, Component):
                 context.draw_ellipse(circle_rect, fill_color=primary_color)
                 icon_color = white_color
             elif status == "active":
-                context.draw_arc(circle_rect, 0, 360, primary_color, 2.0)
-                icon_color = primary_color
+                context.draw_arc(circle_rect, 0, 360, active_color, active_width)
+                icon_color = active_color
             else:
                 context.draw_ellipse(circle_rect, fill_color=wait_fill)
                 icon_color = wait_text
@@ -510,8 +519,8 @@ class Steps(FocusableMixin, Component):
                 icon_rect = Rect(cx - icon_slot / 2, cy - font_sm / 2, icon_slot, font_sm)
                 context.draw_text(item.icon, icon_rect, font_num, icon_color)
             elif status == "finished":
-                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, 2)
-                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, 2)
+                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, check_width)
+                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, check_width)
             else:
                 num_text = str(i + 1)
                 # 数字宽度按实测文本取 max(number_size)（两位数不裁剪，F-NAV-20）
@@ -521,7 +530,7 @@ class Steps(FocusableMixin, Component):
                 context.draw_text(num_text, num_rect, font_num, icon_color)
 
             # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
-            title_color = primary_color if i == hovered_step else theme_manager.current_theme.text
+            title_color = tokens["title_hover"] if i == hovered_step else tokens["title"]
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx + circle_r + vertical_text_gap, cy - title_h / 2 - desc_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -531,11 +540,11 @@ class Steps(FocusableMixin, Component):
                 desc_rect = Rect(
                     cx + circle_r + vertical_text_gap, cy + title_h / 2 + desc_gap, desc_w, desc_h
                 )
-                context.draw_text(item.content, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
+                context.draw_text(item.content, desc_rect, font_desc, tokens["description"])
 
             if i < n - 1:
                 line_x = cx
                 line_start = cy + circle_r + line_gap
                 line_end = step_h * (i + 1)
                 line_color = primary_color if status == "finished" else pending_line
-                context.draw_line(line_x, line_start, line_x, line_end, line_color, 2)
+                context.draw_line(line_x, line_start, line_x, line_end, line_color, line_width)

@@ -399,7 +399,7 @@ class Tag(FocusableMixin, Component):
         # 有绘制上下文时用实测宽度（render 用 measure_text，估算宽字会压住关闭图标）
         with self.measure_context() as context:
             if context is not None and self.text:
-                measured, _ = context.measure_text(self.text, Font(size=font_size, weight=400))
+                measured, _ = context.measure_text(self.text, Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal))
                 text_width = float(measured)
         w = text_width + padding_x * 2
         if self.closable:
@@ -535,11 +535,11 @@ class Tag(FocusableMixin, Component):
             tag_rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=1,
+            border_width=theme_manager.current_theme.line_width,
             radius=theme.border_radius_sm,
         )
 
-        font = Font(size=font_size, weight=400)
+        font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
         text_str = str(self.text)
         text_width, text_height = (
             context.measure_text(text_str, font)
@@ -586,7 +586,7 @@ class Tag(FocusableMixin, Component):
             context,
             tag_rect,
             radius=theme.border_radius_sm,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

@@ -5,7 +5,7 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 from ...core import Rect
 from ...core.events import EventType
 from ...theme import theme_manager
-from .._metrics import message_metrics
+from .._metrics import resolve_component_tokens
 from .._semantic_colors import resolve_type_color
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -53,7 +53,7 @@ class Message(OverlayComponent):
         # 列表容器高度过渡（v6 shared-list）：只在状态变化点布局一次，
         # 绘制期按过渡高度揭示；动画帧不 request_layout（ADR 0008）。
         self._height = NoticeListHeight(self)
-        self._edge_offset = float(message_metrics()["top"])
+        self._edge_offset = float(resolve_component_tokens("Message")["top"])
         self._viewport_width = 0.0
         self._viewport_height = 0.0
         self.message_spacing = spacing
@@ -129,7 +129,7 @@ class Message(OverlayComponent):
             height = sum(item.msg_height for item in active)
             height += self.effective_message_spacing * (len(active) - 1)
             return height
-        peek = float(theme_manager.current_theme.spacing_xxs)
+        peek = float(resolve_component_tokens("Message")["stack_peek"])
         front_height = active[-1].msg_height
         folded = min(len(active) - 1, STACK_VISIBLE_COUNT - 1)
         extent = front_height
@@ -141,7 +141,7 @@ class Message(OverlayComponent):
     def effective_message_spacing(self) -> float:
         if self.message_spacing is not None:
             return self.message_spacing
-        return float(theme_manager.current_theme.spacing_md)
+        return float(resolve_component_tokens("Message")["item_gap"])
 
     @property
     def items(self) -> List[MessageItem]:
@@ -233,29 +233,38 @@ class Message(OverlayComponent):
     def _create_message_parts(self, msg: MessageItem) -> List[Component]:
         from ..display import Text
 
+        tokens = resolve_component_tokens("Message")
         msg_type = msg.type
         icon: Component
         if msg_type == MessageType.LOADING:
             from .loading import Spin
 
-            icon = Spin(size=theme_manager.current_theme.font_size_xl, color=theme_manager.current_theme.primary)
+            icon = Spin(
+                size=int(tokens["icon_size"]),
+                color=resolve_type_color(msg_type, default_token="primary"),
+            )
         else:
             icon_fn = icon_for_type(msg_type)
             assert icon_fn is not None
             icon = icon_fn(
-                size=theme_manager.current_theme.font_size_xl,
+                size=float(tokens["icon_size"]),
                 color=resolve_type_color(msg_type, default_token="info"),
             )
         parts = {
             "icon": icon,
-            "content": Text(text=msg.content, font_size=theme_manager.current_theme.font_size_base, wrap=True),
+            "content": Text(
+                text=msg.content,
+                font_size=int(tokens["font_size"]),
+                color=tokens["text"],
+                wrap=True,
+            ),
         }
         if msg.closable:
-            # 关闭件：视觉 = Close 图标（主题 font_size_base），命中外扩 ≥24、
+            # 关闭件：视觉 = Close 图标（组件 token ``close_size``），命中外扩 ≥24、
             # 可聚焦 + 焦点环 + Enter/Space 关闭（复用 _FeedbackCloseButton）。
             parts["close"] = _FeedbackCloseButton(
-                size=theme_manager.current_theme.font_size_base,
-                color=theme_manager.current_theme.text_tertiary,
+                size=float(tokens["close_size"]),
+                color=tokens["close"],
                 owner=self,
                 on_click=lambda event, item=msg: self._handle_close_click(item),
             )
@@ -266,9 +275,9 @@ class Message(OverlayComponent):
         active = self._active_items()
         width = max((item.msg_width for item in active), default=0.0)
         if active and width == 0:
-            theme = theme_manager.current_theme
-            pad = theme.spacing_xs
-            gap = theme.spacing_xxs
+            tokens = resolve_component_tokens("Message")
+            pad = float(tokens["padding_x"])
+            gap = float(tokens["icon_gap"])
             for item in active:
                 parts = item.parts
                 sizes = [part.get_preferred_size() for part in parts.values()]
@@ -284,26 +293,27 @@ class Message(OverlayComponent):
         图标色 / 字号会停留在创建瞬间的快照。Message 条目通常短命，但打开态切主题
         仍需即时生效。
         """
-        theme = theme_manager.current_theme
+        tokens = resolve_component_tokens("Message")
         parts = msg.parts
         icon = parts.get("icon")
         if icon is not None:
             # parts 声明为 Dict[str, Component]，具体是 Icon / Spin；用 setattr 收窄类型
-            setattr(icon, "size", float(theme.font_size_xl))
+            setattr(icon, "size", float(tokens["icon_size"]))
             setattr(
                 icon,
                 "color",
-                theme.primary
+                resolve_type_color(msg.type, default_token="primary")
                 if msg.type == MessageType.LOADING
                 else resolve_type_color(msg.type, default_token="info"),
             )
         content = parts.get("content")
         if content is not None:
-            setattr(content, "font_size", int(theme.font_size_base))
+            setattr(content, "font_size", int(tokens["font_size"]))
+            setattr(content, "color", tokens["text"])
         close = parts.get("close")
         if close is not None:
-            setattr(close, "size", float(theme.font_size_base))
-            setattr(close, "color", theme.text_tertiary)
+            setattr(close, "size", float(tokens["close_size"]))
+            setattr(close, "color", tokens["close"])
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self._viewport_width = constraints.max_width
@@ -317,11 +327,15 @@ class Message(OverlayComponent):
         for item in self._items:
             self._sync_parts_theme(item)
 
-        theme = theme_manager.current_theme
-        pad = float(theme.spacing_xs)
-        gap = float(theme.spacing_xxs)
-        self._edge_offset = float(message_metrics()["top"])
-        max_message_width = max(0.0, min(constraints.max_width - theme.spacing_lg * 2, 600))
+        tokens = resolve_component_tokens("Message")
+        pad = float(tokens["padding_x"])
+        pad_y = float(tokens["padding_y"])
+        gap = float(tokens["icon_gap"])
+        self._edge_offset = float(tokens["top"])
+        max_message_width = max(
+            0.0,
+            min(constraints.max_width - float(tokens["edge_margin"]) * 2, float(tokens["max_width"])),
+        )
         for item in self._items:
             parts = item.parts
             icon = parts["icon"]
@@ -334,7 +348,7 @@ class Message(OverlayComponent):
             content = parts["content"]
             content.layout(BoxConstraints(0, text_max, 0, float("inf")))
             item.msg_width = icon.width + gap + content.width + close_width + pad * 2
-            item.msg_height = max(icon.height, content.height, close.height if close else 0.0) + pad * 2
+            item.msg_height = max(icon.height, content.height, close.height if close else 0.0) + pad_y * 2
             item.msg_offset_x = (constraints.max_width - item.msg_width) / 2
 
         bottom = self.position is MessagePosition.BOTTOM
@@ -386,7 +400,7 @@ class Message(OverlayComponent):
         # v6 Message 折叠堆叠：首条完整可见，非首条按 index 折叠为背后堆叠层。
         front = ordered[0]
         front_y = constraints.max_height - edge - front.msg_height if bottom else edge
-        peek = float(theme_manager.current_theme.spacing_xxs)
+        peek = float(resolve_component_tokens("Message")["stack_peek"])
         for index, item in enumerate(ordered):
             fold = stack_fold_pose(
                 index,
@@ -405,9 +419,10 @@ class Message(OverlayComponent):
 
     def _sync_offsets(self) -> None:
         """把当前动画 y 写入子组件 bounds（动画帧只重绘，不整窗布局）。"""
-        theme = theme_manager.current_theme
-        pad = float(theme.spacing_xs)
-        gap = float(theme.spacing_xxs)
+        tokens = resolve_component_tokens("Message")
+        pad = float(tokens["padding_x"])
+        pad_y = float(tokens["padding_y"])
+        gap = float(tokens["icon_gap"])
         for item in self._items:
             if item.motion is None:
                 continue
@@ -416,7 +431,7 @@ class Message(OverlayComponent):
             icon, content = parts["icon"], parts["content"]
             x, y, height = item.msg_offset_x, item.msg_offset_y, item.msg_height
             icon.set_bounds_internal(x + pad, y + (height - icon.height) / 2, icon.width, icon.height)
-            content.set_bounds_internal(x + pad + icon.width + gap, y + pad, content.width, content.height)
+            content.set_bounds_internal(x + pad + icon.width + gap, y + pad_y, content.width, content.height)
             close = parts.get("close")
             if close is not None:
                 close.set_bounds_internal(
@@ -455,13 +470,16 @@ class Message(OverlayComponent):
         theme,
     ) -> None:
         width, height = item.msg_width, item.msg_height
+        tokens = resolve_component_tokens("Message")
+        radius = float(tokens["border_radius"])
+        bg = tokens["bg"]
         if scale == 1.0 and clip <= 0.0:
             # 常规条目沿用绝对局部坐标绘制（与历史绘制 / 脏区断言同源）。
             context.save()
             context.set_opacity(opacity)
             rect = Rect(item.msg_offset_x, item.msg_offset_y, width, height)
-            paint_elevated_shadow(context, rect, radius=theme.border_radius_lg)
-            context.draw_rectangle(rect, fill_color=theme.bg_elevated, radius=theme.border_radius_lg)
+            paint_elevated_shadow(context, rect, radius=radius)
+            context.draw_rectangle(rect, fill_color=bg, radius=radius)
             for comp in item.parts.values():
                 comp.paint(context)
             context.restore()
@@ -481,8 +499,8 @@ class Message(OverlayComponent):
             else:
                 context.clip_rect(0.0, height * clip, width, height * (1.0 - clip))
         rect = Rect(0.0, 0.0, width, height)
-        paint_elevated_shadow(context, rect, radius=theme.border_radius_lg)
-        context.draw_rectangle(rect, fill_color=theme.bg_elevated, radius=theme.border_radius_lg)
+        paint_elevated_shadow(context, rect, radius=radius)
+        context.draw_rectangle(rect, fill_color=bg, radius=radius)
         for comp in item.parts.values():
             comp.paint(context)
         if clip > 0.0:

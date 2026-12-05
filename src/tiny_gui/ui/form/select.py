@@ -159,7 +159,7 @@ class _MultiValueView(Component):
             constraints.max_height if constraints.max_height != float("inf") else self._select.effective_height,
             float(self._select.effective_height),
         )
-        font = Font(size=self._select.effective_font_size, weight=400)
+        font = Font(size=self._select.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         self._font = font
         labels = self._select.selected_labels()
         self._chips = []
@@ -210,7 +210,7 @@ class _MultiValueView(Component):
 
     def render(self, context: IGraphicsContext):
         tokens = select_tokens(self._select.size)
-        font = self._font or Font(size=self._select.effective_font_size, weight=400)
+        font = self._font or Font(size=self._select.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         chip_padding_x = self._chip_metrics()["chip_padding_x"]
         if not self._chips and self._plus_rect is None:
             if self._select._value:

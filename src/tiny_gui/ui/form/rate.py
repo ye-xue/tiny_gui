@@ -364,7 +364,7 @@ class Rate(FocusableMixin, Component):
         active_color = self.effective_color
         void_color = self.effective_void_color
 
-        font = Font(size=star_size, weight=400)
+        font = Font(size=star_size, weight=theme_manager.current_theme.font_weight_normal)
         # hover 星 scale(1.1) 由 _hover_scale 进度驱动（绘制期变换，围绕星中心）
         hovered_index = self._hovered_star_index() if self.enabled and not self.read_only else -1
         hover_scale = 1.0 + (_HOVER_SCALE - 1.0) * max(
@@ -412,7 +412,7 @@ class Rate(FocusableMixin, Component):
             context,
             Rect(0, 0, self.width, self.height),
             radius=theme_manager.current_theme.border_radius_sm,
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def find_component_at(self, x: float, y: float):

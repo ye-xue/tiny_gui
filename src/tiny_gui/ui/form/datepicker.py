@@ -164,7 +164,7 @@ class _KeyboardCalendar(Calendar):
             context,
             Rect(cell.offset_x, cell.offset_y, cell.width, cell.height),
             float(self._cell_radius),
-            border_width=1.0,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def render(self, context: IGraphicsContext):

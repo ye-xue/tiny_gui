@@ -324,7 +324,7 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         text_x = pad_h + float(metrics_pad["icon_size"]) + float(metrics_pad["icon_gap"])
         y = pad_v
         if self._title_widget is None:
-            font = Font(size=font_size, weight=400)
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
             for line in self._title_lines:
                 context.draw_text(line, Rect(text_x, y, self.width - pad_h - text_x, line_h), font, t.text)
                 y += line_h
@@ -334,7 +334,7 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
             self._desc_widget.paint(context)
         elif self._desc_lines:
             y += desc_gap
-            font = Font(size=font_size, weight=400)
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
             for line in self._desc_lines:
                 context.draw_text(
                     line, Rect(text_x, y, self.width - pad_h - text_x, line_h), font, t.text_secondary

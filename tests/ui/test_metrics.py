@@ -84,8 +84,26 @@ PAGINATION_EXTRA = {
     "arrow_size": 12,
     "size_select_width": 92,
     "jump_input_width": 48,
+    # Phase 2 ComponentToken：字重 / 描边 / 按钮圆角（Alias 派生）
+    "font_weight": 400,
+    "active_font_weight": 600,
+    "border_width": 1,
+    "item_border_radius": 4,
 }
-TABS_EXTRA = {"icon_gap": 6, "extra_gap": 8, "add_button_width": 40, "min_tab_width": 40}
+TABS_EXTRA = {
+    "icon_gap": 6,
+    "extra_gap": 8,
+    "add_button_width": 40,
+    "min_tab_width": 40,
+    # Phase 2 ComponentToken：字重 / 卡片描边 / 关闭图标（Alias 派生）
+    "font_weight": 400,
+    "selected_font_weight": 600,
+    "card_border_width": 1,
+    "card_border_radius": 4,
+    "close_icon_size": 12,
+    "close_gap": 8,
+    "add_icon_size": 10,
+}
 MENU_EXTRA = {
     "bar_pad_x": 8,
     "bar_gap": 4,
@@ -100,6 +118,15 @@ MENU_EXTRA = {
     "popup_max_width": 360,
     "arrow_size": 12,
     "divider_height": 9,
+    # Phase 2 ComponentToken：字号 / 字重 / 圆角 / 描边（Alias 派生）
+    "font_size": 14,
+    "shortcut_font_size": 12,
+    "item_border_radius": 4,
+    "panel_border_radius": 8,
+    "font_weight": 400,
+    "selected_font_weight": 600,
+    "divider_width": 1,
+    "indicator_height": 2,
 }
 TREE_EXTRA = {
     "search_pad_y": 4,
@@ -108,6 +135,14 @@ TREE_EXTRA = {
     "checkbox_gap": 20,
     "checkbox_size": 14,
     "arrow_size": 12,
+    # Phase 2 ComponentToken：行高 / 字号 / 勾选与行圆角（Alias 派生）
+    "row_height": 24,
+    "font_size": 14,
+    "font_weight": 400,
+    "item_border_radius": 4,
+    "checkbox_radius": 4,
+    "check_border_width": 1,
+    "check_mark_width": 2,
 }
 TRANSFER_EXTRA = {
     "header_padding_x": 12,
@@ -118,6 +153,16 @@ TRANSFER_EXTRA = {
     "scrollbar_width": 6,
     "check_size": 14,
     "button_size": 28,
+    # Phase 2 ComponentToken：字号 / 字重 / 描边 / 滚动条（Alias 派生）
+    "font_size": 14,
+    "header_font_weight": 600,
+    "item_font_weight": 400,
+    "panel_border_width": 1,
+    "border_radius": 4,
+    "check_border_width": 1,
+    "track_width": 2,
+    "title_offset_y": 8,
+    "thumb_min_size": 20,
 }
 MODAL_EXTRA = {
     "padding": 20,
@@ -126,6 +171,11 @@ MODAL_EXTRA = {
     "content_gap": 16,
     "footer_gap": 8,
     "close_size": 14,
+    # Phase 2 ComponentToken：字号 / 图标尺寸 / 表面圆角（Alias 派生）
+    "title_font_size": 16,
+    "content_font_size": 14,
+    "icon_size": 18,
+    "border_radius": 8,
 }
 DRAWER_EXTRA = {
     "padding_h": 24,
@@ -134,6 +184,11 @@ DRAWER_EXTRA = {
     "header_height": 48,
     "close_size": 16,
     "close_gap": 12,
+    # Phase 2 ComponentToken：标题字号 / 字重 / 表面圆角与描边（Alias 派生）
+    "title_font_size": 16,
+    "title_weight": 600,
+    "border_radius": 8,
+    "border_width": 1,
 }
 NOTIFICATION_EXTRA = {
     "padding_top": 14,
@@ -145,6 +200,15 @@ NOTIFICATION_EXTRA = {
     "group_right": 26,
     "desc_gap": 6,
     "close_inset": 15,
+    # Phase 2 ComponentToken：字号 / 字重 / 间距 / 圆角（Alias 派生）
+    "item_gap": 16,
+    "stack_gap": 8,
+    "title_font_size": 16,
+    "text_font_size": 14,
+    "desc_line_height": 24,
+    "title_weight": 600,
+    "text_weight": 400,
+    "border_radius": 8,
 }
 POPOVER_EXTRA = {"width": 200, "title_gap": 8, "divider_gap": 4, "line_spacing": 4}
 
@@ -371,6 +435,14 @@ class TestNavigationMetrics:
             "summary_font_size": 14,
             "progress_font_size": 12,
             "image_placeholder_font_size": 10,
+            # Phase 2 ComponentToken：表面圆角 / 行高 / 焦点与选中框 / 排序与编辑字号
+            "surface_border_radius": 8,
+            "cell_line_height": 22,
+            "focus_ring_radius": 4,
+            "header_indicator_radius": 2,
+            "selection_check_radius": 4,
+            "sort_number_font_size": 12,
+            "edit_error_font_size": 10,
         }
         assert table_metrics(SMALL) == {**base, "row_height": 32, "header_height": 36}
         assert table_metrics(DEFAULT) == {**base, "row_height": 40, "header_height": 44}
@@ -451,7 +523,21 @@ class TestScalarMetrics:
         assert modal_metrics() == {"width": 520, **MODAL_EXTRA}
         assert drawer_metrics() == {"width": 378, "large_width": 736, **DRAWER_EXTRA}
         assert notification_metrics() == {"width": 384, **NOTIFICATION_EXTRA}
-        assert message_metrics() == {"top": 8}
+        assert message_metrics() == {
+            "top": 8,
+            # Phase 2 ComponentToken：内边距 / 间距 / 字号 / 圆角（Alias 派生）
+            "padding_x": 8,
+            "padding_y": 8,
+            "icon_gap": 4,
+            "item_gap": 16,
+            "stack_peek": 4,
+            "max_width": 600,
+            "edge_margin": 24,
+            "border_radius": 8,
+            "font_size": 14,
+            "icon_size": 18,
+            "close_size": 14,
+        }
         assert tooltip_metrics() == {"padding_v": 6, "padding_h": 8, "min_width": 10}
         assert popover_metrics() == {"padding_v": 12, "padding_h": 16, **POPOVER_EXTRA}
         assert splitter_metrics() == {

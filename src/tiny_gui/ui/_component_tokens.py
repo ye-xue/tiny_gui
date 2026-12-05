@@ -15,7 +15,7 @@ T10 切换为 AntD map token 后，组件无需改动。角色命名按 AntD map
 
 from dataclasses import dataclass, fields, replace
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, Type, TypeVar
+from typing import Any, Callable, Dict, List, Optional, Type, TypeVar, Union
 
 from ..core import Color
 from ..theme import Theme, generate_neutral_palette
@@ -748,6 +748,191 @@ _COLOR_PREPARERS: Dict[str, Callable[[Theme], Any]] = {
 }
 
 
+# ==================== Phase 2：高价值组件静态颜色 token ====================
+#
+# 声明式默认值：
+# - ``str``：直接读取的 Theme Alias token 名；
+# - ``callable``：需要派生（``surface_colors`` / 透明色）的默认值。
+#
+# 统一经 ``prepare_component_colors()`` → ``build_component_tokens()`` 派生，
+# ``theme.components`` / 实例覆盖在 ``apply_component_overrides()`` 中做最终 merge
+# （先派生、后覆盖）。
+
+ColorDefault = Union[str, Callable[[Theme], Color]]
+
+
+def _surface_bg(role: str = "primary") -> Callable[[Theme], Color]:
+    """跨组件选中面（``surface_colors(theme).bg``）的默认值工厂。"""
+    return lambda theme: surface_colors(theme, role=role).bg
+
+
+def _transparent(_theme: Theme) -> Color:
+    return Color(0, 0, 0, 0)
+
+
+_STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
+    "Menu": {
+        "bg": "bg_container",
+        "panel_bg": "bg_elevated",
+        "panel_border": "border_secondary",
+        "item_color": "text",
+        "item_hover_bg": "fill_tertiary",
+        "item_selected_bg": _surface_bg(),
+        "item_selected_color": "primary",
+        "item_disabled_color": "text_disabled",
+        "item_danger_color": "error",
+        "item_danger_hover_bg": _surface_bg("error"),
+        "divider": "border_secondary",
+        "arrow": "text_tertiary",
+        "shortcut": "text_tertiary",
+        "shortcut_disabled": "text_disabled",
+    },
+    "Tabs": {
+        "card_bg": "fill_tertiary",
+        "card_bg_active": "bg_container",
+        "card_border": "border_secondary",
+        "item_color": "text",
+        "item_selected_color": "primary",
+        "item_hover_color": "primary_hover",
+        "item_disabled_color": "text_disabled",
+        "close_color": "text_tertiary",
+        "close_hover_color": "text",
+        "add_bg": "fill_secondary",
+        "add_bg_hover": "fill_tertiary",
+        "add_color": "text_secondary",
+        "add_color_hover": "primary",
+        "ink": "primary",
+    },
+    "Modal": {
+        "bg": "bg_elevated",
+        "title": "text",
+        "content": "text",
+        "close": "text_tertiary",
+        "close_hover": "text_secondary",
+        "close_pressed": "text",
+        "mask": "bg_mask",
+    },
+    "Drawer": {
+        "bg": "bg_elevated",
+        "title": "text",
+        "close": "text_placeholder",
+        "close_hover": "text_secondary",
+        "border": "border_secondary",
+        "mask": "bg_mask",
+    },
+    "Message": {"bg": "bg_elevated", "text": "text", "close": "text_tertiary"},
+    "Notification": {
+        "bg": "bg_elevated",
+        "title": "text",
+        "text": "text_secondary",
+        "close": "text_placeholder",
+        "close_hover": "text_tertiary",
+    },
+    "Steps": {
+        "finish_bg": "primary",
+        "finish_text": "white",
+        "active_border": "primary",
+        "wait_bg": "fill_secondary",
+        "wait_text": "text_secondary",
+        "title": "text",
+        "title_hover": "primary",
+        "description": "text_secondary",
+        "line": "border_secondary",
+    },
+    "Timeline": {
+        "tail": "border_secondary",
+        "dot": "primary",
+        "title": "text",
+        "content": "text_secondary",
+        "time": "text_tertiary",
+    },
+    "Pagination": {
+        "item_bg": _transparent,
+        "item_border": "border_secondary",
+        "item_color": "text",
+        "item_active_color": "primary",
+        "item_hover_color": "primary",
+        "item_disabled_color": "text_disabled",
+        "total_color": "text_secondary",
+        "widget_color": "text_secondary",
+    },
+    "Tree": {
+        "text": "text",
+        "selected_color": "primary",
+        "disabled_text": "text_disabled",
+        "arrow": "text_tertiary",
+        "hover_bg": "fill_tertiary",
+        "selected_bg": _surface_bg(),
+        "check_border": "border",
+        "check_border_disabled": "border_disabled",
+        "check_bg": "primary",
+        "check_mark": "white",
+    },
+    "Upload": {
+        "drop_bg": "bg_container",
+        "drop_bg_hover": "fill_quaternary",
+        "drop_border": "border_secondary",
+        "drop_border_hover": "primary",
+        "text": "text_secondary",
+        "row_bg": "fill_quaternary",
+        "progress_track": "fill_secondary",
+        "remove_bg": "fill_tertiary",
+        "remove_bg_active": "fill_secondary",
+        "remove_color": "text_secondary",
+        "remove_color_active": "text",
+        "error": "error",
+        "success": "success",
+        "primary": "primary",
+    },
+    "Transfer": {
+        "panel_bg": "bg_container",
+        "panel_border": "border_secondary",
+        "header_bg": "bg_layout",
+        "title": "text",
+        "item_color": "text",
+        "item_disabled": "text_disabled",
+        "item_selected_bg": _surface_bg(),
+        "item_selected_color": "primary",
+        "item_hover_bg": "fill_tertiary",
+        "check_border": "border_secondary",
+        "check_bg": "primary",
+        "check_mark": "white",
+        "track": "fill_tertiary",
+        "thumb": "fill",
+        "button_bg": "primary",
+        "button_bg_disabled": "fill_quaternary",
+        "button_icon": "white",
+        "button_icon_disabled": "text_disabled",
+    },
+    "Chart": {
+        "background": "bg_layout",
+        "grid": "border_secondary",
+        "axis_text": "text_secondary",
+        "title": "text",
+        "subtitle": "text_secondary",
+        "legend_text": "text_secondary",
+        "label_text": "text",
+        "label_text_inverse": "white",
+        "reference": "error",
+    },
+    "Image": {"placeholder_bg": "bg_layout", "border": "border_secondary"},
+    "PreviewGroup": {"preview_text": "text_light_solid"},
+    "Fullscreen": {"bg": "bg_layout"},
+}
+
+
+def _static_color_schema() -> Dict[str, Dict[str, Type[Color]]]:
+    return {
+        component: {key: Color for key in defaults}
+        for component, defaults in _STATIC_COLOR_DEFAULTS.items()
+    }
+
+
+# Phase 2 静态颜色 schema 并入统一校验表（Button / Tag / Alert / Result 的
+# 状态矩阵 schema 仍在上面登记）。
+COLOR_SCHEMAS.update(_static_color_schema())
+
+
 def prepare_component_colors(component: str, theme: Theme) -> Dict[str, Color]:
     """组件静态颜色 token 的默认派生（不含 ``theme.components`` 覆盖）。
 
@@ -755,10 +940,16 @@ def prepare_component_colors(component: str, theme: Theme) -> Dict[str, Color]:
     由各自的 resolver（``button_colors`` 等）解析，不在此返回。
     """
     preparer = _COLOR_PREPARERS.get(component)
-    if preparer is None:
+    if preparer is not None:
+        record = preparer(theme)
+        return {field.name: getattr(record, field.name) for field in fields(record)}
+    defaults = _STATIC_COLOR_DEFAULTS.get(component)
+    if defaults is None:
         return {}
-    record = preparer(theme)
-    return {field.name: getattr(record, field.name) for field in fields(record)}
+    return {
+        key: (getattr(theme, value) if isinstance(value, str) else value(theme))
+        for key, value in defaults.items()
+    }
 
 
 __all__ = [

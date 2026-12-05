@@ -723,7 +723,7 @@ class Descriptions(Component):
                         Rect(x, y, w, h),
                         fill_color=t.bg_container,
                         border_color=t.border,
-                        border_width=1,
+                        border_width=theme_manager.current_theme.line_width,
                         radius=0,
                     )
                 for x, y, w, h, token in self._bands:

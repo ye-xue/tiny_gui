@@ -81,10 +81,11 @@ def test_selection_surface_uses_primary_bg():
 
 
 def test_selection_surface_consumers_use_surface_resolver():
-    # Phase 1 起选中面可由两个入口解析：
+    # Phase 1 起选中面可由三个入口解析：
     # - ``surface_colors``（跨组件状态面 resolver）
     # - 组件 token 解析器（``<component>_tokens()`` / ``_tokens()``，内部消费 surface_colors）
-    markers = ("surface_colors", "select_tokens", "table_tokens", "_tokens()")
+    # - Phase 2 ``resolve_component_tokens()``（静态颜色 token，默认值内部消费 surface_colors）
+    markers = ("surface_colors", "select_tokens", "table_tokens", "_tokens()", "resolve_component_tokens")
     for relative in _SELECTION_FILES:
         source = (_UI_ROOT / relative).read_text(encoding="utf-8")
         assert any(marker in source for marker in markers), (

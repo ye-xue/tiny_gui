@@ -147,7 +147,8 @@ class Divider(Component):
 
     @property
     def _title_font_weight(self) -> int:
-        return 400 if self._plain else 600
+        theme = theme_manager.current_theme
+        return theme.font_weight_normal if self._plain else theme.font_weight_strong
 
     @property
     def line_width(self) -> int:

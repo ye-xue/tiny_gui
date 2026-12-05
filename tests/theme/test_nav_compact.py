@@ -59,6 +59,16 @@ _STEPS_BASELINE = {
     "check_size": 4,
     "number_size": 8,
     "icon_slot": 20,
+    # Phase 2 ComponentToken：字号 / 字重 / 线宽（Alias 派生）
+    "title_font_size": 16,
+    "desc_font_size": 14,
+    "number_font_size": 12,
+    "title_weight": 600,
+    "number_weight": 600,
+    "desc_weight": 400,
+    "line_width": 2,
+    "active_border_width": 2,
+    "check_line_width": 2,
 }
 
 _BREADCRUMB_BASELINE = {"line_height": 20, "separator_margin_x": 8}

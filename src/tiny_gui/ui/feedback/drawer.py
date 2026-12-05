@@ -10,10 +10,9 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, paint_focus_ring
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import drawer_metrics
+from .._metrics import drawer_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import DrawerPlacement
@@ -600,14 +599,14 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
     def _render_header(
         self, context: IGraphicsContext, px: float, py: float, pw: float
     ):
-        t = theme_manager.current_theme
+        tokens = resolve_component_tokens("Drawer")
         metrics = drawer_metrics()
         padding_h = float(metrics["padding_h"])
         close_size = float(metrics["close_size"])
         close_gap = float(metrics["close_gap"])
         header_height = float(metrics["header_height"])
         if self.title:
-            font_size = t.font_size_lg
+            font_size = int(tokens["title_font_size"])
             close_space = close_size + close_gap if self._closable else 0.0
             title_rect = Rect(
                 px + padding_h,
@@ -615,13 +614,18 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
                 max(0.0, pw - padding_h * 2 - close_space),
                 float(font_size),
             )
-            context.draw_text(self.title, title_rect, Font(size=font_size, weight=600), t.text)
+            context.draw_text(
+                self.title,
+                title_rect,
+                Font(size=font_size, weight=int(tokens["title_weight"])),
+                tokens["title"],
+            )
 
         if self._closable:
             close_x, close_y, close_size = self._close_button_rect()
             cx = close_x + close_size / 2
             cy = close_y + close_size / 2
-            color = t.text_secondary if self._close_hovered else t.text_placeholder
+            color = tokens["close_hover"] if self._close_hovered else tokens["close"]
             half = close_size / 2 - 2
             context.draw_line(cx - half, cy - half, cx + half, cy + half, color, 1.5)
             context.draw_line(cx + half, cy - half, cx - half, cy + half, color, 1.5)
@@ -630,13 +634,13 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
                 paint_focus_ring(
                     context,
                     Rect(close_x, close_y, close_size, close_size),
-                    radius=float(t.border_radius_sm),
-                    border_width=1.0,
+                    radius=float(tokens["border_radius"]),
+                    border_width=float(tokens["border_width"]),
                 )
 
         context.draw_line(
             px, py + header_height, px + pw, py + header_height,
-            t.border_secondary, 1,
+            tokens["border"], float(tokens["border_width"]),
         )
 
     def render(self, context: IGraphicsContext):
@@ -647,13 +651,14 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         if progress <= 0:
             return
 
+        tokens = resolve_component_tokens("Drawer")
         # 动画偏移：面板从屏幕外滑入/滑出（纯绘制期平移，不参与布局）
         anim_dx, anim_dy = self._anim_offset
 
         if self.mask:
             mask_rect = Rect(0, 0, self.width, self.height)
             # ✅ antd 语义：遮罩用 colorBgMask（自带 0.45 alpha）
-            mask_color = theme_manager.current_theme.bg_mask
+            mask_color = tokens["mask"]
             context.draw_rectangle(mask_rect, fill_color=mask_color.with_alpha(int(mask_color.a * progress)))
 
         panel_x, panel_y, panel_w, panel_h = self._panel_bounds_local()
@@ -667,11 +672,11 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
 
             drawer_rect = Rect(panel_x, panel_y, panel_w, panel_h)
             # 表面语言 = 次级阴影 + bg_elevated + 表面圆角（不再用直角 / 描边表达层级）
-            panel_radius = float(theme_manager.current_theme.border_radius_lg)
+            panel_radius = float(tokens["border_radius"])
             paint_shadow_group(context, drawer_rect, panel_radius)
             context.draw_rectangle(
                 drawer_rect,
-                fill_color=theme_manager.current_theme.bg_elevated,
+                fill_color=tokens["bg"],
                 border_color=None,
                 radius=panel_radius,
             )
@@ -682,10 +687,14 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
 
             footer_area = self._footer_area_height()
             if self._footer is not None and footer_area > 0:
-                t = theme_manager.current_theme
                 footer_top = panel_y + panel_h - footer_area
                 context.draw_line(
-                    panel_x, footer_top, panel_x + panel_w, footer_top, t.border_secondary, 1
+                    panel_x,
+                    footer_top,
+                    panel_x + panel_w,
+                    footer_top,
+                    tokens["border"],
+                    float(tokens["border_width"]),
                 )
 
             if self._child:

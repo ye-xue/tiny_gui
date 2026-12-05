@@ -10,12 +10,10 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import theme_manager
-from .._component_tokens import surface_colors
 from .._empty_state import EMPTY_DESCRIPTION, EMPTY_GRAPHIC, EmptyGraphicSpec, draw_empty_state
 from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin
 from .._glyph_cache import paint_glyph_cached
-from .._metrics import transfer_metrics
+from .._metrics import resolve_component_tokens, transfer_metrics
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
 
@@ -497,7 +495,7 @@ class Transfer(FocusableMixin, Component):
                 max(0.0, rect.width - spread * 2.0),
                 max(0.0, rect.height - spread),
             ),
-            radius=theme_manager.current_theme.border_radius_sm,
+            radius=float(resolve_component_tokens("Transfer")["border_radius"]),
         )
 
     def _handle_mouse_down(self, event):
@@ -701,19 +699,21 @@ class Transfer(FocusableMixin, Component):
         panel_w_size = geo.panel_w
         panel_list_h = geo.list_h
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         # antd 语义：面板始终 colorBgContainer
-        bg_color = theme_manager.current_theme.bg_container
-        border_color = theme_manager.current_theme.border_secondary
-        header_bg_color = theme_manager.current_theme.bg_layout
+        tokens = resolve_component_tokens("Transfer")
+        bg_color = tokens["panel_bg"]
+        border_color = tokens["panel_border"]
+        header_bg_color = tokens["header_bg"]
+        border_width = int(tokens["panel_border_width"])
+        panel_radius = float(tokens["border_radius"])
 
         panel_rect = Rect(px, 0, panel_w_size, self.height)
         context.draw_rectangle(
             panel_rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=1,
-            radius=theme_manager.current_theme.border_radius_sm,
+            border_width=border_width,
+            radius=panel_radius,
         )
 
         header_rect = Rect(px, 0, panel_w_size, header_h)
@@ -724,15 +724,18 @@ class Transfer(FocusableMixin, Component):
             radius=0,
         )
 
-        font_header = Font(size=theme_manager.current_theme.font_size_base, weight=600)
-        title_color = theme_manager.current_theme.text
+        font_header = Font(
+            size=int(tokens["font_size"]),
+            weight=int(tokens["header_font_weight"]),
+        )
+        title_color = tokens["title"]
         header_text = f"{title} ({len(checked)}/{len(items)})"
         header_padding_x = transfer_metrics()["header_padding_x"]
         title_rect = Rect(
             px + header_padding_x,
-            8,
+            float(tokens["title_offset_y"]),
             panel_w_size - header_padding_x * 2,
-            theme_manager.current_theme.font_size_base,
+            float(tokens["font_size"]),
         )
         context.draw_text(header_text, title_rect, font_header, title_color)
 
@@ -748,15 +751,17 @@ class Transfer(FocusableMixin, Component):
         first_visible = max(0, first_visible)
         last_visible = min(len(items), last_visible)
 
-        font_item = Font(size=theme_manager.current_theme.font_size_base, weight=400)
-        primary_color = theme_manager.current_theme.primary
+        font_item = Font(size=int(tokens["font_size"]), weight=int(tokens["item_font_weight"]))
+        primary_color = tokens["item_selected_color"]
         # item 文字 colorText，disabled colorTextDisabled；选中行 = 选中面 + primary 文字
-        text_color = theme_manager.current_theme.text
-        disabled_color = theme_manager.current_theme.text_disabled
-        sel_bg_color = surface_colors(theme_manager.current_theme).bg
-        hover_bg_color = theme_manager.current_theme.fill_tertiary
-        # 勾选框圆角 = alias borderRadiusSM（antd Checkbox 无组件 token，§0.1 B-1）
-        check_radius = theme_manager.current_theme.border_radius_sm
+        text_color = tokens["item_color"]
+        disabled_color = tokens["item_disabled"]
+        sel_bg_color = tokens["item_selected_bg"]
+        hover_bg_color = tokens["item_hover_bg"]
+        # 勾选框圆角跟随组件 token（antd Checkbox 无组件 token，§0.1 B-1）
+        check_radius = float(tokens["border_radius"])
+        check_border_color = tokens["check_border"]
+        check_border_width = int(tokens["check_border_width"])
         row_metrics = transfer_metrics()
         check_padding_x = float(row_metrics["check_padding_x"])
         label_offset_x = float(row_metrics["label_offset_x"])
@@ -780,11 +785,11 @@ class Transfer(FocusableMixin, Component):
 
             if is_checked:
                 check_rect = Rect(check_x, check_y, check_size, check_size)
-                context.draw_rectangle(check_rect, fill_color=primary_color, radius=check_radius)
+                context.draw_rectangle(check_rect, fill_color=tokens["check_bg"], radius=check_radius)
                 s = 3
                 cx = check_x + check_size / 2
                 cy = check_y + check_size / 2
-                check_color = theme_manager.current_theme.white
+                check_color = tokens["check_mark"]
                 context.draw_line(cx - s, cy, cx - 1, cy + s, check_color, 1.5)
                 context.draw_line(cx - 1, cy + s, cx + s, cy - s, check_color, 1.5)
             else:
@@ -792,8 +797,8 @@ class Transfer(FocusableMixin, Component):
                 context.draw_rectangle(
                     check_rect,
                     fill_color=None,
-                    border_color=border_color,
-                    border_width=1,
+                    border_color=check_border_color,
+                    border_width=check_border_width,
                     radius=check_radius,
                 )
 
@@ -805,9 +810,9 @@ class Transfer(FocusableMixin, Component):
                 item_color = text_color
             label_rect = Rect(
                 px + label_offset_x,
-                item_y + (item_h - theme_manager.current_theme.font_size_base) / 2,
+                item_y + (item_h - float(tokens["font_size"])) / 2,
                 panel_w_size - (label_offset_x + header_padding_x),
-                theme_manager.current_theme.font_size_base,
+                float(tokens["font_size"]),
             )
             context.draw_text(item.title, label_rect, font_item, item_color)
 
@@ -845,17 +850,18 @@ class Transfer(FocusableMixin, Component):
         if max_scroll <= 0:
             return
 
-        thumb_h = max(20, sb_h * panel_list_h / content_h)
+        thumb_h = max(float(resolve_component_tokens("Transfer")["thumb_min_size"]), sb_h * panel_list_h / content_h)
         thumb_ratio = scroll_offset / max_scroll if max_scroll > 0 else 0
         thumb_y = sb_y + (sb_h - thumb_h) * thumb_ratio
 
         # ✅ antd 语义：滚动条 track/thumb 用 fill 系列，圆角按宽/高尺寸派生胶囊（§0.1 B-7）
-        track_color = theme_manager.current_theme.fill_tertiary
-        track_w = 2.0
+        tokens = resolve_component_tokens("Transfer")
+        track_color = tokens["track"]
+        track_w = float(tokens["track_width"])
         track_rect = Rect(sb_x + (scrollbar_w - track_w) / 2, sb_y, track_w, sb_h)
         context.draw_rectangle(track_rect, fill_color=track_color, radius=track_w / 2)
 
-        thumb_color = theme_manager.current_theme.fill
+        thumb_color = tokens["thumb"]
         thumb_rect = Rect(sb_x, thumb_y, scrollbar_w, thumb_h)
         context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=scrollbar_w / 2)
 
@@ -864,10 +870,10 @@ class Transfer(FocusableMixin, Component):
         btn_w = button_size
         btn_h = button_size
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        primary_color = theme_manager.current_theme.primary
         # antd 语义：禁用按钮 bg = colorBgContainerDisabled 级（fill_quaternary），icon = colorTextDisabled
-        disabled_bg_color = theme_manager.current_theme.fill_quaternary
+        tokens = resolve_component_tokens("Transfer")
+        primary_color = tokens["button_bg"]
+        disabled_bg_color = tokens["button_bg_disabled"]
 
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled
@@ -885,17 +891,17 @@ class Transfer(FocusableMixin, Component):
 
             if active:
                 bg_color = primary_color
-                icon_color = theme_manager.current_theme.white
+                icon_color = tokens["button_icon"]
             else:
                 bg_color = disabled_bg_color
-                icon_color = theme_manager.current_theme.text_disabled
+                icon_color = tokens["button_icon_disabled"]
 
             btn_rect = Rect(bx, by, btn_w, btn_h)
             context.draw_rectangle(
                 btn_rect,
                 fill_color=bg_color,
                 border_color=None,
-                radius=theme_manager.current_theme.border_radius_sm,
+                radius=float(tokens["border_radius"]),
             )
 
             arrow_s = 14

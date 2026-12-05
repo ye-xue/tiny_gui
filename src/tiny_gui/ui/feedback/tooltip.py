@@ -613,7 +613,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
         font_size = self.effective_font_size
         # 行高：font-size 12px → line-height 20px（≈1.67）
         line_height = max(font_size * 1.5, font_size + 6)
-        font = Font(size=font_size, weight=400)
+        font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
 
         # 视口允许的最大内容宽度（不含 padding）
         viewport_max = self._get_viewport_max_width()
@@ -707,7 +707,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
         if self.component is not None:
             self.component.paint(context)
             return
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         lines = self._tooltip_lines if self._tooltip_lines else [self.title]
         # 行高与 _measure_tooltip 保持一致
         font_size = self.effective_font_size

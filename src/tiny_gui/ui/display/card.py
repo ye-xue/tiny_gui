@@ -600,7 +600,7 @@ class Card(Component):
                     tokens["border_hover"],
                     hover_progress,
                 ),
-                border_width=1,
+                border_width=theme_manager.current_theme.line_width,
                 radius=self.effective_border_radius,
             )
 

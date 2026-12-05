@@ -836,7 +836,7 @@ class Input(Component):
 
         # 测量文本，获取每个位置的累积宽度
         if hasattr(context, "measure_text_cumulative"):
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
             cumulative_widths = context.measure_text_cumulative(text, font)
         else:
             # 降级：使用固定宽度
@@ -894,7 +894,7 @@ class Input(Component):
         count = 0
         with self.measure_context() as context:
             if context is not None and text:
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 visible_width = max(1, self._text_visible_width())
                 count = len(self._get_wrapped_lines(text, visible_width, font, context))
         if count <= 0:
@@ -944,7 +944,7 @@ class Input(Component):
         return (self.width, self.height)
 
     def _addon_text_width(self, text: str) -> float:
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         with self.measure_context() as ctx:
             if ctx is not None:
                 try:
@@ -989,7 +989,7 @@ class Input(Component):
             return
         tokens = input_tokens(self.size)
         border_width = 0 if self.variant == InputVariant.BORDERLESS else 1
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         for value, component, x, width in (
             (self._addon_before_value, self._addon_before_component, 0.0, self._addon_left_w),
             (
@@ -1223,7 +1223,7 @@ class Input(Component):
                         auto_scrolled = True
                 elif rel_x > self.width:
                     text_str = self._get_text()
-                    font = Font(size=self.effective_font_size, weight=400)
+                    font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                     if hasattr(event, "_context"):
                         total_width, _ = event._context.measure_text(text_str, font)
                     else:
@@ -1267,7 +1267,7 @@ class Input(Component):
         full_text = self._get_display_text()
         with self.measure_context() as context:
             if context is not None and full_text:
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 visible_width = max(1, self._text_visible_width())
                 wrapped = self._get_wrapped_lines(full_text, visible_width, font, context)
                 if wrapped:
@@ -1348,7 +1348,7 @@ class Input(Component):
         width = 0.0
         with self.measure_context() as context:
             if context is not None:
-                w, _ = context.measure_text(counter, Font(size=self.effective_font_size, weight=400))
+                w, _ = context.measure_text(counter, Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal))
                 width = float(w)
         if width <= 0:
             width = len(counter) * self.effective_font_size * 0.62
@@ -1884,7 +1884,7 @@ class Input(Component):
 
         with self.measure_context() as context:
             if context is not None:
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 visible_width = max(1, self._text_visible_width())
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
                 visual_idx, _ = self._text_model.visual_line_col(wrapped_lines)
@@ -1923,7 +1923,7 @@ class Input(Component):
 
         with self.measure_context() as context:
             if context is not None:
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 visible_width = max(1, self._text_visible_width())
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
                 visual_line_idx, col_idx = self._text_model.visual_line_col(wrapped_lines)
@@ -2081,7 +2081,7 @@ class Input(Component):
 
         with self.measure_context() as context:
             if context is not None:
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
 
                 if visual_line_index >= len(wrapped_lines):
@@ -2152,7 +2152,7 @@ class Input(Component):
         with self.measure_context() as context:
             if context is not None:
                 # ✅ 字体大小使用逻辑像素
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 widths = context.measure_text_cumulative(text_str, font)
 
                 # 遍历每个字符位置，找到点击位置落在哪个字符内部
@@ -2196,7 +2196,7 @@ class Input(Component):
         if self.multiline:
             full_text = self._get_display_text()
             if context and hasattr(context, "measure_text"):
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 visible_width = max(1, self._text_visible_width())
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
                 visual_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
@@ -2211,7 +2211,7 @@ class Input(Component):
             if line_idx < len(lines):
                 current_line_text = lines[line_idx][:col_idx]
                 if context and hasattr(context, "measure_text"):
-                    font = Font(size=self.effective_font_size, weight=400)
+                    font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                     text_width, _ = context.measure_text(current_line_text, font)
                     return int(self._text_left() + text_width)
                 return int(self._text_left()) + len(current_line_text) * 10
@@ -2239,13 +2239,13 @@ class Input(Component):
         # 如果有 context，使用精确测量
         if context and hasattr(context, "measure_text"):
             # ✅ 字体大小使用逻辑像素
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
             text_width, _ = context.measure_text(display_text_before_cursor, font)
             return int(self._text_left() + text_width)
 
         with self.measure_context() as measure_ctx:
             if measure_ctx is not None:
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 text_width, _ = measure_ctx.measure_text(display_text_before_cursor, font)
                 return int(self._text_left() + text_width)
 
@@ -2266,7 +2266,7 @@ class Input(Component):
         display_text = self._get_display_text()
         display_text_before_cursor = display_text[: self.cursor_pos]
 
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         if hasattr(context, "measure_text"):
             cursor_text_width, _ = context.measure_text(display_text_before_cursor, font)
         else:
@@ -2310,7 +2310,7 @@ class Input(Component):
 
                 cursor_screen_x = abs_x + cursor_relative_x - self.scroll_offset_x
 
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 _, text_height = context.measure_text("A", font)
 
                 if self.multiline:
@@ -2719,7 +2719,7 @@ class Input(Component):
         context.save_clip()
         context.clip_rect(text_left, 0, max(0, text_right - text_left), self.height)
 
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         try:
             _, text_height = context.measure_text("A", font)
         except Exception:
@@ -2783,7 +2783,7 @@ class Input(Component):
                 full_text = self._get_display_text()
 
             if hasattr(context, "measure_text"):
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 full_text_width, _ = context.measure_text(full_text, font)
             else:
                 full_text_width = len(full_text) * 10
@@ -2813,7 +2813,7 @@ class Input(Component):
 
                 visible_text_before_sel = visible_text[:sel_start_in_visible]
 
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 if hasattr(context, "measure_text"):
                     sel_start_offset_x, _ = context.measure_text(visible_text_before_sel, font)
                     sel_width, _ = context.measure_text(visible_sel_text, font)
@@ -2846,7 +2846,7 @@ class Input(Component):
 
                 visible_text_before_cursor = visible_text[:cursor_in_visible_text]
 
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
                 if hasattr(context, "measure_text"):
                     cursor_offset_x, _ = context.measure_text(visible_text_before_cursor, font)
                 else:

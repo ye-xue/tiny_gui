@@ -325,8 +325,22 @@ _PAGINATION_EXTRA = {
     "arrow_size": 12,
     "size_select_width": 92,
     "jump_input_width": 48,
+    # Phase 2 ComponentToken（固定值部分；theme 派生值在 _expected_metrics 内合并）
+    "font_weight": 400,
+    "active_font_weight": 600,
+    "border_width": 1,
 }
-_TABS_EXTRA = {"icon_gap": 6, "extra_gap": 8, "add_button_width": 40, "min_tab_width": 40}
+_TABS_EXTRA = {
+    "icon_gap": 6,
+    "extra_gap": 8,
+    "add_button_width": 40,
+    "min_tab_width": 40,
+    # Phase 2 ComponentToken（固定值部分）
+    "font_weight": 400,
+    "selected_font_weight": 600,
+    "card_border_width": 1,
+    "add_icon_size": 10,
+}
 
 
 def _control_common(control: Dict[ComponentSize, Dict[str, int]], size: ComponentSize) -> Dict[str, int]:
@@ -431,9 +445,24 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
         },
         "pagination": {
             # F-NAV-23：small 档字号与 medium 同用 font_size_sm（antd 最小正文 12）
-            SMALL: {"btn_size": 24, "font_size": theme.font_size_sm, **_PAGINATION_EXTRA},
-            DEFAULT: {"btn_size": 32, "font_size": theme.font_size_sm, **_PAGINATION_EXTRA},
-            LARGE: {"btn_size": 40, "font_size": theme.font_size_base, **_PAGINATION_EXTRA},
+            SMALL: {
+                "btn_size": 24,
+                "font_size": theme.font_size_sm,
+                "item_border_radius": theme.border_radius_sm,
+                **_PAGINATION_EXTRA,
+            },
+            DEFAULT: {
+                "btn_size": 32,
+                "font_size": theme.font_size_sm,
+                "item_border_radius": theme.border_radius_sm,
+                **_PAGINATION_EXTRA,
+            },
+            LARGE: {
+                "btn_size": 40,
+                "font_size": theme.font_size_base,
+                "item_border_radius": theme.border_radius_sm,
+                **_PAGINATION_EXTRA,
+            },
         },
         "tabs": {
             SMALL: {
@@ -442,6 +471,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
                 "font_size": theme.font_size_sm,
                 **_TABS_SPACING,
                 **_TABS_EXTRA,
+                "card_border_radius": theme.border_radius_sm,
+                "close_icon_size": theme.font_size_sm,
+                "close_gap": theme.spacing_xs,
             },
             DEFAULT: {
                 "tab_height": 40,
@@ -449,6 +481,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
                 "font_size": theme.font_size_base,
                 **_TABS_SPACING,
                 **_TABS_EXTRA,
+                "card_border_radius": theme.border_radius_sm,
+                "close_icon_size": theme.font_size_sm,
+                "close_gap": theme.spacing_xs,
             },
             LARGE: {
                 "tab_height": 48,
@@ -456,6 +491,9 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
                 "font_size": theme.font_size_lg,
                 **_TABS_SPACING,
                 **_TABS_EXTRA,
+                "card_border_radius": theme.border_radius_sm,
+                "close_icon_size": theme.font_size_sm,
+                "close_gap": theme.spacing_xs,
             },
         },
     }
