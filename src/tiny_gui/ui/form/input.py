@@ -12,9 +12,8 @@ from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
-from .._component_tokens import surface_colors
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import control_metrics
+from .._metrics import control_metrics, input_metrics, input_tokens
 from .._text_context_menu import TextContextMenuActions, show_text_context_menu
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -31,8 +30,8 @@ from .input_text_model import InputTextModel
 # antd v6 Input ``activeShadow`` 规格（seed token ``controlOutline`` /
 # ``controlOutlineWidth``）：``box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1)``，
 # 即 2px 扩散环 + 10% 主题色 alpha。焦点态按 focus 进度同时外扩与淡入。
-_ACTIVE_SHADOW_SPREAD = 2
-_ACTIVE_SHADOW_ALPHA = 26  # int(round(255 * 0.1))；antd controlOutline 10% 不透明度
+# 扩散量 / alpha 由 ``input_metrics()`` 的 ``ring_spread`` / ``ring_alpha`` 提供
+# （ComponentToken，可被 components 覆盖；默认值与迁移前一致）。
 
 # 校验态双通道（审计 F-IN-04 / GUIDE_design §3.2「error 态不只靠红色」）：
 # 颜色之外再提供图形通道。图标为纯绘制叠加，不参与布局与命中，不改变控件尺寸。
@@ -380,7 +379,7 @@ class Input(Component):
     def border_radius(self) -> int:
         if self._border_radius is not None:
             return int(self._border_radius)
-        return theme_manager.current_theme.border_radius_sm
+        return int(input_tokens(self.size)["border_radius"])
 
     @border_radius.setter
     def border_radius(self, value: Optional[int]):
@@ -440,8 +439,10 @@ class Input(Component):
 
     @property
     def effective_padding_y(self) -> int:
-        """最终生效的垂直内边距（用户值优先于主题 control_padding_vertical）。"""
-        return self._padding_y if self._padding_y is not None else theme_manager.current_theme.control_padding_vertical
+        """最终生效的垂直内边距（用户值优先于 Input 组件 token）。"""
+        if self._padding_y is not None:
+            return int(self._padding_y)
+        return control_metrics(self.size, component="Input")["padding_y"]
 
     @property
     def ime_allowed(self) -> bool:
@@ -570,7 +571,7 @@ class Input(Component):
             on_change: 文本变化回调函数，参数为新文本（仅用户操作触发）
             type: 输入类型，可选 InputType.TEXT / PASSWORD / TEXTAREA
             padding_x: 水平内边距（None 时使用 size 档位默认值）
-            padding_y: 垂直内边距（None 时使用主题 control_padding_vertical）
+            padding_y: 垂直内边距（None 时使用 Input 组件 token ``padding_y``）
             border_radius: 边框圆角（None 使用默认值）
             height: 显式高度（None 使用 size 档位默认值；textarea 拖拽结果优先于此值）
             read_only: 是否只读
@@ -986,7 +987,7 @@ class Input(Component):
         """绘制前置/后置附加区（灰底 + 与输入框同色边框 + 居中文本/组件）。"""
         if self._addon_before_value is None and self._addon_after_value is None:
             return
-        t = theme_manager.current_theme
+        tokens = input_tokens(self.size)
         border_width = 0 if self.variant == InputVariant.BORDERLESS else 1
         font = Font(size=self.effective_font_size, weight=400)
         for value, component, x, width in (
@@ -1002,7 +1003,7 @@ class Input(Component):
                 continue
             context.draw_rectangle(
                 Rect(x, 0, width, self.height),
-                fill_color=t.fill_tertiary,
+                fill_color=tokens["addon_bg"],
                 border_color=border_color,
                 border_width=border_width,
                 radius=self.border_radius,
@@ -1012,7 +1013,7 @@ class Input(Component):
                 continue
             text = str(value)
             text_w, text_h = context.measure_text(text, font)
-            color = t.text_disabled if not self.enabled else t.text
+            color = tokens["addon_disabled_text"] if not self.enabled else tokens["addon_text"]
             context.draw_text(
                 text,
                 Rect(x + (width - text_w) / 2, (self.height - text_h) / 2, text_w, text_h),
@@ -2476,6 +2477,7 @@ class Input(Component):
 
     def _render_textarea(self, context, font, text_height, text_color):
         """渲染多行文本区域"""
+        tokens = input_tokens(self.size)
         full_text = self._get_display_text()
 
         if self._ime_composing and self._ime_composition_text:
@@ -2515,16 +2517,12 @@ class Input(Component):
         if self.has_selection() and self.focused:
             sel_start = min(self.selection_start, self.selection_end)
             sel_end = max(self.selection_start, self.selection_end)
-            # 文本选区背景（专用令牌，兼容亮/暗主题文字可读性）
-            sel_color = theme_manager.current_theme.text_selection_bg
+            # 文本选区背景（专用组件 token，兼容亮/暗主题文字可读性）
+            sel_color = tokens["selection_bg"]
 
         if not full_text and self.placeholder:
-            # antd 语义：placeholder 用 colorTextPlaceholder，禁用时用 colorTextDisabled
-            placeholder_color = (
-                theme_manager.current_theme.text_disabled
-                if not self.enabled
-                else theme_manager.current_theme.text_placeholder
-            )
+            # placeholder 走组件 token（禁用时用 disabled_text）
+            placeholder_color = tokens["disabled_text"] if not self.enabled else tokens["placeholder"]
             if "\n" in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
                 for i, pw_line in enumerate(placeholder_wrapped):
@@ -2594,7 +2592,7 @@ class Input(Component):
             cursor_x = max(text_left, min(cursor_x, text_right - 2))
 
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
-            cursor_color = theme_manager.current_theme.primary
+            cursor_color = tokens["cursor"]
             context.draw_rectangle(cursor_rect, fill_color=cursor_color)
 
     def _render_scrollbar(self, context):
@@ -2629,7 +2627,7 @@ class Input(Component):
         仅影响视口剔除；布局与命中仍以布局矩形为准（``find_component_at`` /
         ``hit_test`` 不变，视觉外扩不扩大热区）。
         """
-        grow = float(_ACTIVE_SHADOW_SPREAD)
+        grow = float(input_metrics(self.size)["ring_spread"])
         return (-grow, -grow, self.width + grow * 2, self.height + grow * 2)
 
     def _draw_active_shadow(self, context: IGraphicsContext, color: Color, progress: float) -> None:
@@ -2641,9 +2639,12 @@ class Input(Component):
         对宽扁输入框会形成椭圆衰减、长边溢出，与 antd 规格不等价，故不采用。
         环的扩散量与 alpha 都按 focus 进度插值，进场 / 退场连续。
         """
+        tokens = input_tokens(self.size)
+        spread = float(tokens["ring_spread"])
+        alpha = float(tokens["ring_alpha"])
         ratio = max(0.0, min(1.0, float(progress)))
-        grow = _ACTIVE_SHADOW_SPREAD * ratio
-        ring_color = color.with_alpha(int(round(_ACTIVE_SHADOW_ALPHA * ratio)))
+        grow = spread * ratio
+        ring_color = color.with_alpha(int(round(alpha * ratio)))
         context.draw_rectangle(
             Rect(-grow, -grow, self.width + grow * 2, self.height + grow * 2),
             fill_color=ring_color,
@@ -2659,21 +2660,19 @@ class Input(Component):
 
         ring_color: Optional[Color]
         ring_progress: float
+        tokens = input_tokens(self.size)
         if not self.enabled:
-            # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-            theme = theme_manager.current_theme
-            bg_color = theme.fill_tertiary
-            text_color = theme.text_disabled
+            bg_color = tokens["disabled_bg"]
+            text_color = tokens["disabled_text"]
             # disabled 只禁交互、不覆盖校验语义色（AGENTS §6 / 审计 F-IN-04）
             status_color = self._status_color
-            border_color = status_color if status_color is not None else theme.border_disabled
+            border_color = status_color if status_color is not None else tokens["disabled_border"]
             ring_color = None
             ring_progress = 0.0
         else:
-            # readonly 保持正常视觉（与 Element Plus 一致），仅禁止编辑
             theme = theme_manager.current_theme
-            bg_color = theme.bg_container
-            text_color = theme.text
+            bg_color = tokens["bg"]
+            text_color = tokens["text"]
             hover_progress = self._hover_progress.value
             focus_progress = self._focus_progress.value
             if self._status == ValidateStatus.ERROR:
@@ -2684,10 +2683,10 @@ class Input(Component):
                 border_color = lerp_color(theme.warning, theme.warning_hover, max(hover_progress, focus_progress))
                 ring_color = theme.warning
             else:
-                # 边框色：normal → hover（border_hover）→ focus（primary）两段插值
-                border_color = lerp_color(theme.border, surface_colors(theme).border_hover, hover_progress)
-                border_color = lerp_color(border_color, theme.primary, focus_progress)
-                ring_color = theme.primary
+                # 边框色：normal → hover → focus 两段插值（全部走组件 token）
+                border_color = lerp_color(tokens["border"], tokens["border_hover"], hover_progress)
+                border_color = lerp_color(border_color, tokens["border_focus"], focus_progress)
+                ring_color = tokens["border_focus"]
             # borderless 无边框，不绘制 activeShadow 环
             ring_progress = focus_progress if self.variant != InputVariant.BORDERLESS else 0.0
 
@@ -2750,12 +2749,8 @@ class Input(Component):
 
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
-                # ✅ antd 语义：placeholder 用 colorTextPlaceholder，禁用时用 colorTextDisabled
-                placeholder_color = (
-                    theme_manager.current_theme.text_disabled
-                    if not self.enabled
-                    else theme_manager.current_theme.text_placeholder
-                )
+                # placeholder 走组件 token（禁用时用 disabled_text）
+                placeholder_color = tokens["disabled_text"] if not self.enabled else tokens["placeholder"]
 
                 visible_width = max(0, text_right - text_left)
 
@@ -2838,10 +2833,9 @@ class Input(Component):
 
                 if visible_sel_width > 0:
                     sel_rect = Rect(visible_sel_x, sel_y, visible_sel_width, text_height)
-                    sel_color = theme_manager.current_theme.text_selection_bg
-                    context.draw_rectangle(sel_rect, fill_color=sel_color)
+                    context.draw_rectangle(sel_rect, fill_color=tokens["selection_bg"])
 
-            # ✅ theme_manager.current_theme.X 已是 Color 实例（render 顶部按状态解析）
+            # 文本色在 render 顶部按状态 / token 解析（这里只画文本）
             text_rect = Rect(text_left, vertical_offset, visible_width, text_height)
 
             context.draw_text(visible_text, text_rect, font, text_color)
@@ -2866,8 +2860,8 @@ class Input(Component):
                 cursor_width = 2
                 cursor_rect = Rect(cursor_x, cursor_y, cursor_width, text_height)
 
-                # ✅ theme_manager.current_theme.primary 已是 Color 实例
-                cursor_color = theme_manager.current_theme.primary
+                # 光标色走组件 token（默认主题 primary）
+                cursor_color = tokens["cursor"]
                 context.draw_rectangle(cursor_rect, fill_color=cursor_color)
             except Exception as e:
                 logger.exception("Input 光标渲染失败: %s", e)
@@ -2888,9 +2882,8 @@ class Input(Component):
         counter = self._word_limit_text()
         if not counter:
             return
-        color = theme_manager.current_theme.text_tertiary
-        if not self.enabled:
-            color = theme_manager.current_theme.text_disabled
+        tokens = input_tokens(self.size)
+        color = tokens["count"] if self.enabled else tokens["disabled_text"]
         w = self._word_limit_width()
         h = float(font.size)
         # 计数为最右元素：右边缘固定在内边距处（不再基于 _text_right 二次扣除）
@@ -2910,16 +2903,17 @@ class Input(Component):
         rect = self._clear_btn_rect()
         if rect is None:
             return
+        tokens = input_tokens(self.size)
         btn_x, btn_y, btn_size = rect
         btn_size = int(btn_size)
 
         if self._clear_btn_hovered:
-            # ✅ antd 语义：悬停圆用 colorFillTertiary
-            hover_color = theme_manager.current_theme.fill_tertiary
+            # 悬停圆用组件 token（默认填充分级 tertiary）
+            hover_color = tokens["icon_hover_bg"]
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
-        icon_color = theme_manager.current_theme.text_tertiary
+        icon_color = tokens["icon"]
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
         half = btn_size // 2 - 2
@@ -2930,18 +2924,17 @@ class Input(Component):
         rect = self._toggle_btn_rect()
         if rect is None:
             return
+        tokens = input_tokens(self.size)
         btn_x, btn_y, btn_size = rect
         btn_size = int(btn_size)
 
         if self._toggle_btn_hovered:
-            # ✅ antd 语义：悬停圆用 colorFillTertiary
-            hover_color = theme_manager.current_theme.fill_tertiary
+            # 悬停圆用组件 token（默认填充分级 tertiary）
+            hover_color = tokens["icon_hover_bg"]
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
-        icon_color = (
-            theme_manager.current_theme.primary if self.password_visible else theme_manager.current_theme.text_tertiary
-        )
+        icon_color = tokens["icon_active"] if self.password_visible else tokens["icon"]
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
         eye_r = btn_size // 2 - 3
@@ -2979,8 +2972,8 @@ class Input(Component):
         sz = self._resize_handle_size
         rx = self.width - sz
         ry = self.height - sz
-        # ✅ 使用主题 fill 系列（antd 语义），替代硬编码 RGBA
-        base = theme_manager.current_theme.fill
+        # resize 手柄底色走组件 token（默认主题 fill 分级）
+        base = input_tokens(self.size)["resize_handle"]
         handle_color = base.with_alpha(220) if self._resize_handle_hovered else base.with_alpha(180)
         margin = 2
         sz -= margin * 2

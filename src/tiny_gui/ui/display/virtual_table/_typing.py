@@ -14,6 +14,7 @@ if TYPE_CHECKING:
         Callable,
         Dict,
         List,
+        Mapping,
         Optional,
         Protocol,
         Set,
@@ -65,6 +66,8 @@ if TYPE_CHECKING:
         _col_widths_input_w: float
         _columns: List[TableColumn]
         _content_size: float
+        _component_tokens_cache: Optional[Any]
+        _size: Any
         _context_menu: Optional[OverlayHandle]
         _data: List[Dict]
         # ===== 树形数据行状态 =====
@@ -279,6 +282,7 @@ if TYPE_CHECKING:
         def _can_edit_focused(self) -> bool: ...
         def _edit_focused_cell(self): ...
         def _get_body_font(self) -> Font: ...
+        def _tokens(self) -> Mapping[str, Any]: ...
         def _get_checkbox_col_state(self, col: TableColumn) -> Tuple[int, int]: ...
         def _body_clip(self) -> Tuple[float, float, float, float]: ...
         def _clamp_focused_cell(self): ...

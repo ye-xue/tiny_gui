@@ -15,7 +15,7 @@ from ...theme import theme_manager
 from .._color import coerce_color, is_color_literal
 from .._component_tokens import button_colors
 from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
-from .._metrics import button_metrics, control_metrics
+from .._metrics import button_metrics, button_tokens, control_metrics
 from .._semantic_colors import resolve_color
 from .._wave import WaveController
 from ..attributes import reactive_attr
@@ -375,7 +375,7 @@ class Button(FocusableMixin, Component):
             return self.effective_height // 2
         if self.border_radius is not None:
             return self.border_radius
-        return theme_manager.current_theme.border_radius
+        return int(button_tokens(self._size)["border_radius"])
 
     @property
     def danger(self) -> bool:

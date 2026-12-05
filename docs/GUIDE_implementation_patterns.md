@@ -484,6 +484,42 @@ SeedTokens(
 - `Notification.padding_right` 已废弃为 `group_right` 的别名（组件一直只读 `group_right`）；
   新代码只写 `group_right`，旧配置仍可用。
 
+#### 6.4.1 ComponentToken 层与 pilot 公开子集（Phase 1）
+
+Phase 1 在「扁平 metrics + 4 个颜色 schema」之上补了统一的 **ComponentToken 解析层**
+（`docs/PLAN_component_token_system.md` Phase 1），试点组件 Button / Input / Card /
+Table / Select 的公开视觉值都有稳定 token key：
+
+| 层 | 位置 | 职责 |
+|:---|:---|:---|
+| 元数据 | `ui/_token_meta.py` | `TokenMeta(kind, invalidates, public, stability)` + `TOKEN_META`（pilot 全量登记） |
+| 尺寸 / 字号 / 圆角默认 | `ui/_metrics.py` `_build(theme)` | 从 Alias 派生（`spacing_*` / `font_size_*` / `border_radius_*`），紧凑主题自动跟随 |
+| 颜色默认 | `ui/_component_tokens.py` `prepare_component_colors()` | `InputColors` / `CardColors` / `TableColors` / `SelectColors`（零视觉迁移） |
+| 解析入口 | `ui/_metrics.py` | `build_component_tokens()` → `apply_component_overrides()` → `resolve_component_tokens()` |
+
+```python
+from .._metrics import resolve_component_tokens, select_tokens
+
+tokens = select_tokens(self.size)      # 默认 → theme.components（只读 Mapping）
+radius = int(tokens["border_radius"])
+bg = tokens["option_selected_bg"]      # Color
+
+# 通用入口（Phase 3 实例 tokens 会在此之上再合并）
+resolved = resolve_component_tokens("Table", self.size)
+```
+
+- **先派生、后覆盖**：`build_component_tokens()` 纯派生（不含 `theme.components`），
+  `apply_component_overrides()` 只做最终值 merge，不重算依赖 token。
+- **优先级**：显式实例参数 > `theme.components[组件]` > 派生默认（实例 `tokens=` 留给 Phase 3）。
+- **状态矩阵组件**（Button / Tag / Alert / Result）的颜色依赖 variant / state，仍由
+  `button_colors()` 等 resolver 解析；`resolve_component_tokens()` 返回它们的几何 token。
+- **迁移期**：`TOKEN_META` 的 `public=False` 只作标注，校验器仍接受 schema 全量 key；
+  收紧到 public 子集在后续批次。新增公开 key 必须补 `TOKEN_META` 与
+  `tests/theme/test_component_tokens_phase1.py`。
+- 组件读取纪律：pilot 的公开 token 不再直读 Alias（静态断言见同文件
+  `test_public_tokens_have_no_direct_alias_reads`）；共享语义（`primary` / `error` /
+  `warning` / `white` / 文本语义）仍可直接读主题。
+
 ### 6.5 语义色使用纪律
 
 语义色**只表达状态与意图**，不做装饰性着色：

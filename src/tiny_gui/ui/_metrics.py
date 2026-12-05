@@ -17,8 +17,10 @@
 因此不单独缓存。
 """
 
+from types import MappingProxyType
 from typing import Any, Dict, Mapping, Optional, Set, Tuple, Type
 
+from ..core import Color
 from ..theme import Theme, theme_manager
 from ._component_overrides import ensure_component_overrides_valid
 from .enums import ComponentSize
@@ -40,6 +42,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "resize_handle_size",
     ),
     "input_number": ("stepper_width",),
+    # Input 专属几何（control 提供高度 / 字号 / 内边距；这里是组件语义 key）
+    "input": ("border_radius", "ring_spread", "ring_alpha"),
     "text": ("font_size",),
     "tag": ("height", "font_size", "padding_x", "padding_y", "close_size"),
     "alert": ("padding_v", "padding_h"),
@@ -58,6 +62,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "clear_icon_size",
         "icon_gap",
         "empty_padding",
+        "border_radius",
+        "panel_border_radius",
+        "arrow_size",
+        "chip_radius",
+        "option_group_font_size",
     ),
     "picker": (
         "height",
@@ -133,6 +142,10 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "loading_size",
         "preferred_width",
         "preferred_height",
+        "header_font_size",
+        "subtitle_font_size",
+        "border_radius",
+        "border_width",
     ),
     "divider": (
         "margin_vertical",
@@ -251,7 +264,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "row_gap",
     ),
     "console": ("padding_x", "padding_y", "line_spacing", "scrollbar_gap", "line_height"),
-    "button": ("icon_gap", "loading_gap", "loading_icon_size"),
+    "button": ("icon_gap", "loading_gap", "loading_icon_size", "border_radius"),
     "collapse": (
         "extra_gap",
         "arrow_reserve",
@@ -420,6 +433,12 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "sort_indicator_up_ratio",
         "sort_indicator_down_ratio",
         "sort_indicator_number_gap",
+        # Phase 1 ComponentToken：单元格 / 表头 / 表尾 / 进度 / 图片占位字号
+        "cell_font_size",
+        "header_font_size",
+        "summary_font_size",
+        "progress_font_size",
+        "image_placeholder_font_size",
     ),
 }
 
@@ -511,7 +530,7 @@ _SPLITTER_METRICS = {
 COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Control": "control",
     "Button": "control",
-    "Input": "control",
+    "Input": "input",
     "InputNumber": "input_number",
     "Text": "text",
     "Tag": "tag",
@@ -582,6 +601,8 @@ COMPONENT_METRICS_SCHEMAS.update(
     {
         # Button：control（高度 / 字号 / 内边距）+ button（icon / loading 间距与图标尺寸）
         "Button": ("control", "button"),
+        # Input：control（触发器几何）+ input（圆角 / activeShadow 环）
+        "Input": ("control", "input"),
         # 以下组件既读自己的 schema，也读通用 control（触发器几何）
         "Segmented": ("segmented", "control"),
         "TreeSelect": ("tree_select", "control"),
@@ -696,6 +717,15 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
 
     tables = {
         "control": control,
+        "input": {
+            size: {
+                "border_radius": theme.border_radius_sm,
+                # antd activeShadow：0 0 0 2px rgba(color, 0.1)
+                "ring_spread": 2,
+                "ring_alpha": 26,
+            }
+            for size in (small, medium, large)
+        },
         "input_number": {medium: {"stepper_width": 22}},
         "text": {
             small: {"font_size": theme.font_size_sm},
@@ -745,6 +775,11 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # 4px 网格；显式 ``preferred_width`` / ``preferred_height`` 仍优先）
                 "preferred_width": 300,
                 "preferred_height": 200,
+                # Phase 1 ComponentToken：标题 / 副标题字号、表面圆角与描边（Alias 派生）
+                "header_font_size": theme.font_size_lg,
+                "subtitle_font_size": theme.font_size_sm,
+                "border_radius": theme.border_radius_lg,
+                "border_width": 1,
             }
         },
         # Divider：默认值全部由主题 Alias 派生（非 compact 基线零变化）；
@@ -1134,7 +1169,14 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "line_height": theme.line_height_sm,
             }
         },
-        "button": {medium: {"icon_gap": 4, "loading_gap": 6, "loading_icon_size": 12}},
+        "button": {
+            medium: {
+                "icon_gap": 4,
+                "loading_gap": 6,
+                "loading_icon_size": 12,
+                "border_radius": theme.border_radius,
+            }
+        },
         "collapse": {
             medium: {
                 "extra_gap": 8,
@@ -1463,6 +1505,26 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
         },
     }
+
+    # Phase 1 ComponentToken：pilot 组件的圆角 / 字号默认值统一由 Alias 派生
+    # （默认值与迁移前组件直读 Alias 完全一致，零视觉迁移）。
+    _select_tokens = {
+        "border_radius": theme.border_radius_sm,
+        "panel_border_radius": theme.border_radius_lg,
+        "arrow_size": 12,
+        "chip_radius": theme.border_radius_sm,
+        "option_group_font_size": theme.font_size_sm,
+    }
+    _table_font_tokens = {
+        "cell_font_size": theme.font_size_base,
+        "header_font_size": theme.font_size_base,
+        "summary_font_size": theme.font_size_base,
+        "progress_font_size": theme.font_size_sm,
+        "image_placeholder_font_size": theme.font_size_xs,
+    }
+    for size in (small, medium, large):
+        tables["select"][size] = {**tables["select"][size], **_select_tokens}
+        tables["table"][size] = {**tables["table"][size], **_table_font_tokens}
 
     if theme.compact:
         _apply_compact_tables(tables, theme)
@@ -1807,14 +1869,46 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     tables["dropdown"] = {medium: {**tables["dropdown"][medium], "padding": 2}}
 
 
-def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Mapping[str, Any]) -> _Metrics:
-    """把组件覆盖合并到 metrics 表；只处理本 schema 的尺寸 key。
+def _theme_tables(theme: Theme) -> Dict[str, _Metrics]:
+    """按主题 identity 缓存三档默认表（纯派生，不含 ``theme.components`` 覆盖）。"""
+    entry = _metrics_cache.get(id(theme))
+    if entry is None or entry[0] is not theme:
+        tables = _build(theme)
+        _metrics_cache[id(theme)] = (theme, tables)
+    else:
+        tables = entry[1]
+    return tables
 
-    废弃 key（``COMPONENT_OVERRIDE_ALIASES``）先解析为规范 key 再按本 schema 过滤。
+
+def _color_token_keys(component: str) -> Set[str]:
+    from ._component_tokens import COLOR_SCHEMAS
+
+    return set(COLOR_SCHEMAS.get(component, {}))
+
+
+def _coerce_color_override(component: str, key: str, value: Any) -> Color:
+    if isinstance(value, Color):
+        return value
+    if isinstance(value, str) and value.startswith("#"):
+        return Color.from_hex(value)
+    raise ValueError(
+        f"Component override '{component}.{key}' must be Color or '#RRGGBB', "
+        f"got {type(value).__name__}: {value!r}"
+    )
+
+
+def _canonical_overrides(component: str, theme: Theme, allowed: Set[str]) -> Dict[str, Any]:
+    """校验 + 废弃别名解析 + 类型转换（唯一覆盖合并入口）。
+
+    ``allowed`` 限定本次消费的 token key；颜色 key 转 ``Color``，尺寸 key 转 ``int``。
     """
+    overrides = theme.components.get(component)
+    if not overrides:
+        return {}
+    ensure_component_overrides_valid(theme)
     key_aliases = COMPONENT_OVERRIDE_ALIASES.get(component, {})
-    allowed = set(_SCHEMA_KEYS[schema_name])
-    effective: Dict[str, int] = {}
+    color_keys = _color_token_keys(component)
+    effective: Dict[str, Any] = {}
     for key, value in overrides.items():
         canonical = key_aliases.get(key, key)
         if canonical != key and canonical in overrides:
@@ -1822,11 +1916,20 @@ def _apply_overrides(table: _Metrics, schema_name: str, component: str, override
             continue
         if canonical not in allowed:
             continue
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(
-                f"Metrics override '{component}.{key}' must be int/float, got {type(value).__name__}"
-            )
-        effective[canonical] = int(value)
+        if canonical in color_keys:
+            effective[canonical] = _coerce_color_override(component, key, value)
+        else:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(
+                    f"Metrics override '{component}.{key}' must be int/float, got {type(value).__name__}"
+                )
+            effective[canonical] = int(value)
+    return effective
+
+
+def _apply_overrides(table: _Metrics, schema_name: str, component: str, theme: Theme) -> _Metrics:
+    """把组件覆盖合并到 metrics 表；只处理本 schema 的尺寸 key。"""
+    effective = _canonical_overrides(component, theme, set(_SCHEMA_KEYS[schema_name]))
     if not effective:
         return table
     return {
@@ -1837,24 +1940,104 @@ def _apply_overrides(table: _Metrics, schema_name: str, component: str, override
 
 def _table(name: str, component: Optional[str] = None) -> _Metrics:
     theme = theme_manager.current_theme
-    entry = _metrics_cache.get(id(theme))
-    if entry is None or entry[0] is not theme:
-        tables = _build(theme)
-        _metrics_cache[id(theme)] = (theme, tables)
-    else:
-        tables = entry[1]
-    table = tables[name]
-
+    table = _theme_tables(theme)[name]
     if not component:
         return table
-    components = theme.components
-    if not components:
+    if not theme.components or not theme.components.get(component):
         return table
-    overrides = components.get(component)
-    if not overrides:
-        return table
-    ensure_component_overrides_valid(theme)
-    return _apply_overrides(table, name, component, overrides)
+    return _apply_overrides(table, name, component, theme)
+
+
+def build_component_tokens(
+    component: str,
+    size: ComponentSize = _MEDIUM,
+    *,
+    theme: Optional[Theme] = None,
+) -> Dict[str, Any]:
+    """组件的**默认 token**（纯派生，不含 ``theme.components`` / 实例覆盖）。
+
+    合成该组件消费的全部 metrics schema 的 ``size`` 档默认值，再合并
+    ``prepare_component_colors()`` 派生的静态颜色 token；主题切换 / compact
+    自动跟随。状态矩阵组件（Button / Tag / Alert / Result）的颜色依赖
+    variant / state，不在此返回，由各自 resolver 解析。
+    """
+    resolved_theme = theme if theme is not None else theme_manager.current_theme
+    tables = _theme_tables(resolved_theme)
+    tokens: Dict[str, Any] = {}
+    for schema_name in COMPONENT_METRICS_SCHEMAS.get(component, ()):
+        table = tables[schema_name]
+        # 单档 schema（button / card / alert …）没有 size 维度：回退 MEDIUM 档
+        row = table.get(size) or table.get(_MEDIUM)
+        if row:
+            tokens.update(row)
+    from ._component_tokens import prepare_component_colors
+
+    tokens.update(prepare_component_colors(component, resolved_theme))
+    return tokens
+
+
+def apply_component_overrides(
+    tokens: Mapping[str, Any],
+    component: str,
+    *,
+    theme: Optional[Theme] = None,
+) -> Dict[str, Any]:
+    """先派生、后覆盖：把 ``theme.components[component]`` 合入 token 映射。
+
+    未知 key 由校验器在赋值期拒绝；这里只合并组件实际拥有的 key（多 schema
+    组件按并集）。颜色 key 转 ``Color``、尺寸 key 转 ``int``。
+    """
+    resolved_theme = theme if theme is not None else theme_manager.current_theme
+    effective = _canonical_overrides(component, resolved_theme, set(tokens))
+    if not effective:
+        return dict(tokens)
+    return {**tokens, **effective}
+
+
+def resolve_component_tokens(
+    component: str,
+    size: ComponentSize = _MEDIUM,
+    *,
+    theme: Optional[Theme] = None,
+) -> Mapping[str, Any]:
+    """组件最终 token（默认 → ``theme.components``），只读映射。
+
+    实例级 ``tokens=`` 覆盖（Phase 3）会在此之上再合并；Phase 1 只到
+    ``theme.components`` 层。
+    """
+    base = build_component_tokens(component, size, theme=theme)
+    merged = apply_component_overrides(base, component, theme=theme)
+    return MappingProxyType(merged)
+
+
+def input_metrics(size: ComponentSize) -> Dict[str, int]:
+    """Input 专属几何：``border_radius`` / ``ring_spread`` / ``ring_alpha``（三档）。"""
+    return _table("input", "Input")[size]
+
+
+def button_tokens(size: ComponentSize = _MEDIUM) -> Mapping[str, Any]:
+    """Button 最终 token（control + button 几何 + 颜色由 ``button_colors`` 解析）。"""
+    return resolve_component_tokens("Button", size)
+
+
+def input_tokens(size: ComponentSize = _MEDIUM) -> Mapping[str, Any]:
+    """Input 最终 token：control 几何 + input 几何 + InputColors。"""
+    return resolve_component_tokens("Input", size)
+
+
+def card_tokens() -> Mapping[str, Any]:
+    """Card 最终 token：card 几何 / 字号 / 圆角 + CardColors。"""
+    return resolve_component_tokens("Card", _MEDIUM)
+
+
+def table_tokens(size: ComponentSize = _MEDIUM) -> Mapping[str, Any]:
+    """Table 最终 token：table 几何 / 字号 + TableColors。"""
+    return resolve_component_tokens("Table", size)
+
+
+def select_tokens(size: ComponentSize = _MEDIUM) -> Mapping[str, Any]:
+    """Select 最终 token：select 几何 / 圆角 + SelectColors。"""
+    return resolve_component_tokens("Select", size)
 
 
 def control_metrics(size: ComponentSize, *, component: str = "Control") -> Dict[str, int]:
@@ -1897,9 +2080,10 @@ def chart_metrics() -> Dict[str, int]:
 def card_metrics() -> Dict[str, int]:
     """Card 默认内边距与内部间距（``padding`` / ``header_padding`` / ``header_gap`` /
     ``content_gap`` / ``actions_gap`` / ``actions_padding`` / ``loading_size`` /
-    ``preferred_width`` / ``preferred_height``（内容驱动测量时的回退首选尺寸）；
-    无 size 档位；compact 主题下 padding / header_padding 16 → 12、
-    actions_padding / content_gap 8 → 4）。"""
+    ``preferred_width`` / ``preferred_height``（内容驱动测量时的回退首选尺寸）/
+    ``header_font_size`` / ``subtitle_font_size`` / ``border_radius`` / ``border_width``
+    （Phase 1 ComponentToken，Alias 派生）；无 size 档位；compact 主题下
+    padding / header_padding 16 → 12、actions_padding / content_gap 8 → 4）。"""
     return _table("card", "Card")[_MEDIUM]
 
 
@@ -1931,7 +2115,9 @@ def select_metrics(size: ComponentSize) -> Dict[str, int]:
     """Select 三档：``height`` / ``font_size`` / ``padding_x`` / ``padding_y`` /
     ``item_height`` / ``option_padding_x`` / ``group_indent`` / ``chip_padding_x`` /
     ``chip_gap`` / ``chip_close_gap`` / ``clear_slot`` / ``clear_icon_size`` /
-    ``icon_gap`` / ``empty_padding``。"""
+    ``icon_gap`` / ``empty_padding`` / ``border_radius`` / ``panel_border_radius`` /
+    ``arrow_size`` / ``chip_radius`` / ``option_group_font_size``（Phase 1
+    ComponentToken，Alias 派生）。"""
     return _table("select", "Select")[size]
 
 
@@ -2103,7 +2289,8 @@ def console_metrics() -> Dict[str, int]:
 
 
 def button_metrics() -> Dict[str, int]:
-    """Button 默认：图标 / loading 间距与 loading 图标尺寸（无 size 档位）。"""
+    """Button 默认：图标 / loading 间距、loading 图标尺寸与圆角（无 size 档位；
+    Phase 1 起 ``border_radius`` 由 ``theme.border_radius`` 派生）。"""
     return _table("button", "Button")[_MEDIUM]
 
 
@@ -2213,7 +2400,10 @@ def table_metrics(size: ComponentSize = _MEDIUM) -> Dict[str, int]:
     ``expand_caret_half_height`` / ``expand_caret_top_offset`` /
     ``sort_indicator_size`` / ``sort_indicator_gap`` /
     ``sort_indicator_arrow_size`` / ``sort_indicator_up_ratio`` /
-    ``sort_indicator_down_ratio`` / ``sort_indicator_number_gap``。"""
+    ``sort_indicator_down_ratio`` / ``sort_indicator_number_gap`` /
+    ``cell_font_size`` / ``header_font_size`` / ``summary_font_size`` /
+    ``progress_font_size`` / ``image_placeholder_font_size``（Phase 1
+    ComponentToken，字号 Alias 派生）。"""
     return _table("table", "Table")[size]
 
 
@@ -2297,4 +2487,14 @@ __all__ = [
     "cascader_metrics",
     "tree_select_metrics",
     "table_metrics",
+    # Phase 1 ComponentToken 解析层
+    "build_component_tokens",
+    "apply_component_overrides",
+    "resolve_component_tokens",
+    "input_metrics",
+    "button_tokens",
+    "input_tokens",
+    "card_tokens",
+    "table_tokens",
+    "select_tokens",
 ]

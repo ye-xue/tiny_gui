@@ -298,6 +298,12 @@ _SELECT_EXTRA = {
     "clear_icon_size": 14,
     "icon_gap": 6,
     "empty_padding": 10,
+    # Phase 1 ComponentToken
+    "border_radius": 4,
+    "panel_border_radius": 8,
+    "arrow_size": 12,
+    "chip_radius": 4,
+    "option_group_font_size": 12,
 }
 _PICKER_EXTRA = {
     "preset_gap": 2,

@@ -12,7 +12,6 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Uni
 from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext
-from ....theme import theme_manager
 from ..._color import ColorLike
 from ..._hit_area import HIT_MIN_SIZE, expand_hit_rect
 from ..._metrics import table_metrics
@@ -262,6 +261,8 @@ class Table(
 
         # 渲染缓存
         self._body_font_cache = None  # 正文字体缓存
+        # Table ComponentToken 缓存（类型由 ThemeCacheMixin 声明：按主题 identity 分槽）
+        self._component_tokens_cache = None
         self._col_widths_dirty: bool = True  # 列宽缓存是否脏
         self._col_widths_input_w: float = 0  # 列宽计算时的容器宽度
         self._col_content_sig = None  # 内容宽度缓存签名
@@ -924,7 +925,7 @@ class Table(
         top_offset = float(metrics["expand_caret_top_offset"])
         body = self._body_clip()
         start_row, end_row = self._get_visible_row_range()
-        color = theme_manager.current_theme.text_secondary
+        color = self._tokens()["muted"]
         context.save_clip()
         context.clip_rect(clip_left, body[1], clip_right - clip_left, body[3])
         for row_idx in range(start_row, end_row + 1):

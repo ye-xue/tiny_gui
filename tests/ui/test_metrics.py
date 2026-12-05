@@ -57,6 +57,12 @@ SELECT_EXTRA = {
     "clear_icon_size": 14,
     "icon_gap": 6,
     "empty_padding": 10,
+    # Phase 1 ComponentToken：圆角 / 图标尺寸 / 分组标题字号（Alias 派生）
+    "border_radius": 4,
+    "panel_border_radius": 8,
+    "arrow_size": 12,
+    "chip_radius": 4,
+    "option_group_font_size": 12,
 }
 PICKER_EXTRA = {
     "preset_gap": 2,
@@ -359,6 +365,12 @@ class TestNavigationMetrics:
             "sort_indicator_up_ratio": 30,
             "sort_indicator_down_ratio": 70,
             "sort_indicator_number_gap": 2,
+            # Phase 1 ComponentToken：单元格 / 表头 / 表尾 / 进度 / 图片占位字号
+            "cell_font_size": 14,
+            "header_font_size": 14,
+            "summary_font_size": 14,
+            "progress_font_size": 12,
+            "image_placeholder_font_size": 10,
         }
         assert table_metrics(SMALL) == {**base, "row_height": 32, "header_height": 36}
         assert table_metrics(DEFAULT) == {**base, "row_height": 40, "header_height": 44}

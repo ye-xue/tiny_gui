@@ -10,8 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import Theme, theme_manager
-from .._component_tokens import surface_colors
-from .._metrics import card_metrics
+from .._metrics import card_metrics, card_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import CardVariant
@@ -56,7 +55,7 @@ class _CardLoadingOverlay(Component):
     def render(self, context: IGraphicsContext):
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
-            fill_color=theme_manager.current_theme.bg_container,
+            fill_color=card_tokens()["bg"],
             border_color=None,
         )
         self._skeleton.paint(context)
@@ -285,10 +284,10 @@ class Card(Component):
 
     @property
     def effective_border_radius(self) -> int:
-        """最终生效的圆角（用户值优先于表面圆角 ``theme.border_radius_lg``）。"""
+        """最终生效的圆角（用户值优先于 Card 组件 token）。"""
         if self._border_radius is not None:
             return self._border_radius
-        return theme_manager.current_theme.border_radius_lg
+        return int(card_tokens()["border_radius"])
 
     def __init__(
         self,
@@ -315,7 +314,7 @@ class Card(Component):
             variant: 卡片外观（outlined 默认画边框 / borderless 不画边框）
             padding: 内容区域内边距
             header_padding: 标题区域内边距
-            border_radius: 边框圆角半径（None 时使用表面圆角 theme.border_radius_lg）
+            border_radius: 边框圆角半径（None 时使用 Card 组件 token ``border_radius``）
             cover: 封面组件（标题上方，撑满卡片宽度）
             extra: 标题栏右侧额外内容
             actions: 底部操作区组件列表
@@ -376,6 +375,7 @@ class Card(Component):
 
     def _build(self):
         column_children: List[Component] = []
+        tokens = card_tokens()
 
         if self._cover is not None:
             column_children.append(self._cover)
@@ -383,10 +383,10 @@ class Card(Component):
         if self._title or self._subtitle or self._extra is not None:
             header_texts: List[Component] = []
             if self._title:
-                header_text = Text(text=self._title, font_size=theme_manager.current_theme.font_size_lg, strong=True)
+                header_text = Text(text=self._title, font_size=int(tokens["header_font_size"]), strong=True)
                 header_texts.append(header_text)
             if self._subtitle:
-                sub_text = Text(text=self._subtitle, font_size=theme_manager.current_theme.font_size_sm)
+                sub_text = Text(text=self._subtitle, font_size=int(tokens["subtitle_font_size"]))
                 header_texts.append(sub_text)
 
             header_body: Component = Column(children=header_texts, spacing=card_metrics()["header_gap"], padding=0)
@@ -438,7 +438,7 @@ class Card(Component):
 
         old_root = self._root
         outlined = self._variant is CardVariant.OUTLINED
-        theme = theme_manager.current_theme
+        border_width = int(tokens["border_width"]) if outlined else 0
         new_root = Container(
             child=Column(
                 children=column_children,
@@ -446,12 +446,12 @@ class Card(Component):
                 padding=0,
                 cross_axis_align="stretch",
             ),
-            color=theme.fill_quaternary if self.disabled else theme.bg_container,
+            color=tokens["disabled_bg"] if self.disabled else tokens["bg"],
             border_radius=self.effective_border_radius,
-            border_color=(theme.border_disabled if self.disabled else theme.border_secondary)
+            border_color=(tokens["disabled_border"] if self.disabled else tokens["border"])
             if outlined
             else None,
-            border_width=1 if outlined else 0,
+            border_width=border_width,
         )
         if old_root is not None and old_root in self._children:
             # 运行期重建：卸载旧 root（含 on_unmount 与绑定清理），新 root
@@ -508,10 +508,11 @@ class Card(Component):
     def _get_header_height(self) -> float:
         if not self._title and not self._subtitle:
             return 0
+        tokens = card_tokens()
         header_gap = card_metrics()["header_gap"]
-        h = theme_manager.current_theme.font_size_lg + self.effective_header_padding * 2
+        h = float(tokens["header_font_size"]) + self.effective_header_padding * 2
         if self._subtitle:
-            h += theme_manager.current_theme.font_size_sm + header_gap
+            h += float(tokens["subtitle_font_size"]) + header_gap
         return h
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -555,13 +556,13 @@ class Card(Component):
         """
         if self._root is None:
             return
-        theme = theme_manager.current_theme
+        tokens = card_tokens()
         disabled = self.disabled
-        desired_bg = theme.fill_quaternary if disabled else theme.bg_container
+        desired_bg = tokens["disabled_bg"] if disabled else tokens["bg"]
         if self._root.bg_color != desired_bg:
             self._root.bg_color = desired_bg
         if self._variant is CardVariant.OUTLINED:
-            desired_border = theme.border_disabled if disabled else theme.border_secondary
+            desired_border = tokens["disabled_border"] if disabled else tokens["border"]
             if self._root.border_color != desired_border:
                 self._root.border_color = desired_border
 
@@ -590,13 +591,13 @@ class Card(Component):
         self._root.paint(context)
 
         if hover_progress > 0.0 and self._variant is CardVariant.OUTLINED:
-            theme = theme_manager.current_theme
+            tokens = card_tokens()
             context.draw_rectangle(
                 Rect(0, 0, self.width, self.height),
                 fill_color=None,
                 border_color=lerp_color(
-                    theme.border_secondary,
-                    surface_colors(theme).border_hover,
+                    tokens["border"],
+                    tokens["border_hover"],
                     hover_progress,
                 ),
                 border_width=1,

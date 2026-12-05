@@ -14,6 +14,7 @@ import pytest
 from tiny_gui.core import Font
 from tiny_gui.libs.lru_cache import LruCache
 from tiny_gui.ui.display.virtual_table.render.theme_cache import ThemeCacheMixin
+from tiny_gui.ui.enums import ComponentSize
 
 
 class _FakeMeasureContext:
@@ -41,6 +42,9 @@ class _Host(ThemeCacheMixin):
         self._measure_context = None
         self._measure_dpi_scale = 1.0
         self._body_font_cache = None
+        # ComponentToken 缓存所需（_get_body_font 经 _tokens 读 cell_font_size）
+        self._component_tokens_cache = None
+        self._size = ComponentSize.MEDIUM
 
     # Mixin 的 _measure_text_precise 在无 context 时回退到 _measure_text
     def _measure_text(self, text):

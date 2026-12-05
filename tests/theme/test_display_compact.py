@@ -134,6 +134,11 @@ class TestNonCompactBaseline:
             # 回退首选尺寸（原组件内字面量 300×200，迁入 metrics 后基线不变）
             "preferred_width": 300,
             "preferred_height": 200,
+            # Phase 1 ComponentToken：标题 / 副标题字号、表面圆角与描边（Alias 派生）
+            "header_font_size": 16,
+            "subtitle_font_size": 12,
+            "border_radius": 8,
+            "border_width": 1,
         }
 
     def test_progress_baseline_unchanged(self, default_theme):

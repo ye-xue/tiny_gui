@@ -13,10 +13,9 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._color import ColorLike, coerce_color
-from .._component_tokens import surface_colors
 from .._empty_state import create_empty_view
 from .._focus_ring import focus_ring_bounds, paint_focus_ring, register_focusable, unregister_focusable
-from .._metrics import select_metrics
+from .._metrics import select_metrics, select_tokens
 from .._semantic_colors import resolve_color
 from ..core import BoxConstraints, Component
 from ..display import Text
@@ -210,25 +209,25 @@ class _MultiValueView(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        t = theme_manager.current_theme
+        tokens = select_tokens(self._select.size)
         font = self._font or Font(size=self._select.effective_font_size, weight=400)
         chip_padding_x = self._chip_metrics()["chip_padding_x"]
         if not self._chips and self._plus_rect is None:
             if self._select._value:
                 return
-            placeholder_color = t.text_disabled if not self._select.enabled else t.text_placeholder
+            placeholder_color = tokens["disabled_text"] if not self._select.enabled else tokens["placeholder"]
             text = self._select.placeholder
             _, text_h = context.measure_text(text, font)
             context.draw_text(text, Rect(0, (self.height - text_h) / 2, self.width, text_h), font, placeholder_color)
             return
 
         enabled = self._select.enabled
-        text_color = t.text if enabled else t.text_disabled
+        text_color = tokens["chip_text"] if enabled else tokens["disabled_text"]
         for index, (display, x, y, w, h) in enumerate(self._chips):
             context.draw_rectangle(
                 Rect(x, y, w, h),
-                fill_color=t.fill_secondary,
-                radius=t.border_radius_sm,
+                fill_color=tokens["chip_bg"],
+                radius=int(tokens["chip_radius"]),
             )
             _, text_h = context.measure_text(display, font)
             text_w = max(0.0, w - self._chip_fixed_width())
@@ -242,29 +241,31 @@ class _MultiValueView(Component):
             if enabled and index == self._close_hovered:
                 context.draw_rectangle(
                     Rect(cx - 2, cy - 2, size + 4, size + 4),
-                    # 叠在标签底色（fill_secondary）之上需要更深的填充才可见
-                    fill_color=t.fill,
+                    # 叠在标签底色之上需要更深的填充才可见
+                    fill_color=tokens["chip_close_bg"],
                     radius=int(size // 2 + 2),
                 )
             if not enabled:
-                icon_color = t.text_disabled
+                icon_color = tokens["disabled_text"]
             elif index == self._close_hovered:
-                icon_color = t.text_secondary
+                icon_color = tokens["chip_icon_active"]
             else:
-                icon_color = t.text_tertiary
+                icon_color = tokens["chip_icon"]
             ccx, ccy = cx + size / 2, cy + size / 2
             half = size / 2 - 2
             context.draw_line(ccx - half, ccy - half, ccx + half, ccy + half, icon_color, 1)
             context.draw_line(ccx + half, ccy - half, ccx - half, ccy + half, icon_color, 1)
         if self._plus_rect is not None:
             x, y, w, h = self._plus_rect
-            context.draw_rectangle(Rect(x, y, w, h), fill_color=t.fill_secondary, radius=t.border_radius_sm)
+            context.draw_rectangle(
+                Rect(x, y, w, h), fill_color=tokens["chip_bg"], radius=int(tokens["chip_radius"])
+            )
             _, text_h = context.measure_text(self._plus_text, font)
             context.draw_text(
                 self._plus_text,
                 Rect(x + 4, y + (h - text_h) / 2, w - 8, text_h),
                 font,
-                t.text_secondary,
+                tokens["chip_plus_text"],
             )
 
 
@@ -493,8 +494,8 @@ class _SelectOverlay(AnchoredPanel):
         self._option_rows = []
         self._option_texts = []
         self._option_values = []
-        theme = theme_manager.current_theme
-        font_size = select.font_size or theme.font_size_base
+        tokens = select_tokens(select.size)
+        font_size = select.effective_font_size
         item_height = select.effective_item_height
         option_metrics = select_metrics(select.size)
         option_padding_x = option_metrics["option_padding_x"]
@@ -502,7 +503,7 @@ class _SelectOverlay(AnchoredPanel):
 
         if no_match:
             no_result = Container(
-                child=Text(text="无匹配结果", font_size=font_size, color=theme_manager.current_theme.text_secondary, selectable=False),
+                child=Text(text="无匹配结果", font_size=font_size, color=tokens["empty_text"], selectable=False),
                 height=item_height,
                 color=None,
                 alignment="center_left",
@@ -516,10 +517,10 @@ class _SelectOverlay(AnchoredPanel):
                     # antd 语义：组标题用小号灰色文本（colorTextDescription），与选项明显区分
                     opt_text = Text(
                         text=opt.label,
-                        font_size=theme_manager.current_theme.font_size_sm,
+                        font_size=int(tokens["option_group_font_size"]),
                         selectable=False,
                         ellipsis=True,
-                        color=theme_manager.current_theme.text_tertiary,
+                        color=tokens["option_group_text"],
                     )
                     row_child: Component = Align(child=opt_text, alignment="center_left")
                 elif select.option_render is not None:
@@ -539,8 +540,8 @@ class _SelectOverlay(AnchoredPanel):
                     child=row_child,
                     height=item_height,
                     base_bg=self._option_base_bg(opt),
-                    surface_color=theme.bg_elevated,
-                    hover_color=theme.fill_tertiary,
+                    surface_color=tokens["dropdown_bg"],
+                    hover_color=tokens["option_hover_bg"],
                     hovered=idx == select._hovered_index,
                     # 组内子选项左侧缩进，与组标题形成层级（标题/无分组选项保持基准内边距）
                     padding=(
@@ -592,9 +593,9 @@ class _SelectOverlay(AnchoredPanel):
             ),
             # antd 语义：浮层用 colorBgElevated；表面圆角 / 阴影按「表面 8 + secondary 成组」
             # 统一（GUIDE_design §2.4，2026-12-01 视觉决策 ⑤/⑨）——描边不再承担抬升语义。
-            color=theme_manager.current_theme.bg_elevated,
+            color=tokens["dropdown_bg"],
             border_width=0,
-            border_radius=theme_manager.current_theme.border_radius_lg,
+            border_radius=int(tokens["panel_border_radius"]),
             alignment="top_left",
         )
         if old_panel is not None and old_panel in self._children:
@@ -606,15 +607,21 @@ class _SelectOverlay(AnchoredPanel):
         # 面板尺寸由 OverlayLayer 的约束决定；这里只请求下一次 layout pass
         self.request_layout()
 
-    @staticmethod
-    def _build_option_text(opt: SelectOption, font_size: int, selected: bool) -> Text:
+    def _build_option_text(self, opt: SelectOption, font_size: int, selected: bool) -> Text:
+        tokens = select_tokens(self._select.size)
+        if opt.disabled:
+            color = tokens["option_disabled_text"]
+        elif selected:
+            color = tokens["option_selected_color"]
+        else:
+            color = None
         return Text(
             text=opt.label,
             font_size=font_size,
             strong=selected,
             selectable=False,
             ellipsis=True,
-            color=theme_manager.current_theme.text_disabled if opt.disabled else None,
+            color=color,
         )
 
     def _option_bg(self, index: int, opt: SelectOption):
@@ -625,12 +632,13 @@ class _SelectOverlay(AnchoredPanel):
         """
         if opt.group_header or opt.disabled:
             return None
+        tokens = select_tokens(self._select.size)
         if self._select._is_value_selected(opt.value):
-            # 选中面统一走 primary_bg（T10 后 = AntD colorPrimaryBg）
-            return surface_colors(theme_manager.current_theme).bg
+            # 选中面统一走组件 token（默认 = AntD colorPrimaryBg）
+            return tokens["option_selected_bg"]
         if index == self._select._hovered_index:
             # antd 语义：hover 用 colorFillTertiary
-            return theme_manager.current_theme.fill_tertiary
+            return tokens["option_hover_bg"]
         return None
 
     def _option_base_bg(self, opt: SelectOption):
@@ -638,7 +646,7 @@ class _SelectOverlay(AnchoredPanel):
         if opt.group_header or opt.disabled:
             return None
         if self._select._is_value_selected(opt.value):
-            return surface_colors(theme_manager.current_theme).bg
+            return select_tokens(self._select.size)["option_selected_bg"]
         return None
 
     def refresh_hover(self, old_index: int, new_index: int):
@@ -735,7 +743,7 @@ class _SelectOverlay(AnchoredPanel):
             paint_shadow_group(
                 context,
                 Rect(0, 0, self.width, self.height),
-                float(theme_manager.current_theme.border_radius_lg),
+                float(select_tokens(self._select.size)["panel_border_radius"]),
             )
             self._dropdown_panel.paint(context)
 
@@ -1653,24 +1661,27 @@ class Select(ThemeListenerMixin):
         审计 F-SEL-06），禁用背景仍走禁用色以保留「不可交互」的可辨识性。
         """
         t = theme_manager.current_theme
-        disabled_bg = t.fill_quaternary
+        tokens = select_tokens(self.size)
+        disabled_bg = tokens["disabled_bg"]
         if self._status == ValidateStatus.ERROR:
-            return (t.bg_container if self.enabled else disabled_bg), t.error
+            return (tokens["selector_bg"] if self.enabled else disabled_bg), t.error
         if self._status == ValidateStatus.WARNING:
-            return (t.bg_container if self.enabled else disabled_bg), t.warning
+            return (tokens["selector_bg"] if self.enabled else disabled_bg), t.warning
         if not self.enabled:
-            return disabled_bg, t.border_disabled
+            return disabled_bg, tokens["disabled_border"]
         # 焦点与悬停 / 展开同用主色边框（antd focus-visible：1px primary 边框；
         # 焦点环本身由 render 绘制外扩光晕，不覆盖此边框语义）
         active = self._is_focused() or self._hovered or self._dropdown_open
-        border = self.effective_color if active else t.border
-        return t.bg_container, border
+        if active:
+            border = self.effective_color if self.color is not None else tokens["selector_border_active"]
+        else:
+            border = tokens["selector_border"]
+        return tokens["selector_bg"], border
 
     def _rebuild_trigger(self):
-        # antd 语义：suffix 图标用 colorTextQuaternary
-        t = theme_manager.current_theme
+        tokens = select_tokens(self.size)
         old_trigger = self._trigger
-        self._trigger_arrow = Down(size=12, color=t.text_quaternary)
+        self._trigger_arrow = Down(size=int(tokens["arrow_size"]), color=tokens["arrow"])
         # 箭头以旋转过渡表达展开态（审计 §2.2）；重建时按当前开合状态就位（不重播动画）
         self._trigger_arrow_view = _RotatingArrow(self._trigger_arrow, open=self._dropdown_open)
 
@@ -1679,9 +1690,9 @@ class Select(ThemeListenerMixin):
             # antd 语义：禁用时 colorTextDisabled；启用占位符时 colorTextPlaceholder
             text_color = None
             if not self.enabled:
-                text_color = t.text_disabled
+                text_color = tokens["disabled_text"]
             elif not self._selected_label:
-                text_color = t.text_placeholder
+                text_color = tokens["placeholder"]
             single_text = Text(
                 text=display_text,
                 font_size=self.effective_font_size,
@@ -1720,7 +1731,7 @@ class Select(ThemeListenerMixin):
             padding_x=trigger_metrics["padding_x"],
             bg_color=trigger_bg,
             border_color=trigger_border,
-            border_radius=t.border_radius_sm,
+            border_radius=int(tokens["border_radius"]),
         )
         if old_trigger is not None and old_trigger in self._children:
             # 运行期重建：旧 trigger 走卸载，新 trigger 立即挂载
@@ -1736,20 +1747,20 @@ class Select(ThemeListenerMixin):
         """原地同步触发器文本与颜色（悬停/主题切换不重建整棵子树）。"""
         if self._trigger is None:
             return
-        t = theme_manager.current_theme
+        tokens = select_tokens(self.size)
         if self._trigger_text is not None:
             self._trigger_text.text = self._selected_label or self._placeholder
             self._trigger_text.font_size = self.effective_font_size
             if not self.enabled:
-                self._trigger_text.color = t.text_disabled
+                self._trigger_text.color = tokens["disabled_text"]
             elif not self._selected_label:
-                self._trigger_text.color = t.text_placeholder
+                self._trigger_text.color = tokens["placeholder"]
             else:
                 self._trigger_text.color = None
         if self._multi_view is not None:
             self._multi_view.request_layout()
         if self._trigger_arrow is not None:
-            self._trigger_arrow.color = t.text_quaternary
+            self._trigger_arrow.color = tokens["arrow"]
         self._trigger.preferred_height = self.effective_height
         self._trigger.bg_color, self._trigger.border_color = self._trigger_colors()
         self._sync_status_slots()
@@ -1829,13 +1840,15 @@ class Select(ThemeListenerMixin):
         self._trigger.border_color = border
 
     def _focus_ring_color(self) -> Color:
-        """焦点环颜色：校验态用语义色，常规态用组件主色（默认 primary）。"""
+        """焦点环颜色：校验态用语义色，常规态用组件主色 token（默认 primary）。"""
         t = theme_manager.current_theme
         if self._status == ValidateStatus.ERROR:
             return t.error
         if self._status == ValidateStatus.WARNING:
             return t.warning
-        return self.effective_color
+        if self.color is not None:
+            return self.effective_color
+        return cast(Color, select_tokens(self.size)["selector_border_active"])
 
     def _on_filter_input_change(self, text: str):
         self._filter_text = text
@@ -1972,14 +1985,14 @@ class Select(ThemeListenerMixin):
         if not self._clear_icon_visible():
             return
         x, y, size = self._clear_icon_rect()
-        t = theme_manager.current_theme
+        tokens = select_tokens(self.size)
         if self._clear_hovered:
             context.draw_rectangle(
                 Rect(x - 2, y - 2, size + 4, size + 4),
-                fill_color=t.fill_tertiary,
+                fill_color=tokens["icon_hover_bg"],
                 radius=int(size // 2 + 2),
             )
-        icon_color = t.text_tertiary
+        icon_color = tokens["clear_icon"]
         cx, cy = x + size / 2, y + size / 2
         half = size / 2 - 3
         context.draw_line(cx - half, cy - half, cx + half, cy + half, icon_color, 1.5)
@@ -2247,7 +2260,7 @@ class Select(ThemeListenerMixin):
             paint_focus_ring(
                 context,
                 Rect(0, 0, self.width, self.effective_height),
-                theme_manager.current_theme.border_radius_sm,
+                int(select_tokens(self.size)["border_radius"]),
                 color=self._focus_ring_color(),
             )
         if self._trigger:

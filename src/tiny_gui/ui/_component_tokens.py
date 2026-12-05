@@ -15,7 +15,7 @@ T10 切换为 AntD map token 后，组件无需改动。角色命名按 AntD map
 
 from dataclasses import dataclass, fields, replace
 from enum import Enum
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from typing import Any, Callable, Dict, List, Optional, Type, TypeVar
 
 from ..core import Color
 from ..theme import Theme, generate_neutral_palette
@@ -111,6 +111,90 @@ class ResultColors:
     title_color: Color
 
 
+@dataclass(frozen=True)
+class InputColors:
+    """Input 静态配色（状态色由组件按 hover / focus / disabled 进度组合）。"""
+
+    bg: Color
+    text: Color
+    border: Color
+    border_hover: Color
+    border_focus: Color
+    disabled_bg: Color
+    disabled_border: Color
+    disabled_text: Color
+    placeholder: Color
+    icon: Color
+    icon_active: Color
+    icon_hover_bg: Color
+    count: Color
+    selection_bg: Color
+    cursor: Color
+    resize_handle: Color
+    addon_bg: Color
+    addon_text: Color
+    addon_disabled_text: Color
+
+
+@dataclass(frozen=True)
+class CardColors:
+    """Card 表面配色（outlined / hoverable / disabled）。"""
+
+    bg: Color
+    border: Color
+    border_hover: Color
+    disabled_bg: Color
+    disabled_border: Color
+
+
+@dataclass(frozen=True)
+class TableColors:
+    """Table 表面配色（表头 / 行状态 / 斑马纹 / 表尾）。"""
+
+    bg: Color
+    text: Color
+    header_bg: Color
+    header_color: Color
+    row_hover_bg: Color
+    row_selected_bg: Color
+    stripe_bg: Color
+    border: Color
+    summary_bg: Color
+    summary_color: Color
+    progress_track: Color
+    muted: Color
+    empty: Color
+
+
+@dataclass(frozen=True)
+class SelectColors:
+    """Select 触发器 / 下拉面板 / 选项 / 多选标签配色。"""
+
+    selector_bg: Color
+    selector_border: Color
+    selector_border_active: Color
+    disabled_bg: Color
+    disabled_border: Color
+    disabled_text: Color
+    placeholder: Color
+    arrow: Color
+    clear_icon: Color
+    icon_hover_bg: Color
+    dropdown_bg: Color
+    option_selected_bg: Color
+    option_hover_bg: Color
+    option_disabled_text: Color
+    option_group_text: Color
+    option_selected_color: Color
+    empty_text: Color
+    chip_bg: Color
+    chip_text: Color
+    chip_icon: Color
+    chip_icon_active: Color
+    chip_close_bg: Color
+    chip_plus_text: Color
+
+
 _SURFACE_ROLES = ("primary", "success", "warning", "error", "info")
 
 
@@ -124,6 +208,10 @@ COLOR_SCHEMAS: Dict[str, Dict[str, Type[Color]]] = {
     "Tag": _schema(TagColors),
     "Alert": _schema(AlertColors),
     "Result": _schema(ResultColors),
+    "Input": _schema(InputColors),
+    "Card": _schema(CardColors),
+    "Table": _schema(TableColors),
+    "Select": _schema(SelectColors),
 }
 
 _ColorsT = TypeVar("_ColorsT", ButtonColors, TagColors, AlertColors, ResultColors)
@@ -567,6 +655,112 @@ def console_colors(theme: Theme, *, dark_surface: bool = True) -> ConsoleColors:
     return ConsoleColors(text=theme.text, scrollbar=theme.fill_secondary, scrollbar_hover=theme.fill)
 
 
+def _default_input_colors(theme: Theme) -> InputColors:
+    """Input 静态配色默认值（零视觉迁移：与迁移前组件直读 Alias 的值一致）。"""
+    return InputColors(
+        bg=theme.bg_container,
+        text=theme.text,
+        border=theme.border,
+        border_hover=surface_colors(theme).border_hover,
+        border_focus=theme.primary,
+        disabled_bg=theme.fill_tertiary,
+        disabled_border=theme.border_disabled,
+        disabled_text=theme.text_disabled,
+        placeholder=theme.text_placeholder,
+        icon=theme.text_tertiary,
+        icon_active=theme.primary,
+        icon_hover_bg=theme.fill_tertiary,
+        count=theme.text_tertiary,
+        selection_bg=theme.text_selection_bg,
+        cursor=theme.primary,
+        resize_handle=theme.fill,
+        addon_bg=theme.fill_tertiary,
+        addon_text=theme.text,
+        addon_disabled_text=theme.text_disabled,
+    )
+
+
+def _default_card_colors(theme: Theme) -> CardColors:
+    """Card 表面配色默认值（零视觉迁移）。"""
+    return CardColors(
+        bg=theme.bg_container,
+        border=theme.border_secondary,
+        border_hover=surface_colors(theme).border_hover,
+        disabled_bg=theme.fill_quaternary,
+        disabled_border=theme.border_disabled,
+    )
+
+
+def _default_table_colors(theme: Theme) -> TableColors:
+    """Table 表面配色默认值（零视觉迁移）。"""
+    return TableColors(
+        bg=theme.bg_container,
+        text=theme.text,
+        header_bg=theme.fill_quaternary,
+        header_color=theme.text,
+        row_hover_bg=theme.fill_tertiary,
+        row_selected_bg=surface_colors(theme).bg,
+        stripe_bg=theme.fill_quaternary,
+        border=theme.border_secondary,
+        summary_bg=theme.fill_secondary,
+        summary_color=theme.text,
+        progress_track=theme.fill_secondary,
+        muted=theme.text_secondary,
+        empty=theme.text_tertiary,
+    )
+
+
+def _default_select_colors(theme: Theme) -> SelectColors:
+    """Select 配色默认值（零视觉迁移）。"""
+    return SelectColors(
+        selector_bg=theme.bg_container,
+        selector_border=theme.border,
+        selector_border_active=theme.primary,
+        disabled_bg=theme.fill_quaternary,
+        disabled_border=theme.border_disabled,
+        disabled_text=theme.text_disabled,
+        placeholder=theme.text_placeholder,
+        arrow=theme.text_quaternary,
+        clear_icon=theme.text_tertiary,
+        icon_hover_bg=theme.fill_tertiary,
+        dropdown_bg=theme.bg_elevated,
+        option_selected_bg=surface_colors(theme).bg,
+        option_hover_bg=theme.fill_tertiary,
+        option_disabled_text=theme.text_disabled,
+        option_group_text=theme.text_tertiary,
+        option_selected_color=theme.text,
+        empty_text=theme.text_secondary,
+        chip_bg=theme.fill_secondary,
+        chip_text=theme.text,
+        chip_icon=theme.text_tertiary,
+        chip_icon_active=theme.text_secondary,
+        chip_close_bg=theme.fill,
+        chip_plus_text=theme.text_secondary,
+    )
+
+
+#: 组件 → 颜色默认派生器（先派生、后覆盖；不在此应用 theme.components）。
+_COLOR_PREPARERS: Dict[str, Callable[[Theme], Any]] = {
+    "Input": _default_input_colors,
+    "Card": _default_card_colors,
+    "Table": _default_table_colors,
+    "Select": _default_select_colors,
+}
+
+
+def prepare_component_colors(component: str, theme: Theme) -> Dict[str, Color]:
+    """组件静态颜色 token 的默认派生（不含 ``theme.components`` 覆盖）。
+
+    状态矩阵组件（Button / Tag / Alert / Result）的颜色依赖 variant / state，
+    由各自的 resolver（``button_colors`` 等）解析，不在此返回。
+    """
+    preparer = _COLOR_PREPARERS.get(component)
+    if preparer is None:
+        return {}
+    record = preparer(theme)
+    return {field.name: getattr(record, field.name) for field in fields(record)}
+
+
 __all__ = [
     "StateColors",
     "ButtonColors",
@@ -575,6 +769,10 @@ __all__ = [
     "ResultColors",
     "SurfaceColors",
     "ConsoleColors",
+    "InputColors",
+    "CardColors",
+    "TableColors",
+    "SelectColors",
     "COLOR_SCHEMAS",
     "button_colors",
     "tag_colors",
@@ -584,4 +782,5 @@ __all__ = [
     "console_colors",
     "surface_colors",
     "chart_colors",
+    "prepare_component_colors",
 ]

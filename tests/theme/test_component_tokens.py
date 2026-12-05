@@ -190,9 +190,24 @@ def test_invalid_state_raises():
 
 
 def test_color_schemas_cover_component_fields():
-    assert set(COLOR_SCHEMAS) == {"Button", "Tag", "Alert", "Result"}
+    assert set(COLOR_SCHEMAS) == {
+        "Button",
+        "Tag",
+        "Alert",
+        "Result",
+        "Input",
+        "Card",
+        "Table",
+        "Select",
+    }
     assert set(COLOR_SCHEMAS["Button"]) == {f.name for f in fields(ButtonColors)}
     assert set(COLOR_SCHEMAS["Tag"]) == {f.name for f in fields(TagColors)}
     assert set(COLOR_SCHEMAS["Alert"]) == {f.name for f in fields(AlertColors)}
     assert set(COLOR_SCHEMAS["Result"]) == {f.name for f in fields(ResultColors)}
+    from tiny_gui.ui._component_tokens import CardColors, InputColors, SelectColors, TableColors
+
+    assert set(COLOR_SCHEMAS["Input"]) == {f.name for f in fields(InputColors)}
+    assert set(COLOR_SCHEMAS["Card"]) == {f.name for f in fields(CardColors)}
+    assert set(COLOR_SCHEMAS["Table"]) == {f.name for f in fields(TableColors)}
+    assert set(COLOR_SCHEMAS["Select"]) == {f.name for f in fields(SelectColors)}
     assert all(isinstance(schema, dict) and schema for schema in COLOR_SCHEMAS.values())

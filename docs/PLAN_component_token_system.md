@@ -161,6 +161,22 @@ Button("提交", style=ButtonStyle(padding_x=20, bg=TokenRef("primary")))
 
 ### Phase 1 — ComponentToken 基础 + 试点（约 1 周）
 
+> **状态：已完成（2026-12-05）。** 落地内容：新增 `ui/_token_meta.py`（`TokenMeta` +
+> `TOKEN_META`，pilot 全量登记 + `public` 标注）；`_build(theme)` 补齐 pilot 的圆角 / 字号
+> 派生，`prepare_component_colors()` 派生 Input / Card / Table / Select 静态颜色
+> （默认值 = 迁移前直读 Alias 的值，零视觉迁移）；`_table` 拆为
+> `build_component_tokens()` + `apply_component_overrides()` 单一合并入口，并新增
+> `resolve_component_tokens()` / `button_tokens()` / `input_tokens()` / `card_tokens()` /
+> `table_tokens()` / `select_tokens()`；5 个试点组件改为读 component token，Table 的
+> ComponentToken 按主题 identity 缓存；回归 / 覆盖 / 主题 / compact / 状态用例见
+> [tests/theme/test_component_tokens_phase1.py](../tests/theme/test_component_tokens_phase1.py)
+> （103 例），机制说明见
+> [GUIDE_implementation_patterns.md §6.4.1](GUIDE_implementation_patterns.md#641-componenttoken-层与-pilot-公开子集phase-1)。
+>
+> 实际 pilot public 子集：Button 12 色 + 8 几何/字号；Input 19 色 + control/input 几何；
+> Card 5 色 + 9 几何 / 2 字号；Table 13 色 + 9 几何 / 3 字号；Select 23 色 + 17 几何 / 2 字号。
+> Button / Tag / Alert / Result 的状态矩阵颜色仍由专用 resolver 解析（variant / state 维度）。
+
 **试点组件**：Button、Input、Table、Card、Select。
 
 | # | 任务 | 说明 |

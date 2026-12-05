@@ -177,7 +177,7 @@ class VirtualTableSelectionMixin:
         row_data = self._get_row_data(row_idx)
         style = config.resolve_style(row_idx, row_data)
         raw_color = style.get("color")
-        color = Color.from_hex(raw_color) if raw_color else theme_manager.current_theme.text
+        color = Color.from_hex(raw_color) if raw_color else self._tokens()["text"]
         font = self._get_body_font()
         if config.selection_type:
             self._render_selection_cell(context, row_idx, cx, row_y, col_width, cell_height)
@@ -234,7 +234,7 @@ class VirtualTableSelectionMixin:
             box_x = cx + (col_width - size) / 2
             box_y = row_y + (cell_height - size) / 2
             theme = theme_manager.current_theme
-            border_color = theme.text_disabled if disabled else theme.border_secondary
+            border_color = theme.text_disabled if disabled else self._tokens()["border"]
             context.draw_rectangle(
                 Rect(box_x, box_y, size, size),
                 fill_color=None,
@@ -273,14 +273,15 @@ class VirtualTableSelectionMixin:
         disabled: bool = False,
     ):
         theme = theme_manager.current_theme
+        table_border = self._tokens()["border"]
         if disabled:
             fill_color = theme.fill_tertiary
-            border_color = theme.border_secondary
+            border_color = table_border
             mark_color = theme.text_disabled
             active_fill = fill_color
         else:
             fill_color = theme.white
-            border_color = theme.border_secondary
+            border_color = table_border
             mark_color = theme.white
             active_fill = theme.primary
 
@@ -369,7 +370,7 @@ class VirtualTableSelectionMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = header_y + (row_height - box_size) / 2
 
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = self._tokens()["border"]
         primary_color = theme_manager.current_theme.primary
         white_color = theme_manager.current_theme.white
         radius = theme_manager.current_theme.border_radius_sm

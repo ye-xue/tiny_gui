@@ -6,7 +6,6 @@ from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import theme_manager
-from ...._component_tokens import surface_colors
 from ...._empty_state import (
     EMPTY_DESCRIPTION,
     EMPTY_GRAPHIC,
@@ -1470,9 +1469,10 @@ class VirtualTableRenderMixin:
         )
         self._render_summary_background(context, summary_y)
 
-        font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
-        text_color = theme_manager.current_theme.text
-        border_color = theme_manager.current_theme.border_secondary
+        tokens = self._tokens()
+        font = Font(size=int(tokens["summary_font_size"]), weight=600)
+        text_color = tokens["summary_color"]
+        border_color = tokens["border"]
         cells_config = self._summary_config.get("cells", {})
         auto_sum = self._summary_config.get("auto_sum", False)
 
@@ -1509,10 +1509,10 @@ class VirtualTableRenderMixin:
         ``fill_secondary``（不再用页面级 ``bg_layout``）。
         """
         summary_rect = Rect(0, summary_y, self.width, self._summary_height)
-        bg_color = theme_manager.current_theme.fill_secondary
+        bg_color = self._tokens()["summary_bg"]
         context.draw_rectangle(summary_rect, fill_color=bg_color)
 
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = self._tokens()["border"]
         context.draw_line(0, summary_y, self.width, summary_y, border_color, 1)
 
     def _get_summary_cell_text(self: "VirtualTableHost", col: TableColumn, cell_config: Dict, auto_sum: bool) -> str:
@@ -1554,11 +1554,12 @@ class VirtualTableRenderMixin:
         text_offset = self._align_text_offset(align, content_w, est_text_w)
 
         text_x = cx + padding + text_offset
+        summary_font_size = float(self._tokens()["summary_font_size"])
         cell_rect = Rect(
             text_x,
-            summary_y + (self._summary_height - theme_manager.current_theme.font_size_base) / 2,
+            summary_y + (self._summary_height - summary_font_size) / 2,
             max(1, content_w),
-            theme_manager.current_theme.font_size_base,
+            summary_font_size,
         )
 
         actual_text_color = text_color
@@ -1659,7 +1660,7 @@ class VirtualTableRenderMixin:
         context.restore_clip()
 
         # 冻结列右侧分割线
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = self._tokens()["border"]
         context.draw_line(frozen_width, 0, frozen_width, self.height, border_color, 2)
 
         # 焦点框 / 编辑器：按统一列坐标定位（VT5），并裁剪到各自所属的冻结 / 滚动区域，
@@ -1726,7 +1727,7 @@ class VirtualTableRenderMixin:
             context.restore_clip()
         context.restore_clip()
 
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = self._tokens()["border"]
         context.draw_line(x0, 0, x0, self.height, border_color, 2)
 
     def _render_header(
@@ -1743,18 +1744,18 @@ class VirtualTableRenderMixin:
         - 上层：分组标题
         - 下层：各列标题
         """
-        # 表头底色须比 border_secondary 更浅，否则与边框线同值导致表头分割线不可见
-        # （对齐 antd Table headerBg = colorFillAlter ≈ colorFillQuaternary）
-        header_bg_color = theme_manager.current_theme.fill_quaternary
+        # 表头底色走 Table 组件 token（默认 = colorFillQuaternary）
+        header_bg_color = self._tokens()["header_bg"]
         # 表头背景宽度需覆盖所有列（水平滚动时背景应填充所有列区域）
         total_cols_width = sum(col_widths)
         header_bg_width = max(self.width, total_cols_width)
         header_rect = Rect(offset_x, 0, header_bg_width, self._header_height)
         context.draw_rectangle(header_rect, fill_color=header_bg_color)
 
-        font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
-        text_color = theme_manager.current_theme.text
-        border_color = theme_manager.current_theme.border_secondary
+        tokens = self._tokens()
+        font = Font(size=int(tokens["header_font_size"]), weight=600)
+        text_color = tokens["header_color"]
+        border_color = tokens["border"]
 
         if end_col is None:
             end_col = len(self._columns)
@@ -1795,12 +1796,13 @@ class VirtualTableRenderMixin:
                 min_idx = min(col_indices)
                 max_idx = max(col_indices)
                 span_width = sum(col_widths[i] for i in range(min_idx, max_idx + 1) if i < len(col_widths))
-                # 绘制分组标题（居中）
+                # 绘制分组标题（居中；字号走 header_font_size token）
+                group_font_size = float(self._tokens()["header_font_size"])
                 cell_rect = Rect(
                     cx + header_padding,
-                    group_row_y + (level_height - theme_manager.current_theme.font_size_base) / 2,
+                    group_row_y + (level_height - group_font_size) / 2,
                     span_width - header_padding * 2,
-                    theme_manager.current_theme.font_size_base,
+                    group_font_size,
                 )
                 context.draw_text(title, cell_rect, font, text_color)
                 # 分组底部边框
@@ -1952,11 +1954,12 @@ class VirtualTableRenderMixin:
         # 表头文字左内边距 / 右侧省略号+排序指示器预留统一走 metrics（P2-1/P2-2）。
         header_metrics = table_metrics()
         trailing = float(header_metrics["ellipsis_reserve"])
+        header_font_size = float(self._tokens()["header_font_size"])
         cell_rect = Rect(
             cx + float(header_metrics["header_padding_x"]),
-            header_y + (row_height - theme_manager.current_theme.font_size_base) / 2,
+            header_y + (row_height - header_font_size) / 2,
             col_width - trailing,
-            theme_manager.current_theme.font_size_base,
+            header_font_size,
         )
         context.draw_text(title_text, cell_rect, font, text_color)
 
@@ -2048,7 +2051,7 @@ class VirtualTableRenderMixin:
     ):
         """渲染数据行（P0 优化：缓存 Font/Color，避免每帧重复创建）"""
         font = self._get_body_font()
-        text_color = theme_manager.current_theme.text
+        text_color = self._tokens()["text"]
 
         start_row, end_row = self._get_visible_row_range()
         total = self._get_total_row_count()
@@ -2119,7 +2122,7 @@ class VirtualTableRenderMixin:
                             font.size,
                         ),
                         font,
-                        theme_manager.current_theme.text_tertiary,
+                        self._tokens()["empty"],
                     )
                 else:
                     self._render_cell(
@@ -2135,15 +2138,13 @@ class VirtualTableRenderMixin:
         row_selected = self._row_selection is not None and key in self._selected_keys
 
         # 选中优先于悬停；悬停须与斑马纹可区分（斑马纹用更弱一档的填充）
+        tokens = self._tokens()
         if row_selected:
-            sel_color = surface_colors(theme_manager.current_theme).bg
-            context.draw_rectangle(row_rect, fill_color=sel_color)
+            context.draw_rectangle(row_rect, fill_color=tokens["row_selected_bg"])
         elif not self.disabled and row_idx == self._hovered_row:
-            hover_color = theme_manager.current_theme.fill_tertiary
-            context.draw_rectangle(row_rect, fill_color=hover_color)
+            context.draw_rectangle(row_rect, fill_color=tokens["row_hover_bg"])
         elif self._stripe and row_idx % 2 == 1:
-            stripe_color = theme_manager.current_theme.fill_quaternary
-            context.draw_rectangle(row_rect, fill_color=stripe_color)
+            context.draw_rectangle(row_rect, fill_color=tokens["stripe_bg"])
 
         # row_class_name 样式覆盖（当前支持 bg_color；选中行保持选中色优先）
         if not row_selected:
@@ -2170,7 +2171,7 @@ class VirtualTableRenderMixin:
         if self._error and not self._loading:
             context.save_clip()
             context.clip_rect(*body)
-            context.draw_rectangle(Rect(*body), fill_color=theme_manager.current_theme.bg_container)
+            context.draw_rectangle(Rect(*body), fill_color=self._tokens()["bg"])
             context.restore_clip()
         context.save_clip()
         context.clip_rect(*body)
@@ -2330,7 +2331,7 @@ class VirtualTableRenderMixin:
 
     def _render_borders(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = self._tokens()["border"]
 
         # 外边框
         context.draw_rectangle(

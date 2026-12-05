@@ -437,8 +437,8 @@ class VirtualTableEditMixin:
         if self._editing_cell is None:
             return
 
-        # 编辑框背景
-        edit_bg = theme_manager.current_theme.bg_container
+        # 编辑框背景（表内容器表面 token）
+        edit_bg = self._tokens()["bg"]
         context.draw_rectangle(Rect(cx, row_y, col_width, row_height), fill_color=edit_bg)
 
         # 编辑框边框（蓝色聚焦）

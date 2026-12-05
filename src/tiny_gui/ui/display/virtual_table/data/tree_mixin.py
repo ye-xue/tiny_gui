@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Set, Tupl
 
 from .....core import Color, Font
 from .....platform.rendering import IGraphicsContext
-from .....theme import theme_manager
 from ...._metrics import table_metrics
 from ..interaction.edit_mixin import VirtualTableEditMixin
 from ..interaction.events_mixin import VirtualTableEventsMixin
@@ -666,7 +665,7 @@ class VirtualTableTreeMixin:
         self: "VirtualTableHost", context: IGraphicsContext, x: float, row_y: float, cell_height: float, expanded: bool
     ):
         size = float(table_metrics()["expand_icon_size"])
-        color = theme_manager.current_theme.text_tertiary
+        color = self._tokens()["empty"]
         cy = row_y + cell_height / 2
         cx = x + size / 2
         if expanded:
