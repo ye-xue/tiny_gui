@@ -504,13 +504,13 @@ tokens = select_tokens(self.size)      # 默认 → theme.components（只读 Ma
 radius = int(tokens["border_radius"])
 bg = tokens["option_selected_bg"]      # Color
 
-# 通用入口（Phase 3 实例 tokens 会在此之上再合并）
+# 通用入口（任意组件名 + size）
 resolved = resolve_component_tokens("Table", self.size)
 ```
 
 - **先派生、后覆盖**：`build_component_tokens()` 纯派生（不含 `theme.components`），
   `apply_component_overrides()` 只做最终值 merge，不重算依赖 token。
-- **优先级**：显式实例参数 > `theme.components[组件]` > 派生默认（实例 `tokens=` 留给 Phase 3）。
+- **优先级**：显式实例参数 > `theme.components[组件]` > 派生默认。
 - **状态矩阵组件**（Button / Tag / Alert / Result）的颜色依赖 variant / state，仍由
   `button_colors()` 等 resolver 解析；`resolve_component_tokens()` 返回它们的几何 token。
 - **迁移期**：`TOKEN_META` 的 `public=False` 只作标注，校验器仍接受 schema 全量 key；

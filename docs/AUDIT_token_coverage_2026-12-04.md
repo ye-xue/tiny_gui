@@ -375,7 +375,7 @@ metrics schema 本身质量较好：
 
 ---
 
-> 分阶段实施计划（Phase 0–4、试点 token 清单、`tokens=`/`TokenRef` 设计）见 [PLAN_component_token_system.md](PLAN_component_token_system.md)。
+> 分阶段实施计划（Phase 0–3、试点 token 清单；实例级 `tokens=` 已移出计划）见 [PLAN_component_token_system.md](PLAN_component_token_system.md)。
 
 ## 七、对 `tokens=` / `style` API 的含义
 

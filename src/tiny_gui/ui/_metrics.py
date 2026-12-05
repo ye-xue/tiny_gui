@@ -2322,8 +2322,7 @@ def resolve_component_tokens(
 ) -> Mapping[str, Any]:
     """组件最终 token（默认 → ``theme.components``），只读映射。
 
-    Phase 3 的实例级 ``tokens=`` 会在此之上再合并；Phase 2 只到
-    ``theme.components`` 层。结果按 ``(theme identity, component, size)`` 缓存，
+    不合并实例级覆盖；结果按 ``(theme identity, component, size)`` 缓存，
     主题切换 / compact 后自动重建（值中保留 theme 引用，避免 id 复用）。
     """
     resolved_theme = theme if theme is not None else theme_manager.current_theme
