@@ -69,20 +69,8 @@ class Calendar(ThemeListenerMixin):
         if min_date is not None and max_date is not None and min_date > max_date:
             raise ValueError("min_date must be <= max_date")
         super().__init__(key=key)
-        metrics = date_panel_metrics()
-        self._width = metrics["width"]
-        self._pad_x = metrics["pad_x"]
-        self._pad_y = metrics["pad_y"]
-        self._header_h = metrics["header_height"]
-        self._header_pad = metrics["header_pad"]
-        self._weekday_h = metrics["weekday_height"]
-        self._cell_w = metrics["cell_width"]
-        self._cell_h = metrics["cell_height"]
-        self._cell_size = metrics["cell_size"]
-        self._cell_radius = metrics["cell_radius"]
-        self._mode_cell_h = metrics["mode_cell_height"]
-        self._nav_size = metrics["nav_size"]
-        self._nav_icon_size = metrics["nav_icon_size"]
+        # 面板几何：构造时读一次，主题切换时重新读并写回子组件（不冻结快照）
+        self._read_metrics()
 
         t = theme_manager.current_theme
         self._font_size = t.font_size_base
@@ -111,7 +99,18 @@ class Calendar(ThemeListenerMixin):
         self._cell_index: Dict[date, int] = {}
         self._year_cells: List[int] = []
 
-        self._title_date, self._title_year_label, self._title_month_label = self._make_date_title()
+        self._title_year_button, self._title_year_label = self._make_title_button(
+            "", self._open_year_view
+        )
+        self._title_month_button, self._title_month_label = self._make_title_button(
+            "", self._open_month_view
+        )
+        self._title_date = Row(
+            children=[self._title_year_button, self._title_month_button],
+            spacing=self._title_gap,
+            padding=0,
+            main_axis_size="min",
+        )
         self._title_month, self._title_month_label_single = self._make_title_button(
             "", self._open_year_view
         )
@@ -163,7 +162,6 @@ class Calendar(ThemeListenerMixin):
             self._cell_texts.append(cell_text)
             self.add_child(cell)
 
-        self._mode_cell_w = (self._width - 2 * self._pad_x) // 3
         self._month_cells: List[Container] = []
         self._month_texts: List[Text] = []
         self._year_cells_ui: List[Container] = []
@@ -202,27 +200,61 @@ class Calendar(ThemeListenerMixin):
         self._sync_visibility()
         self._refresh()
 
-    # ==================== 标题 / 导航构建 ====================
+    # ==================== 度量同步（构造 / 主题切换） ====================
 
-    def _make_date_title(self) -> Tuple[Row, Text, Text]:
-        year_btn, year_label = self._make_title_button("", self._open_year_view)
-        month_btn, month_label = self._make_title_button("", self._open_month_view)
-        row = Row(
-            children=[year_btn, month_btn],
-            spacing=date_panel_metrics()["title_gap"],
-            padding=0,
-            main_axis_size="min",
-        )
-        return row, year_label, month_label
+    def _read_metrics(self) -> None:
+        """读取面板几何（构造与主题切换共用；禁止构造后冻结主题值）。"""
+        metrics = date_panel_metrics()
+        self._width = metrics["width"]
+        self._pad_x = metrics["pad_x"]
+        self._pad_y = metrics["pad_y"]
+        self._header_h = metrics["header_height"]
+        self._header_pad = metrics["header_pad"]
+        self._weekday_h = metrics["weekday_height"]
+        self._cell_w = metrics["cell_width"]
+        self._cell_h = metrics["cell_height"]
+        self._cell_size = metrics["cell_size"]
+        self._cell_radius = metrics["cell_radius"]
+        self._mode_cell_h = metrics["mode_cell_height"]
+        self._nav_size = metrics["nav_size"]
+        self._nav_icon_size = metrics["nav_icon_size"]
+        self._title_gap = metrics["title_gap"]
+        self._title_padding_x = metrics["title_padding_x"]
+        self._mode_cell_w = (self._width - 2 * self._pad_x) // 3
+
+    def _sync_geometry(self) -> None:
+        """把最新度量写回已创建的子组件（主题 / compact / 组件覆盖切换后生效）。"""
+        self._title_date.spacing = self._title_gap
+        for button in (self._title_year_button, self._title_month_button, self._title_month):
+            button.padding = (self._title_padding_x, 0, self._title_padding_x, 0)
+        for cell in self._cells:
+            cell.preferred_width = float(self._cell_size)
+            cell.preferred_height = float(self._cell_size)
+            cell.border_radius = self._cell_radius
+        for cell in (*self._month_cells, *self._year_cells_ui):
+            cell.preferred_width = float(self._mode_cell_w)
+            cell.preferred_height = float(self._mode_cell_h)
+            cell.border_radius = self._cell_radius
+        for button in (self._nav_super_prev, self._nav_prev, self._nav_next, self._nav_super_next):
+            button.preferred_width = float(self._nav_size)
+            button.preferred_height = float(self._nav_size)
+        for icon in (
+            self._nav_super_prev_icon,
+            self._nav_prev_icon,
+            self._nav_next_icon,
+            self._nav_super_next_icon,
+        ):
+            icon.size = float(self._nav_icon_size)
+
+    # ==================== 标题 / 导航构建 ====================
 
     def _make_title_button(self, text: str, handler: Callable[[Event], None]) -> Tuple[Container, Text]:
         t = theme_manager.current_theme
         label = Text(text=text, font_size=self._font_size, color=t.text, selectable=False)
-        title_padding_x = date_panel_metrics()["title_padding_x"]
         button = Container(
             child=label,
             height=24,
-            padding=(title_padding_x, 0, title_padding_x, 0),
+            padding=(self._title_padding_x, 0, self._title_padding_x, 0),
             alignment="center",
             on_click=handler if self._view_mode_switch else None,
         )
@@ -728,6 +760,9 @@ class Calendar(ThemeListenerMixin):
 
     def _on_theme_changed(self, theme_name: str):
         t = theme_manager.current_theme
+        # 几何与字号都重读：主题 / compact / 组件覆盖切换后存活实例不得保留首帧快照
+        self._read_metrics()
+        self._sync_geometry()
         self._font_size = t.font_size_base
         for label in (self._title_year_label, self._title_month_label, self._title_month_label_single):
             label.font_size = self._font_size

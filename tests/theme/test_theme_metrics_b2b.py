@@ -138,10 +138,11 @@ class TestMetricsDefaults:
         notification = notification_metrics()
         assert (
             notification["padding_top"],
-            notification["padding_right"],
             notification["padding_bottom"],
             notification["padding_left"],
-        ) == (14, 26, 14, 13)
+        ) == (14, 14, 13)
+        # padding_right 是废弃别名（组件从未读取）；规范 key 为 group_right。
+        assert "padding_right" not in notification
         assert (notification["icon_size"], notification["close_size"]) == (24, 16)
         assert (notification["group_left"], notification["group_right"]) == (13, 26)
         assert (notification["desc_gap"], notification["close_inset"]) == (6, 15)

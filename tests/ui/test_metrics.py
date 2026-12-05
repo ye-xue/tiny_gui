@@ -131,7 +131,6 @@ DRAWER_EXTRA = {
 }
 NOTIFICATION_EXTRA = {
     "padding_top": 14,
-    "padding_right": 26,
     "padding_bottom": 14,
     "padding_left": 13,
     "icon_size": 24,

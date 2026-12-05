@@ -237,7 +237,7 @@ class Segmented(FocusableMixin, Component):
             else:
                 label_widget = Text(
                     text=str(option.label),
-                    font_size=control_metrics(self._size)["font_size"],
+                    font_size=control_metrics(self._size, component="Segmented")["font_size"],
                     color=t.text_secondary,
                 )
             icon_widget = option.icon
@@ -250,7 +250,7 @@ class Segmented(FocusableMixin, Component):
 
     def _apply_colors(self) -> None:
         t = theme_manager.current_theme
-        font_size = control_metrics(self._size)["font_size"]
+        font_size = control_metrics(self._size, component="Segmented")["font_size"]
         selected_index = self._index_of(self._value)
         for index, entry in enumerate(self._items):
             option: SegmentedOption = entry["option"]

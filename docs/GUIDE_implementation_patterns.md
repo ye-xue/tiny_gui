@@ -453,6 +453,37 @@ SeedTokens(
 - 未知组件 / key / 类型抛 `ValueError`；校验由 `theme_manager.set_component_validator`
   （`ui/__init__.py` 注册）与 resolver / metrics 兜底共同完成。
 
+**多 schema 组件（Phase 0）**：`components` 的 key 是**消费该 schema 的组件名**。
+`COMPONENT_METRICS_SCHEMAS` 登记每个组件实际读取的 schema 并集，校验器按并集放行；
+组件消费时 `_table(schema, component)` 只合并本 schema 的 key，因此一份覆盖会落到
+组件真正读取的每个 schema（例：`Button.loading_gap` 落 `button`，`Button.height` 落 `control`）：
+
+| 组件 | 覆盖名 | 可覆盖 schema（并集） |
+|:---|:---|:---|
+| Button | `Button` | `control` + `button`（`loading_gap` / `loading_icon_size`） |
+| Segmented | `Segmented` | `segmented` + `control`（`font_size` 走 control） |
+| TreeSelect | `TreeSelect` | `tree_select` + `control`（触发器 `height` / `font_size` / `padding_x`） |
+| Console | `Console` | `console` + `control`（「跳到最新」按钮几何） |
+| Skeleton | `Skeleton` | `skeleton` + `control`（SkeletonButton / SkeletonInput 高度） |
+
+**没有独立 schema 的公开组件名**（Phase 0.2）：校验器给出明确替代入口，不静默接受
+无效覆盖；`COMPONENT_METRICS_ALIASES` / `COMPONENT_METRICS_PENDING` 是唯一清单。
+
+| components 中写的名字 | 行为 | 应写 |
+|:---|:---|:---|
+| `CheckboxGroup` / `RadioGroup` / `RadioButton` | 复用父组件 metrics | `Checkbox` / `Radio` |
+| `CheckableTag` | 复用 Tag 颜色 / metrics | `Tag` |
+| `Spin` | 复用 Loading 的 `gap` | `Loading`（`size` / `color` 仍用实例参数） |
+| `StatisticCountdown` | 复用 Statistic metrics | `Statistic` |
+| `RangePicker` | 复用 DatePicker 的 picker schema | `DatePicker` |
+| `Form` / `FormItem` / `FormList` / `Image` / `PreviewGroup` / `Svg` / `SimpleLoading` / `DotLoading` / `ModalMask` / `Fullscreen` | 暂无组件级 schema（Phase 2.4 补） | 实例参数或全局 Alias（错误信息给出具体入口） |
+
+- `InputNumber` 自己的 schema 只有 `stepper_width`；`height` / `font_size` / `padding_x`
+  等控件几何由内部 `Input` 提供，写 `components={"Input": {...}}`（写 `InputNumber.height`
+  会得到指向 `Input` 的错误提示）。
+- `Notification.padding_right` 已废弃为 `group_right` 的别名（组件一直只读 `group_right`）；
+  新代码只写 `group_right`，旧配置仍可用。
+
 ### 6.5 语义色使用纪律
 
 语义色**只表达状态与意图**，不做装饰性着色：

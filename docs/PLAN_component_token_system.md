@@ -143,6 +143,14 @@ Button("提交", style=ButtonStyle(padding_x=20, bg=TokenRef("primary")))
 
 ### Phase 0 — 正确性收口（1–2 天）
 
+> **状态：已完成（2026-12-05）。** 落地内容：`COMPONENT_METRICS_SCHEMAS` 多 schema 并集校验
+> （Button / Segmented / TreeSelect / Console / Skeleton 的 `control_metrics()` 改为传自己的
+> `component=`）；`COMPONENT_METRICS_ALIASES` / `COMPONENT_METRICS_PENDING` 让 17 个公开名字
+> 给出明确父名或待补入口；`notification.padding_right` 废弃为 `group_right` 别名（无死 key）；
+> Button / Calendar 面板 / TimePanel 改为逐轮读 metrics（构造期快照消除）；
+> 回归用例见 [tests/theme/test_component_override_consistency.py](../tests/theme/test_component_override_consistency.py)，
+> 组件覆盖名对照表见 [GUIDE_implementation_patterns.md §6.4](GUIDE_implementation_patterns.md#64-组件-token-命名与覆盖)。
+
 | # | 任务 | 文件 | 验收 |
 |:--|:---|:---|:---|
 | 0.1 | 修多 schema 组件的校验/消费映射 | `_component_overrides.py` / `_metrics.py` / 组件 | Button 允许 `loading_gap`/`loading_icon_size`；Segmented/TreeSelect/Console/Skeleton 的 `control_metrics()` 传自己的 `component=`；InputNumber/RangePicker 的别名行为写清 |

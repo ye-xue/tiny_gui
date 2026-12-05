@@ -856,7 +856,7 @@ class TreeSelect(ThemeListenerMixin):
         t = theme_manager.current_theme
         from .._metrics import control_metrics
 
-        metrics = control_metrics(self._size)
+        metrics = control_metrics(self._size, component="TreeSelect")
         if (self._multiple or self._checkable) and self._value:
             keys = list(self._value)
             for index, key in enumerate(keys):
@@ -917,12 +917,15 @@ class TreeSelect(ThemeListenerMixin):
         from .._metrics import control_metrics
 
         trigger_metrics = tree_select_metrics()
-        return (float(trigger_metrics["trigger_width"]), float(control_metrics(self._size)["height"]))
+        return (
+            float(trigger_metrics["trigger_width"]),
+            float(control_metrics(self._size, component="TreeSelect")["height"]),
+        )
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         from .._metrics import control_metrics
 
-        metrics = control_metrics(self._size)
+        metrics = control_metrics(self._size, component="TreeSelect")
         trigger_metrics = tree_select_metrics()
         icon_size = float(trigger_metrics["icon_size"])
         icon_gap = float(trigger_metrics["icon_gap"])

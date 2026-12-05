@@ -252,7 +252,9 @@ class Button(FocusableMixin, Component):
         if self._loading_icon is None:
             from ..feedback.loading import Spin
 
-            icon = Spin(size=self._loading_icon_size)
+            # 图标尺寸在创建时读 token；存活期几何由 layout 的 tight 约束逐轮重读
+            # （主题 / compact / 组件覆盖切换后不冻结，AGENTS §6）。
+            icon = Spin(size=int(button_metrics()["loading_icon_size"]))
             self._loading_icon = icon
             self.add_child(icon)
         return self._loading_icon
@@ -434,10 +436,6 @@ class Button(FocusableMixin, Component):
             on_click: 点击回调函数（接收 Event）
         """
         super().__init__(on_click=on_click, **kwargs)
-        metrics = button_metrics()
-        self._icon_gap = int(metrics["icon_gap"])
-        self._loading_gap = int(metrics["loading_gap"])
-        self._loading_icon_size = int(metrics["loading_icon_size"])
 
         # 纯内部状态（无 property）
         self._pressed = False
@@ -596,9 +594,11 @@ class Button(FocusableMixin, Component):
 
         extra = 0
         if self._loading:
-            extra = self._loading_icon_size + self._loading_gap
+            # icon/loading 间距在每次测量 / 布局时读 token（不在构造期快照）
+            metrics = button_metrics()
+            extra = int(metrics["loading_icon_size"]) + int(metrics["loading_gap"])
         elif self._icon is not None:
-            extra = self._icon_size()[0] + self._icon_gap
+            extra = self._icon_size()[0] + int(button_metrics()["icon_gap"])
         if self.shape is ButtonShape.CIRCLE:
             size = self.effective_height
             return (size, size)
@@ -668,15 +668,17 @@ class Button(FocusableMixin, Component):
 
         if self._loading:
             icon = self._ensure_loading_icon()
-            icon_size = self._loading_icon_size
-            composite = icon_size + self._loading_gap + self._text_size[0]
+            # loading 图标尺寸 / 间距逐轮读 token（存活实例随主题 / 覆盖刷新）
+            metrics = button_metrics()
+            icon_size = int(metrics["loading_icon_size"])
+            composite = icon_size + int(metrics["loading_gap"]) + self._text_size[0]
             icon_x = max(0.0, (self.width - composite) / 2)
             icon_y = (self.height - icon_size) / 2
             icon.layout(BoxConstraints.tight(icon_size, icon_size))
             icon.set_bounds_internal(icon_x, icon_y, icon_size, icon_size)
         elif self._icon is not None:
             icon_w, icon_h = self._icon_size()
-            composite = icon_w + self._icon_gap + self._text_size[0]
+            composite = icon_w + int(button_metrics()["icon_gap"]) + self._text_size[0]
             icon_x = max(0.0, (self.width - composite) / 2)
             icon_y = (self.height - icon_h) / 2
             self._icon.layout(BoxConstraints.tight(float(icon_w), float(icon_h)))
@@ -769,9 +771,12 @@ class Button(FocusableMixin, Component):
         # ✅ 绘制文本（居中；loading 指示器 / icon 与文本组成整体居中）
         if self._loading:
             loading_progress = max(0.0, min(1.0, self._loading_motion.value))
-            lead_w = (self._loading_icon_size + self._loading_gap) * loading_progress
+            metrics = button_metrics()
+            lead_w = (
+                int(metrics["loading_icon_size"]) + int(metrics["loading_gap"])
+            ) * loading_progress
         elif self._icon is not None:
-            lead_w = self._icon_size()[0] + self._icon_gap
+            lead_w = self._icon_size()[0] + int(button_metrics()["icon_gap"])
         else:
             lead_w = 0
         content_width = text_width + lead_w

@@ -401,8 +401,9 @@ class _JumpToLatestButton(FocusableMixin, Component):
     滚动且内容溢出时显示，点击后回到底部并恢复自动滚动（见
     :meth:`Console._sync_jump_button_visibility`）。
 
-    - 几何：高度取小档控件 ``control_metrics(ComponentSize.SMALL)["height"]``
-      （主题 token，compact 自动收缩），宽度 = 文案实测宽 + 左右控件内边距；
+    - 几何：高度取小档控件 ``control_metrics(ComponentSize.SMALL, component="Console")["height"]``
+      （主题 token，compact 自动收缩；``components={"Console": {...}}`` 覆盖生效），
+      宽度 = 文案实测宽 + 左右控件内边距；
       圆角取高度一半（胶囊）。不占 Console 内容布局空间——Console 在
       ``layout()`` 末尾按右下角内缩定位，布局语义不变；
     - 命中：视觉矩形经 :func:`expand_hit_rect` 外扩到 ``HIT_MIN_SIZE``（≥24），
@@ -458,7 +459,7 @@ class _JumpToLatestButton(FocusableMixin, Component):
         return float(estimate_text_width(self.LABEL, font.size))
 
     def _preferred_size(self) -> Tuple[float, float]:
-        metrics = control_metrics(ComponentSize.SMALL)
+        metrics = control_metrics(ComponentSize.SMALL, component="Console")
         height = float(metrics["height"])
         # 胶囊最小宽度 = 高度（圆形下限），文案 + 左右控件内边距决定实际宽度
         width = max(height, self._text_width + float(metrics["padding_x"]) * 2.0)

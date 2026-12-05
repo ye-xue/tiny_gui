@@ -382,7 +382,7 @@ class SkeletonButton(_SkeletonPart):
         self.shape = self.convert_enum(shape, ButtonShape)
 
     def _measure(self, available_width: float) -> Tuple[float, float]:
-        height = float(control_metrics(self.size)["height"])
+        height = float(control_metrics(self.size, component="Skeleton")["height"])
         if self.shape == ButtonShape.CIRCLE:
             return height, height
         if self.block and available_width > 0:
@@ -482,11 +482,11 @@ class SkeletonInput(_SkeletonPart):
         self.size = self.convert_enum(size, ComponentSize)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        height = float(control_metrics(self.size)["height"])
+        height = float(control_metrics(self.size, component="Skeleton")["height"])
         return height * 4, height
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        height = float(control_metrics(self.size)["height"])
+        height = float(control_metrics(self.size, component="Skeleton")["height"])
         width = height * 4
         if constraints.max_width < width:
             width = constraints.max_width

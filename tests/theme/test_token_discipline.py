@@ -209,3 +209,26 @@ def test_no_dead_metrics_keys():
             if not any(needle in source for source in sources):
                 dead.append(f"{schema_name}.{key}")
     assert not dead, "metrics schema 存在无人读取的死 key:\n" + "\n".join(dead)
+
+
+def test_control_metrics_calls_pass_own_component_name():
+    """``control_metrics`` 调用必须传 ``component=``（Phase 0.1 回归）。
+
+    未传时只消费 ``Control`` 覆盖，``components={"<组件>": {...}}`` 静默失效
+    （历史问题：Segmented / TreeSelect / Console / Skeleton）。
+    """
+    violations = []
+    for path in _component_sources():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+            if name != "control_metrics":
+                continue
+            if not any(keyword.arg == "component" for keyword in node.keywords):
+                violations.append(f"{path.relative_to(_UI_ROOT)}:{node.lineno}")
+    assert not violations, "control_metrics 未传 component（组件覆盖会失效）:\n" + "\n".join(
+        violations
+    )

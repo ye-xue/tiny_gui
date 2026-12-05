@@ -17,7 +17,7 @@
 因此不单独缓存。
 """
 
-from typing import Any, Dict, Mapping, Optional, Tuple, Type
+from typing import Any, Dict, Mapping, Optional, Set, Tuple, Type
 
 from ..theme import Theme, theme_manager
 from ._component_overrides import ensure_component_overrides_valid
@@ -308,7 +308,6 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "notification": (
         "width",
         "padding_top",
-        "padding_right",
         "padding_bottom",
         "padding_left",
         "icon_size",
@@ -573,6 +572,57 @@ COMPONENT_METRICS_SCHEMA: Dict[str, str] = {
     "Table": "table",
 }
 
+#: 组件实际消费的全部 metrics schema（一个组件可读取多个 schema）。
+#: 覆盖校验按这里的并集放行 key；``_table(schema, component)`` 只应用本 schema 的 key，
+#: 因此同一份覆盖会落到组件真正读取的各个 schema 上。
+COMPONENT_METRICS_SCHEMAS: Dict[str, Tuple[str, ...]] = {
+    name: (schema,) for name, schema in COMPONENT_METRICS_SCHEMA.items()
+}
+COMPONENT_METRICS_SCHEMAS.update(
+    {
+        # Button：control（高度 / 字号 / 内边距）+ button（icon / loading 间距与图标尺寸）
+        "Button": ("control", "button"),
+        # 以下组件既读自己的 schema，也读通用 control（触发器几何）
+        "Segmented": ("segmented", "control"),
+        "TreeSelect": ("tree_select", "control"),
+        "Console": ("console", "control"),
+        "Skeleton": ("skeleton", "control"),
+    }
+)
+
+#: 没有独立覆盖入口、复用父组件 schema 的公开组件名 → 父组件名。
+#: 这些名字出现在 ``components`` 中会报错并提示改写的父名（不会静默失效）。
+COMPONENT_METRICS_ALIASES: Dict[str, str] = {
+    "CheckboxGroup": "Checkbox",
+    "RadioGroup": "Radio",
+    "RadioButton": "Radio",
+    "CheckableTag": "Tag",
+    "Spin": "Loading",
+    "StatisticCountdown": "Statistic",
+    "RangePicker": "DatePicker",
+}
+
+#: 尚无组件级 schema 的公开组件（Phase 2.4 补 schema）→ 当前可用入口提示。
+#: 校验器拒绝这些名字并给出替代入口，避免“接受但覆盖不生效”的假入口。
+COMPONENT_METRICS_PENDING: Dict[str, str] = {
+    "Form": "use Form(label_width=..., spacing=..., padding=...) or theme Alias overrides",
+    "FormItem": "use FormItem(label_width=...) or theme Alias overrides",
+    "FormList": "use FormList parameters or theme Alias overrides",
+    "Image": "use Image(width=..., height=..., radius=..., placeholder_color=...) or theme Alias",
+    "PreviewGroup": "use PreviewGroup(width=..., height=..., spacing=...) or theme Alias",
+    "Svg": "use Svg(color=...) or theme Alias",
+    "SimpleLoading": "use SimpleLoading(color=..., size=...) or theme Alias",
+    "DotLoading": "use DotLoading(color=..., size=...) or theme Alias",
+    "ModalMask": "use ModalMask(mask_color=...); Modal's metrics do not apply to the mask",
+    "Fullscreen": "use Fullscreen(background_color=...) or theme Alias",
+}
+
+#: 已废弃的组件覆盖 key → 规范 key（迁移期别名，校验与合并都按规范 key 处理）。
+COMPONENT_OVERRIDE_ALIASES: Dict[str, Dict[str, str]] = {
+    # 原 Element Plus 遗留键：组件从未读取（右侧让位实际读 group_right），保留别名兼容。
+    "Notification": {"padding_right": "group_right"},
+}
+
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
 METRICS_SCHEMAS: Dict[str, Dict[ComponentSize, Dict[str, Type[int]]]] = {
     name: {
@@ -583,6 +633,19 @@ METRICS_SCHEMAS: Dict[str, Dict[ComponentSize, Dict[str, Type[int]]]] = {
 }
 for _component, _schema in COMPONENT_METRICS_SCHEMA.items():
     METRICS_SCHEMAS[_component] = METRICS_SCHEMAS[_schema]
+
+
+def component_metric_keys(component: str) -> Set[str]:
+    """组件可覆盖的 metrics key（多 schema 组件取并集）。
+
+    校验器使用本函数放行 ``components={component: {...}}``；消费侧按各自的
+    ``_table(schema, component)`` 只应用本 schema 的 key，互不串扰。
+    """
+    keys: Set[str] = set()
+    for schema_name in COMPONENT_METRICS_SCHEMAS.get(component, ()):
+        keys.update(_SCHEMA_KEYS[schema_name])
+    return keys
+
 
 # 按主题 identity 缓存三档度量：ThemeScope 子树与全局主题可能在同一帧内交替
 # 读取，单槽缓存会反复重建；这里按 id(theme) 分槽（值里保留 theme 引用，
@@ -1150,7 +1213,6 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             medium: {
                 "width": _NOTIFICATION_WIDTH,
                 "padding_top": 14,
-                "padding_right": 26,
                 "padding_bottom": 14,
                 "padding_left": 13,
                 "icon_size": 24,
@@ -1746,17 +1808,25 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
 
 
 def _apply_overrides(table: _Metrics, schema_name: str, component: str, overrides: Mapping[str, Any]) -> _Metrics:
-    """把组件覆盖合并到 metrics 表；只处理本 schema 的尺寸 key。"""
+    """把组件覆盖合并到 metrics 表；只处理本 schema 的尺寸 key。
+
+    废弃 key（``COMPONENT_OVERRIDE_ALIASES``）先解析为规范 key 再按本 schema 过滤。
+    """
+    key_aliases = COMPONENT_OVERRIDE_ALIASES.get(component, {})
     allowed = set(_SCHEMA_KEYS[schema_name])
     effective: Dict[str, int] = {}
     for key, value in overrides.items():
-        if key not in allowed:
+        canonical = key_aliases.get(key, key)
+        if canonical != key and canonical in overrides:
+            # 规范 key 与废弃别名同时出现时以规范 key 为准（与 dict 顺序无关）
+            continue
+        if canonical not in allowed:
             continue
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(
                 f"Metrics override '{component}.{key}' must be int/float, got {type(value).__name__}"
             )
-        effective[key] = int(value)
+        effective[canonical] = int(value)
     if not effective:
         return table
     return {
@@ -2066,8 +2136,13 @@ def drawer_metrics() -> Dict[str, int]:
 
 
 def notification_metrics() -> Dict[str, int]:
-    """Notification 默认：``width``、四边 padding、图标 / 关闭按钮尺寸、组间距、
-    描述行距与关闭按钮内缩（无 size 档位）。"""
+    """Notification 默认：``width``、上 / 下 / 左 padding、图标 / 关闭按钮尺寸、组间距
+    （``group_left`` / ``group_right``）、描述行距与关闭按钮内缩（无 size 档位）。
+
+    右侧没有独立 ``padding_right``：文字组右侧让位由 ``group_right`` 派生
+    （历史废弃 key ``padding_right`` 作为 ``group_right`` 别名保留，见
+    ``COMPONENT_OVERRIDE_ALIASES``）。
+    """
     return _table("notification", "Notification")[_MEDIUM]
 
 
@@ -2158,7 +2233,12 @@ def cascader_metrics(size: ComponentSize) -> Dict[str, int]:
 
 __all__ = [
     "COMPONENT_METRICS_SCHEMA",
+    "COMPONENT_METRICS_SCHEMAS",
+    "COMPONENT_METRICS_ALIASES",
+    "COMPONENT_METRICS_PENDING",
+    "COMPONENT_OVERRIDE_ALIASES",
     "METRICS_SCHEMAS",
+    "component_metric_keys",
     "control_metrics",
     "input_number_metrics",
     "text_metrics",

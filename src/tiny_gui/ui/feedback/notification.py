@@ -573,7 +573,8 @@ class Notification(OverlayComponent):
             item.icon.paint(context)
 
         group_x = padding_left + icon_size + group_left
-        # 右侧文字组让位：group_right 独立于 padding_right（默认同值），再为关闭按钮留宽
+        # 右侧文字组让位：group_right 为右让位（废弃 key padding_right 是它的别名），
+        # 再为关闭按钮留宽
         group_right = group_right_gap + close_size
         group_w = geometry.width - group_x - group_right
         font_title = Font(size=theme.font_size_lg, weight=600)

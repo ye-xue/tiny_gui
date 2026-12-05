@@ -1,5 +1,26 @@
 # Changelog
 
+## 未发布 — ComponentToken Phase 0（正确性收口，2026-12-05）
+
+- `SeedTokens(components=...)` 校验改为按**组件实际消费的 schema 并集**
+  （`COMPONENT_METRICS_SCHEMAS`）：Button 现在可覆盖 `loading_gap` /
+  `loading_icon_size`；Segmented / TreeSelect / Console / Skeleton 的
+  `control_metrics()` 改传自己的 `component=`，组件级覆盖不再落空。
+- 没有独立 schema 的公开组件名给出明确替代入口：7 个别名
+  （`RangePicker` → `DatePicker`、`CheckboxGroup` → `Checkbox`、`Spin` →
+  `Loading` 等，`COMPONENT_METRICS_ALIASES`）与 10 个待补 schema 的名字
+  （`Form` / `Image` 等，`COMPONENT_METRICS_PENDING`，Phase 2.4 补 schema）；
+  `InputNumber` 的控件 key 会提示改 `components={"Input": {...}}`。
+- `Notification.padding_right` 废弃为 `group_right` 的别名（组件从未读取该 key）；
+  schema 与默认值删除该死 key，旧配置仍可用，规范 key 同时出现时优先。
+- 修复构造期快照：Button 的 icon/loading 间距与图标尺寸、Calendar 面板几何、
+  TimePanel 的 item/column/viewport/font 改为逐轮读 metrics，存活实例在
+  主题 / compact / 组件覆盖切换后刷新；TimePanel 显式构造参数继续优先。
+- 测试：新增 `tests/theme/test_component_override_consistency.py`；
+  `test_metrics_component_overrides_all_keys.py` 现在覆盖全部 schema（含
+  `button`）；`test_token_discipline.py` 新增 `control_metrics` 必须传
+  `component=` 的源码守卫。文档：GUIDE §6.4 组件覆盖名 / 别名对照表。
+
 ## 未发布 — 实例颜色与子树主题（P0 / P1，2026-12-04）
 
 ### P0 颜色输入统一（ColorLike）
