@@ -1,5 +1,22 @@
 # Changelog
 
+## 未发布 — 修复：ListView 行 hover 误染整页（2026-12-05）
+
+- `ListView.hoverable` 默认 `True` → `None`（跟随行模式），新增 `effective_hoverable`：
+  只有显式 `size` / `row_height`（行模式）或显式 `hoverable=True` 时才绘制
+  `fill_secondary` 行 hover。修复前 `ListView(padding=..., child=page)` 这种「页面
+  滚动容器」用法下，唯一的 `child` 被当成一行，鼠标移入即把整页刷成 `Color(0,0,0,15)`
+  叠白底的浅灰——`demo_chart` 等几乎全部演示都有此现象（与 F-PRIM-10「opt-in、
+  自由布局不受影响」的契约不符）。
+- 未启用 hover 时不再记录 `_hover_pos`、不再 `request_repaint()`：鼠标在页面上移动
+  不再触发所在视觉组整层重绘（DComp 分层渲染下的无谓全层刷新）。
+- 退出行模式 / 关闭 `hoverable` / disabled 时清空悬停残留（`_sync_hover_state`），
+  避免下次开启后旧坐标复活。
+- 测试：`tests/ui/layouts/test_list_grid_residuals.py` 新增 4 例（自由布局不高亮 /
+  显式 `hoverable=True` 仍高亮 / `None` 跟随行模式 / 退出行模式清残留）。
+- 文档：GUIDE_design §4.9 明确行视觉（行高 / 分割线 / hover）属于行模式；
+  CHECKLIST §2 新增陷阱、§4 登记本次回归。
+
 ## 未发布 — ComponentToken Phase 3（全量铺开与治理，2026-12-05）
 
 对应 `docs/PLAN_component_token_system.md` Phase 3；默认视觉不变（零视觉迁移），

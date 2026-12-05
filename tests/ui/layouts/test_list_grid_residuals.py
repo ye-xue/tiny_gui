@@ -12,7 +12,7 @@
 
 from tiny_gui.core.events import EventType
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints, Component, GridView, ListView, Window
+from tiny_gui.ui import BoxConstraints, Column, Component, GridView, ListView, Text, Window
 from tiny_gui.ui._metrics import table_metrics
 from tiny_gui.ui.enums import ComponentSize
 
@@ -248,6 +248,61 @@ class TestListViewHover:
         second = self._hover_calls(runner.pump_frame())[-1]["rect"]
         # 滚动 40 后 y=10 落在原第 2 行（新 offset_y=0）
         assert second.y == 0.0 and second.height == 40.0
+
+    # ── 回归：页面滚动容器不得整页高亮（demo_chart 等所有演示的浅灰背景）──
+
+    def test_free_layout_page_scroller_does_not_hover(self, headless_runner):
+        """自由布局（无 size / row_height）默认不绘制行 hover。
+
+        单个 ``child`` 就是「一行」，若照常高亮会把整页刷成 ``fill_secondary``。
+        """
+        page = Column(children=[Text(text=f"line {i}") for i in range(20)], spacing=10)
+        lv = ListView(padding=20, child=page, scrollbar_mode="never")
+        runner = self._make(headless_runner, lv, height=200)
+
+        runner.move_mouse(50, 120)
+        assert self._hover_calls(runner.pump_frame()) == []
+        # 未启用时连坐标都不记录，避免鼠标移动触发整层重绘
+        assert lv._hover_pos is None
+
+    def test_free_layout_hoverable_opt_in_still_hovers(self, headless_runner):
+        """自由布局显式 ``hoverable=True`` 仍按子项矩形高亮（向后兼容）。"""
+        lv = ListView(
+            children=[_FixedChild(100, 50), _FixedChild(100, 50)],
+            hoverable=True,
+            divided=False,
+            padding=0,
+            scrollbar_mode="never",
+        )
+        runner = self._make(headless_runner, lv, height=200)
+
+        runner.move_mouse(50, 70)  # 第 2 个 child（y 50..100）
+        hover = self._hover_calls(runner.pump_frame())[-1]["rect"]
+        assert hover.y == 50.0 and hover.height == 50.0
+
+    def test_hoverable_none_follows_row_mode(self):
+        """``hoverable=None``（默认）跟随行模式；显式值与 disabled 覆盖之。"""
+        assert ListView(children=[Component()]).effective_hoverable is False
+        assert ListView(children=[Component()], size="small").effective_hoverable is True
+        assert ListView(children=[Component()], row_height=30).effective_hoverable is True
+        assert ListView(children=[Component()], size="small", hoverable=False).effective_hoverable is False
+        assert ListView(children=[Component()], hoverable=True).effective_hoverable is True
+        assert ListView(children=[Component()], size="small", disabled=True).effective_hoverable is False
+
+    def test_hover_state_cleared_when_row_mode_removed(self, headless_runner):
+        lv = ListView(
+            children=[Component() for _ in range(3)],
+            size="medium",
+            divided=False,
+            scrollbar_mode="never",
+        )
+        runner = self._make(headless_runner, lv)
+        runner.move_mouse(50, 50)
+        assert self._hover_calls(runner.pump_frame())
+
+        lv.size = None  # 退出行模式 → 悬停态清零，下一帧无 hover 绘制
+        assert lv._hover_pos is None
+        assert self._hover_calls(runner.pump_frame()) == []
 
 
 # ============================================================================

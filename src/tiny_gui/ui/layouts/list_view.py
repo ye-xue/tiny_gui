@@ -169,6 +169,11 @@ class ListView(Component):
     行高按 32 / 40 / 48（``table_metrics(size)["row_height"]``）固定，相邻行
     绘制 1px ``border_secondary`` 分割线，鼠标悬停行绘制 ``fill_secondary`` 背景。
     行视觉只影响主轴尺寸与绘制，不改变滚动 / 虚拟滚动 / 命中语义（AGENTS §6）。
+
+    行悬停背景属于**行模式**：``hoverable=None``（默认）跟随行模式，
+    ``True`` / ``False`` 可显式开关。自由布局把整个 ``child`` 当作一行，
+    默认高亮会让「ListView 当页面滚动容器」的整页变浅灰（历史 bug），
+    因此默认不在非行模式下绘制。
     """
 
     # ── 声明式属性（reactive_attr）──
@@ -184,7 +189,7 @@ class ListView(Component):
     _size: Optional[ComponentSize]
     _row_height: Optional[float]
     # hoverable 保留手写 property：关闭时清空悬停残留，避免重新开启后旧 hover 复活
-    _hoverable: bool
+    _hoverable: Optional[bool]
     # 行 hover 状态：局部坐标（渲染期按当前子项 bounds 解析悬停行）
     _hover_pos: Optional[Tuple[float, float]]
 
@@ -220,18 +225,22 @@ class ListView(Component):
         self.request_repaint()
 
     @property
-    def hoverable(self) -> bool:
-        """鼠标悬停行是否绘制 ``fill_secondary`` 背景（disabled 时始终不绘制）。"""
+    def hoverable(self) -> Optional[bool]:
+        """鼠标悬停行是否绘制 ``fill_secondary`` 背景。
+
+        ``None``（默认）= 跟随行模式（``size`` / ``row_height`` 显式传入时开启）；
+        ``True`` / ``False`` 显式开关（自由布局下也可为可点击行自行开启）。
+        disabled 时始终不绘制。
+        """
         return self._hoverable
 
     @hoverable.setter
-    def hoverable(self, value: bool):
-        normalized = bool(value)
-        if getattr(self, "_hoverable", None) == normalized:
+    def hoverable(self, value: Optional[bool]):
+        normalized = None if value is None else bool(value)
+        if self._hoverable == normalized:
             return
         self._hoverable = normalized
-        if not normalized and getattr(self, "_hover_pos", None) is not None:
-            self._hover_pos = None
+        self._sync_hover_state()
         self.request_repaint()
 
     def __init__(
@@ -251,7 +260,7 @@ class ListView(Component):
         size: Optional[Union[ComponentSize, str]] = None,
         row_height: Optional[float] = None,
         divided: Optional[bool] = None,
-        hoverable: bool = True,
+        hoverable: Optional[bool] = None,
         disabled: bool = False,
         key=None,
     ):
@@ -277,7 +286,9 @@ class ListView(Component):
                 显式传入同样启用行模式。
             divided: 相邻行之间是否绘制 1px ``border_secondary`` 分割线；
                 None = 跟随行模式（行模式开启时绘制）。
-            hoverable: 鼠标悬停行是否绘制 ``fill_secondary`` 背景（disabled 时始终不绘制）
+            hoverable: 鼠标悬停行是否绘制 ``fill_secondary`` 背景。
+                None（默认）= 跟随行模式（显式 ``size`` / ``row_height`` 时开启）；
+                自由布局需要悬停高亮时显式传 True（disabled 时始终不绘制）
             disabled: 是否禁用滚动交互（滚轮 / 拖动滚动；视觉不变）
             key: 组件标识键
         """
@@ -293,7 +304,8 @@ class ListView(Component):
         # size / row_height setter 相等守卫读私有字段；None = 行模式关闭
         self._size = None
         self._row_height = None
-        self._hoverable = True
+        # None = 跟随行模式（见 effective_hoverable）；显式 bool 为开关
+        self._hoverable = None
         self._hover_pos = None
 
         # 纯内部状态（无 property）
@@ -361,6 +373,7 @@ class ListView(Component):
         if self._size == converted:
             return
         self._size = converted
+        self._sync_hover_state()
         self.request_layout()
 
     @property
@@ -374,6 +387,7 @@ class ListView(Component):
         if self._row_height == converted:
             return
         self._row_height = converted
+        self._sync_hover_state()
         self.request_layout()
 
     @property
@@ -395,6 +409,20 @@ class ListView(Component):
         if self.divided is None:
             return self.row_mode
         return bool(self.divided)
+
+    @property
+    def effective_hoverable(self) -> bool:
+        """是否绘制行悬停背景（hoverable=None 跟随行模式；disabled 恒 False）。
+
+        非行模式的 ListView 通常被当成页面滚动容器（单个 ``child``）：此时整个
+        内容就是「一行」，若照常高亮会把整页刷成 ``fill_secondary`` 浅灰。因此
+        默认只在行模式下开启，自由布局需要高亮时显式 ``hoverable=True``。
+        """
+        if self.disabled:
+            return False
+        if self.hoverable is None:
+            return self.row_mode
+        return bool(self.hoverable)
 
     @property
     def child(self) -> Optional[Component]:
@@ -1078,12 +1106,19 @@ class ListView(Component):
         if self._controller is not None:
             self._controller._notify_listeners()
 
+    def _sync_hover_state(self) -> None:
+        """悬停高亮不可绘制时清空残留坐标（避免关闭后旧 hover 复活并补一次重绘）。"""
+        if self._hover_pos is None or self.effective_hoverable:
+            return
+        self._hover_pos = None
+        self.request_repaint()
+
     def _hover_row_rect(self) -> Optional[Rect]:
-        """当前鼠标位置命中的行矩形（局部坐标；disabled / 非 hoverable 时为 None）。
+        """当前鼠标位置命中的行矩形（局部坐标；未启用 / disabled 时为 None）。
 
         渲染期按最新布局结果解析（而非缓存行索引），滚动 / 重排后悬停行自动跟随。
         """
-        if self.disabled or not self.hoverable or self._hover_pos is None:
+        if not self.effective_hoverable or self._hover_pos is None:
             return None
         local_x, local_y = self._hover_pos
         if local_x < 0 or local_y < 0 or local_x > self.width or local_y > self.height:
@@ -1116,8 +1151,13 @@ class ListView(Component):
                 context.draw_rectangle(Rect(x, 0.0, 1.0, self.height), fill_color=color)
 
     def _handle_hover_move(self, event):
-        """行 hover：记录局部坐标并在悬停行变化时重绘（disabled 时清空）。"""
-        if self.disabled or not self.hoverable:
+        """行 hover：记录局部坐标并在悬停行变化时重绘（未启用时零开销）。
+
+        未启用时连坐标都不记录：否则页面滚动容器会在每次鼠标移动时
+        ``request_repaint()`` 整个视觉组（DComp 分层下整层重绘）。
+        """
+        if not self.effective_hoverable:
+            self._sync_hover_state()
             return
         pos = (float(event.local_x), float(event.local_y))
         if self._hover_pos != pos:

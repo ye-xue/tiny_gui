@@ -724,7 +724,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 - 容器（`Container`）是「表面」：`bg_container` / `bg_layout` + `border_radius_lg`（8）
   + `border`；不做无意义的阴影。
 - 栅格（`GridView`）：gutter 16；一行最多 4 张卡片；窄宽自动减列；单元格内边距 16。
-- 列表（`ListView`）：行高 32/40/48；分割线 `border_secondary`；hover `fill_secondary`。
+- 列表（`ListView`）：行视觉属于**行模式**——显式 `size`（32/40/48）或 `row_height` 时启用
+  行高、分割线 `border_secondary`、hover `fill_secondary`；默认（`size` / `row_height` 均未传）
+  是页面滚动容器，不绘制行 hover，需要时显式 `hoverable=True`。
 - 滚动条：overlay、thumb-only、6-8 宽、圆角胶囊、hover 加深；不常驻抢占布局。
 - `Stack` / `Positioned`：用于浮层/角标，不用于常规排版；z 序显式。
 - `Wrap`：行间距 ≥ 主轴间距；最后一行不拉伸。
