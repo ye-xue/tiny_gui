@@ -1,8 +1,10 @@
 # 视觉设计规范（Ant Design v6）
 
 > 适用版本：tiny_gui 0.20.0+ ｜ 参照基准：**Ant Design 6.7.2**（2026-11-30 npm `latest`）
-> 版本：v1.2（2026-12-01：P0 三态落地——Chart/Table/Transfer/Select/TreeSelect 空/加载/错误态；
-> 同步 §4.1/§7 已修复状态）
+> 版本：v1.3（2026-12-06：与 `https://ant.design/design.md` 逐条对账并消除冲突——
+> `easing_default` 对齐 `motionEaseInOut`(0.645)；Input/Select 控件圆角 4 → 6；Alert 圆角
+> 4 → 8；Button/Input/Select/Tag/Card/Modal/Table 内边距与 Tag 字号按 antd ComponentToken
+> 对齐；补对比度口径与 `padding_v`/`padding_h` 拆分）
 > ｜ 性质：**设计规范**。所有组件的视觉设计与评审必须遵守；
 > antd 对应组件的组件级细节以 antd 官方为准；存量差距按 P0–P2 排期，默认外观变化需视觉确认。
 > 与 [`AGENTS.md`](../AGENTS.md) / [ADR 0006](adr/0006-theme-token-layers.md) 冲突时，以后者为准；
@@ -112,6 +114,11 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
   geekblue / gold / lime）留给标签、图表分类与可视化，不用于主操作。
 - 中性文本用透明度实现：一级 `0.88`、二级 `0.65`、三级 `0.45`、禁用/占位 `0.25`；
   正文与背景对比度目标 **7:1（AAA）**，大字号/禁用态可放宽。
+- **对比度口径（与 antd 对齐）**：7:1 / 4.5:1 约束**正文与次级信息文本**。默认主色
+  `#1677FF` 上的白字、以及浅色选中底上的主色文字，与 antd 官方默认值同源，**低于
+  WCAG AA 4.5:1**（antd `DESIGN.md` 明确承认并要求通过 `colorPrimary` 调深解决）。
+  因此主色文本 / 主色实心按钮按 antd 基准验收，**不按 7:1 判不合格**；有严格
+  WCAG 目标的产品通过种子调深 `color_primary` 解决，不要逐组件改色。
 - 暗色不手写反色，走 `darkAlgorithm` 等价派生；表面用三层：页面 `bg_layout`、
   内容 `bg_container`、浮层 `bg_elevated`。
 
@@ -165,12 +172,21 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | Code 13/20 | 无独立 code 字号；Console 默认 `font_size_sm` 12 | 13 是一次性字号，禁止；用 12/20 或 14/22 |
 | 系统字体栈 | `theme.font_family`（默认系统字体栈，与 antd 同源） | 平台差异，不手写 family |
 
+**组件级字号（按 antd ComponentToken 取值，勿凭观感另设）**
+
+| 组件 | antd token 与值 | 本仓入口 |
+|:---|:---|:---|
+| Tag | `fontSize = fontSizeSM` → 12（不随 size 档变化） | `tag_metrics()["font_size"]` = `font_size_sm` |
+| Table 表头 / 正文 / 表尾 | `cellFontSize = fontSize` → 14，表头 600 | `header_font_size` / `cell_font_size` / `summary_font_size` |
+| Card 标题 | `headerFontSize = fontSizeLG` → 16 | `card_metrics()["header_font_size"]` = `font_size_lg` |
+| Modal 标题 / 正文 | `titleFontSize = fontSizeHeading5` 16 / `fontSize` 14 | `title_font_size` / `content_font_size` |
+| Button | `contentFontSize = fontSize` 14 | `control_metrics(component="Button")["font_size"]` |
+
 **本仓落地**
 
-- `Chart`：标题 `14/600`、副标题/图例/坐标轴 `12/400 text_secondary`。当前标题用 700
-  （`chart.py:648`），建议改 600（P1，需视觉确认）。
-- `Console`：`12/20` 目标；当前 12 字号 + 2 行间距，未使用 `line_height_sm` 20，
-  建议按令牌校齐。代码/终端语义显式用等宽 family；日志正文不要混用 5 种字号。
+- `Chart`：标题 `14/600`（已由 700 改为 600）、副标题/图例/坐标轴 `12/400 text_secondary`。
+- `Console`：`12/20` 已落地（`console_metrics()["line_height"]` = `line_height_sm`，
+  compact 18），行距 2；代码/终端语义显式用等宽 family，日志正文不要混用 5 种字号。
 - `PerformanceOverlay`：FPS 大数字 `24/600`（`xxl`），指标标签 `12/400`，次级标签 `10`
   仅 HUD 内使用（`perf_overlay.py:512-514`）；不要复制 10px 到常规界面。
 - `Icon`：图标尺寸跟字号/控件高度绑定（正文 14 → 图标 16；小号 12 → 14；独立图标 24），
@@ -180,8 +196,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 **规则**
 
-- 所有间距落在 **4px 网格**；纵向优先 **8px 节奏**（8 / 16 / 24），12 是紧凑半步。
-- 常用模度：4 / 8 / 12 / 16 / 24 / 32；不要出现 10 / 11 / 13 / 15 / 18 / 20 这类魔数。
+- 所有**布局间距**落在 **4px 网格**；纵向优先 **8px 节奏**（8 / 16 / 24），12 是紧凑半步。
+- 布局模度：4 / 8 / 12 / 16 / 24 / 32；**布局**不要出现 10 / 11 / 13 / 15 / 18 / 20 这类魔数。
+  （控件内的文字内边距是例外，由 antd ComponentToken 决定，见下方「组件内边距」。）
 - 设计画板 1440；适配 1366 / 1440 / 1920；左右布局固定侧栏、内容区缩放。
 - 页面按「重要等级、操作频率、关联程度」编排；亲密性：越相关越靠近。
 
@@ -198,17 +215,33 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 > 注意：`DESIGN.md` 的 YAML 把 4 命名为 `xs`、8 命名为 `sm`，与运行时 token 名不同；
 > 写代码以运行时 `paddingXXS/XS/SM/...` 与 `theme.spacing_*` 为准。
+>
+> **例外：组件内边距由 antd ComponentToken 决定，不套 4px 网格硬约束**。antd 的
+> 15 / 11 / 7 来自 `paddingContentHorizontal(16) - lineWidth(1)` 一类公式，是与 antd
+> 并排一致的必要值；4px 网格约束的是**布局间距**（面板、区块、栅格 gutter），
+> 不是控件内的文字内边距。
+
+**组件内边距（antd ComponentToken 取值）**
+
+| 组件 | antd 来源 | 本仓 token |
+|:---|:---|:---|
+| Button | `paddingInline = paddingContentHorizontal(16) - lineWidth` → 15；SM 7；LG 15 | `_COMPONENT_CONTROL_PADDING_X["Button"]` |
+| Input / Select 触发器 | `paddingInline = paddingSM(12) - lineWidth` → 11；SM 7；LG 15 | `_COMPONENT_CONTROL_PADDING_X["Input" / "Select"]` |
+| Input 垂直 | `paddingBlock` = (controlHeight - fontSize×lineHeight)/2 - lineWidth → 4 | `control_padding_vertical` |
+| Tag | `paddingInline = tagPaddingHorizontal(8) - lineWidth` → 7 | `_TAG_PADDING_X` |
+| Card | `bodyPadding` / `headerPadding` = `paddingLG` → 24 | `card_metrics()["padding" / "header_padding"]` |
+| Modal | `contentPadding = paddingMD / paddingContentHorizontalLG` → 20 竖 / 24 横 | `padding_v` / `padding_h` |
+| Table | `cellPaddingInline` → 16（三档行高只改密度） | `cell_padding_x` / `header_padding_x` / `summary_padding_x` |
 
 **本仓落地**
 
-- 组件内 padding / gap 一律走 `*_metrics()`（Console 6/4、PerfOverlay 10、Chart 4/5/6/16…），
+- 组件内 padding / gap 一律走 `*_metrics()`（Console 8/4、PerfOverlay 12、Chart 4/5/6/16…），
   新增 key 先进 `ui/_metrics.py`，不在 render 里写字面量。
 - 图表轴标签 gap（5/6/7）属于光学微调，可保留；但面板级 padding、卡片/浮层间距必须是
   4 的倍数，不能把光学值扩散到布局。
-- `GridView` 默认 `spacing=10` / `run_spacing=10`（`grid_view.py:61-62`）不在 4px 网格，
-  建议改 12（或 8/16），属默认视觉变化（P2，需视觉确认）。
-- `PerformanceOverlay` `padding=10`（`_metrics.py:1008`）是 HUD 密度例外；若统一网格改 12，
-  面板宽度需同步 +4（P2，需视觉确认）。
+- `GridView` 默认 `spacing=12` / `run_spacing=12`（compact 8），已回到 4px 网格。
+- `PerformanceOverlay` 面板 `padding=12`（compact 宽 200 / header 16 / row 14 / chart 36），
+  为 HUD 密度档，不再使用 10。
 - 栅格：`GridView` 一行最多 4 张卡片；`Wrap` 行间距 ≥ 主轴间距；`ListView` 行高按
   `32/40/48` 三档，与 Table 行高同源。
 
@@ -229,13 +262,17 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 |:---|:---|:---|
 | `borderRadiusSM` 4 | `border_radius_sm` 4 | Tag、Tooltip、小控件 |
 | `borderRadiusXS` 2 | `border_radius_xs` 2 | 进度条、内嵌小块 |
-| `borderRadius` 6 | `border_radius` 6 | Button / Input / Select 等控件 |
-| `borderRadiusLG` 8 | `border_radius_lg` 8 | Card / Modal / Drawer / Notification 等表面 |
+| `borderRadius` 6 | `border_radius` 6 | Button / Input / Select 等控件（含 Picker / Cascader 触发器） |
+| `borderRadiusLG` 8 | `border_radius_lg` 8 | Card / Modal / Drawer / Notification / Alert 等表面 |
 | `borderRadius` + 10 | `border_radius_xl` 16 | 大浮层/特殊块 |
 | 胶囊 | `border_radius_full` 9999 | 头像、Badge、圆点 |
 | `boxShadowTertiary` | `shadow_light_*` | 卡片 hover、轻抬升 |
 | `boxShadow` / `boxShadowSecondary` | `shadow_medium_*` / `shadow_secondary_*` | Popover / Message / Notification / Modal |
 | 更高层级 | `shadow_heavy_*` | 保留，非必要不用 |
+
+> 圆角按**角色**取档：控件 6（Button / Input / Select / 触发器）、表面 8（Card /
+> Modal / Drawer / Notification / **Alert**）、小件 4（Tag / Tooltip / Popover）。
+> `Alert` 在 antd 侧同样用 `borderRadiusLG`，不要因为「它在流内」而降成小件档。
 
 > 本仓阴影是 antd 三层阴影的**单层近似**（`shadow_secondary_color + offset + blur`），
 > 组合使用时应取同一档位的 color / offset / blur，不要跨档拼装。
@@ -271,9 +308,15 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | `motionDurationFast` 0.1 | `duration_fast` | hover / focus / press |
 | `motionDurationMid` 0.2 | `duration_base` | 组件内部过渡、浮层 fade |
 | `motionDurationSlow` 0.3 | `duration_slow` | 表面级变化（Modal / Drawer） |
-| `motionEaseInOut` | `easing_default` | 默认 |
-| enter / leave | `easing_enter` / `easing_leave` | 出入场 |
+| `motionEaseInOut` `cubic-bezier(0.645, 0.045, 0.355, 1)` | `easing_default` | 默认曲线，**必须与 antd 同值** |
+| `motionEaseOutCirc` / `motionEaseInOutCirc` | `Curves.ease_out_circ` / `ease_in_out_circ` | 浮层 zoom / 退场 |
+| `motionEaseOutQuint` / `motionEaseInQuint` | `Curves.ease_out_quint` / `ease_in_quint` | slide-up / slide-down |
+| — | `easing_enter` / `easing_leave` | Material 语义的出入场曲线（`(0,0,.2,1)` / `(.4,0,1,1)`），仅用于本仓自建过渡；antd 弹层优先取上表命名曲线 |
 | reduced motion | `should_animate()` / `motion_duration()` / `MotionValue` | 统一出口，不逐组件开关 |
+
+> `easing_default` 是 `motionEaseInOut` 的**同值副本**，不是 Flutter 的 fastOutSlowIn
+> （`(0.4, 0, 0.2, 1)`）。改动前会与 antd 并排出现「本仓过渡更急」的观感差异；
+> 需要 fastOutSlowIn 时显式用 `Curves.fast_out_slow_in`，不要动 token。
 
 **本仓落地**
 
@@ -453,17 +496,17 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 **现状锚点**
 
-- 标题 `14/700`、副标题 `12/400 text_secondary`、图例 `12`、轴 `12 text_secondary`；
-  网格 `border_secondary`（`chart.py:648`、`:638-643`、`:606-632`、`:101-105`）。
-- 默认系列色 = `primary/success/warning/error/info` + 各自 `palette[5]`（`chart.py:303-317`）。
-- 画布默认 400×250；饼/环/雷达 280×280（`chart.py:533-536`）。
-- 背景默认透明；设置背景色时圆角取 `chart_metrics()["background_radius"]` = `border_radius_sm` 4
-  （`chart.py:554-561`、`_metrics.py:622`）。
+- 标题 `14/600`、副标题 `12/400 text_secondary`、图例 `12`、轴 `12 text_secondary`；
+  网格 `border_secondary`（`_metrics.py` chart 表的 `title_font_weight` 等）。
+- 默认系列色 = `primary/success/warning/error/info` + 各自 `palette[5]`。
+- 画布默认 400×250；饼/环/雷达 280×280。
+- 背景默认透明；设置背景色时圆角取 `chart_metrics()["background_radius"]` = `border_radius_lg` 8
+  （2026-12-02 已按「表面」角色统一）。
 - **空 / 加载 / 错误三态已接入**（`chart.py`，2026-12-01，F-CHART-01）：`empty` / `show_empty` /
   `loading` / `error` / `on_retry`；状态视图是图表子组件（保留 title/subtitle、跳过
   plot/legend、阻断 hover），视觉统一走 `ui/_empty_state.py`，优先级 loading > error > empty。
-- 悬停按 RGB 每通道 `+30` 提亮（`chart.py:903-907`、`:991-995`），不走色板档位；
-  圆环/环形图中心与数据点描边用 `bg_container`（`chart.py:735`、`:1093`），放在
+- 悬停取主题 `X_hover` / `palette[5]` 档位（`_hover_tint`），不再按 RGB `+30` 提亮；
+  圆环/环形图中心与数据点描边用 `bg_container`，放在
   `bg_layout` / `bg_elevated` 表面上会出现色块。
 - `disabled` 未参与悬停/命中（`chart.py:366-398` 只判 tooltip）；图表没有 compact
   度量表（`_metrics.py:1247-1296` 未覆盖 Chart）。
@@ -473,11 +516,11 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 优先级 | 建议 | 说明 |
 |:---|:---|:---|
 | P0 ✅ | 补空/加载/错误三态 | **已落地（2026-12-01）**：空态用 `Empty` + 「暂无数据」；加载用 Spin；错误用 Alert + 重试 |
-| P1 | 标题 700 → 600 | 对齐 antd 两档字重；`14/600` 已是标题档 |
+| P1 ✅ | 标题 700 → 600 | **已修复**：`title_font_weight` = `font_weight_strong`（600） |
 | P1 | 分类色与语义色分离 | 至少 `error` 红只给阈值/告警；普通系列用非状态色；图例说明颜色不代表状态 |
 | P1 | 响应式尺寸 | 最小 280×200；窄宽隐藏图例/减少刻度；不要固定 400×250 溢出容器 |
-| P1 | 悬停走色板 | `+30` 提亮改为 `X_hover` / `palette[5]`，暗色下才不会过曝 |
-| P2 | 背景圆角 4 → 8 | Chart 作为「表面」时用 `border_radius_lg`；透明背景不受影响（需视觉确认） |
+| P1 ✅ | 悬停走色板 | **已修复**：`_hover_tint` 取 `X_hover` / `palette[5]`，暗色不过曝 |
+| P2 ✅ | 背景圆角 4 → 8 | **已修复**：`background_radius` = `border_radius_lg` |
 | P2 | 数值标签默认关闭 | `show_values=False` 正确；多系列时开启会互相遮挡，需自动抽稀 |
 | P2 | 暗色表面跟随 | 圆环中心/描边改为所在表面 token（`bg_container` / `bg_elevated`） |
 | P2 | disabled 行为 | disabled 时关闭 tooltip/悬停高亮，保留静态图 |
@@ -806,7 +849,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 3 | 令牌 | 颜色只读 Alias/Component；尺寸只读 `theme.*` / `_metrics.py`；无字面量 |
 | 4 | 字号 | ≤3 档；用 `font_size_*`；不出现 11/13/17 等一次性字号 |
 | 5 | 字重 | 400/600；700 仅用户显式 bold |
-| 6 | 间距 | 4px 网格；padding/gap 来自 metrics；不出现 10/11/13/15/18/20 |
+| 6 | 间距 | 布局间距落 4px 网格；padding/gap 来自 metrics；布局不出现 10/11/13/15/18/20（控件内边距按 antd ComponentToken 取 15/11/7 属正常） |
 | 7 | 圆角 | 按角色：控件 6 / 表面 8 / 小件 4 / 胶囊；不混用大圆角 |
 | 8 | 层级 | 在流用边框；浮层才用阴影；阴影成组取档 |
 | 9 | 表面 | `bg_layout` / `bg_container` / `bg_elevated` 三层；不硬编码白/灰 |
@@ -835,7 +878,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 |:---|:---|:---|
 | Chart 用 `error` 红画普通系列 | 语义色只给阈值/告警；分类用非状态色 | antd 色彩：功能色只表状态 |
 | Console 给每行日志上不同颜色 | 只有级别/关键字着色，正文 `text` | 意义感：颜色不装饰 |
-| 组件用 10/11/13px padding | 4px 网格 + metrics | antd 布局：4px/8px 网格 |
+| 布局用 10/11/13px 间距（把控件内边距当布局模度用） | 布局间距走 4px 网格 + metrics；控件内边距取 antd ComponentToken（15/11/7） | antd 布局：4px/8px 网格 + 组件 token |
 | 卡片套卡片都加阴影 | 在流用边框；浮层才阴影 | antd：flat-first |
 | 阴影 color 用 medium、blur 用 light | 同档位成组取 | antd 三层阴影 |
 | 圆角 16 的按钮/4 的卡片 | 按角色：控件 6 / 表面 8 / 小件 4 | antd 形状 |
@@ -854,6 +897,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 > 执行状态（2026-12-01）：按 `AUDIT_design_2026-11-30.md` §12 的 P0 → P1-A → P1-B → P2 批次已完成落地
 > （提交见 CHANGELOG；每批 ruff/mypy/pytest 全绿）。下表 ✅ = 已修复、⚠️ = 部分修复或有明确后续项。
+>
+> 2026-12-06 追加：与 `https://ant.design/design.md` 及 antd 包源码逐条对账，修正 4 类冲突
+> （`easing_default`、控件圆角、Alert 圆角、组件级内边距/字号），见下表末四行。
 >
 > 口径：只列「影响自研组件与 antd 并排一致性」的项；不包含功能缺陷。
 > antd 对应组件的组件级差距按其官方规格另行审计，但它们同样必须满足 §3 状态契约与 §8 验收矩阵。
@@ -883,6 +929,10 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P2 ✅ | Icon | `_pressed` 死状态；`size=16` 不随 compact；disabled 仍手型 —— **已修复**（`_pressed` 消费；尺寸随字号/compact；disabled 闸门） | 消费/删除 `_pressed`；尺寸跟字号；disabled 闸门 | 是 |
 | P2 ✅ | Chart | 图例色块复用 `bar_radius` → **已修复**（独立 `legend_swatch_radius`）；数字格式/轴宽/hover 色板 → **已修复**；compact 表 → **已补**；分类色与语义色分离 + 暗色表面跟随 → **已修复（2026-12-02 用户确认）** | 独立 swatch 圆角；补 compact 表 | 是 |
 | P2 ✅ | Chart / Console / PerfOverlay | 浮层表面圆角已统一 8；Chart 背景圆角 → **已修复 `border_radius_lg`** | 二选一，写清角色 | 是 |
+| P1 ✅ | 动效 | `easing_default` 误用 Flutter fastOutSlowIn `(0.4,0,0.2,1)`，与本表 §2.5 写的 `motionEaseInOut` 不符 —— **已修复 2026-12-06**（改为 `(0.645,0.045,0.355,1)`，与 antd 同值；fastOutSlowIn 保留为 `Curves.fast_out_slow_in`） | 默认曲线与 antd 同值 | 是 |
+| P1 ✅ | Input / Select | 触发器圆角 4（小件档），与 §2.4「控件 6」及 antd `borderRadius` 不符 —— **已修复 2026-12-06**（取 `theme.border_radius`；Picker / Cascader / TreeSelect 触发器本就是 6，现已全一致） | 控件表面统一 6 | 是 |
+| P2 ✅ | Alert | 圆角 4（小件档），antd 用 `borderRadiusLG` —— **已修复 2026-12-06**（取 `border_radius_lg` 8） | 表面档 8 | 是 |
+| P2 ✅ | Button / Input / Select / Tag / Card / Modal / Table | 组件级内边距与 Tag 字号未按 antd ComponentToken —— **已修复 2026-12-06**（Button 15/7/15；Input·Select 11/7/15；Tag 字号 12 + padding 7；Card 24/24 + actions 12；Modal 20 竖 24 横，拆 `padding_v`/`padding_h`；Table cell 16） | 按 antd 组件 token 取值，见 §2.2/§2.3 | 是 |
 
 > P0 = 缺状态导致内容不可理解；P1 = 与 antd 并排明显不一致或可访问性不足；
 > P2 = 一致性/精致度问题，可排期。
@@ -929,11 +979,15 @@ uv run pytest
 
 ## 9. 来源与版本
 
-本节所有 antd 结论来自 **antd 6.7.2** 仓库标签下的设计文件（2026-11-30 核对）：
+本节所有 antd 结论来自 **antd 6.7.2** 仓库标签下的设计文件（2026-11-30 核对）；
+组件级 token 默认值（`paddingInline` / `tagFontSize` / `contentPadding` / `bodyPadding` 等）
+于 **2026-12-06** 直接对照 `antd@6.6.8` 发布包源码（`es/*/style/token.js`、`es/*/style/index.js`）
+逐条复核：
 
 | 文件 | 用途 |
 |:---|:---|
-| [`DESIGN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/DESIGN.md) | v6 机器可读设计文件：色板、字阶、圆角、间距、组件原型、Do/Don't |
+| [`DESIGN.md`](https://ant.design/design.md)（在线渲染版） | v6 机器可读设计文件：色板、字阶、圆角、间距、组件原型、Do/Don't |
+| [`DESIGN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/DESIGN.md)（6.7.2 标签） | 同上，与 npm `latest` 对齐的固定版本 |
 | [`docs/spec/values.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/values.zh-CN.md) | 自然 / 确定性 / 意义感 / 生长性 |
 | [`docs/spec/colors.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/colors.zh-CN.md) | 系统色 / 产品色 / 中性色 / 功能色 |
 | [`docs/spec/layout.zh-CN.md`](https://gitee.com/ant-design/ant-design/raw/6.7.2/docs/spec/layout.zh-CN.md) | 8px 网格 / 24 栅格 / 1440 画板 / 模度 |
@@ -958,9 +1012,13 @@ uv run pytest
   的 spacing YAML 命名与运行时 `paddingXXS/XS/SM/...` 不同）；
 - 本仓 token 参考值固化在 [`tests/theme/antd_reference_data.py`](../tests/theme/antd_reference_data.py)
   （antd 6.6.8），与 6.7.2 的设计文件只存在补丁级差异；升级 antd 时重跑该参考数据并复核本规范。
+- 组件级默认值以**发布包源码**为唯一依据，不从 `DESIGN.md` 的 YAML 反推：`DESIGN.md` 是
+  浓缩说明（如它是把 `button padding` 写成 `0 15px`、把 `input padding` 写成 `4px 11px` 的
+  结果值），而 token 公式（`paddingContentHorizontal - lineWidth` 等）只在源码里。
+  两者不一致时以源码为准。
 
-> 访问说明：本环境无法直连 `ant.design` 与 `raw.githubusercontent.com`，以上文件通过
-> Gitee 镜像（`raw.giteeusercontent.com`，标签 `6.7.2`）读取；链接对读者仍然有效。
+> 访问说明（2026-12-06 更新）：本环境现可直连 `ant.design` 与 `unpkg.com`，因此
+> `DESIGN.md` 与 `antd@6.6.8` 源码可直接核对；Gitee 镜像链接作为离线读者与固定版本的备用入口保留。
 
 ---
 

@@ -125,7 +125,9 @@ class TestMetricsDefaults:
     def test_feedback_defaults_match_pre_migration_literals(self):
         assert modal_metrics() == {
             "width": 520,
-            "padding": 20,
+            # antd contentPadding = 20px 24px（竖 / 横两档）
+            "padding_v": 20,
+            "padding_h": 24,
             "header_gap": 12,
             "title_icon_gap": 8,
             "content_gap": 16,
@@ -239,7 +241,9 @@ class TestModalMetrics:
     def test_modal_default_layout_gaps(self):
         modal = Modal(title="标题", content="内容", on_cancel=lambda event: None)
         body = modal._modal_body
-        assert body.padding == 20
+        # antd contentPadding = 竖 20 / 横 24（Column 均等 padding 之外由 frame 承担）
+        assert modal._modal_body_frame.padding == (24, 20, 24, 20)
+        assert body.padding == 0
         # children: [header, SizedBox(header_gap), Text, SizedBox(content_gap), footer]
         assert body._children[1].preferred_height == 12
         assert body._children[3].preferred_height == 16
@@ -253,7 +257,8 @@ class TestModalMetrics:
     def test_modal_component_overrides(self):
         components = {
             "Modal": {
-                "padding": 30,
+                "padding_v": 30,
+                "padding_h": 40,
                 "header_gap": 20,
                 "title_icon_gap": 14,
                 "content_gap": 26,
@@ -264,7 +269,7 @@ class TestModalMetrics:
         with _seeded_theme(components):
             modal = Modal(title="标题", content="内容", on_cancel=lambda event: None)
         body = modal._modal_body
-        assert body.padding == 30
+        assert modal._modal_body_frame.padding == (40, 30, 40, 30)
         assert body._children[1].preferred_height == 20
         assert body._children[3].preferred_height == 26
         header = body._children[0]

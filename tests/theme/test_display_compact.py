@@ -39,9 +39,9 @@ _SIZES = (_SMALL, _MEDIUM, _LARGE)
 #: 非 compact 基线（task-44 前的默认值，改动即视觉回归）
 _AVATAR_BASELINE = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
 _CARD_BASELINE = {
-    "padding": 16,
-    "header_padding": 16,
-    "actions_padding": 8,
+    "padding": 24,
+    "header_padding": 24,
+    "actions_padding": 12,
     "content_gap": 8,
 }
 _PROGRESS_BASELINE = {
@@ -152,12 +152,13 @@ class TestNonCompactBaseline:
 
     def test_card_baseline_unchanged(self, default_theme):
         assert card_metrics() == {
-            "padding": 16,
-            "header_padding": 16,
+            # antd Card：bodyPadding / headerPadding = paddingLG(24)，actions 上下 paddingSM(12)
+            "padding": 24,
+            "header_padding": 24,
             "header_gap": 4,
             "content_gap": 8,
             "actions_gap": 16,
-            "actions_padding": 8,
+            "actions_padding": 12,
             "loading_size": 24,
             # 回退首选尺寸（原组件内字面量 300×200，迁入 metrics 后基线不变）
             "preferred_width": 300,
@@ -206,9 +207,9 @@ class TestCompactDisplayMetrics:
 
     def test_card_compact_shrinks(self, compact_theme):
         metrics = card_metrics()
-        assert metrics["padding"] == 12
-        assert metrics["header_padding"] == 12
-        assert metrics["actions_padding"] == 4
+        assert metrics["padding"] == 16
+        assert metrics["header_padding"] == 16
+        assert metrics["actions_padding"] == 8
         assert metrics["content_gap"] == 4
         for key in _CARD_BASELINE:
             assert metrics[key] < _CARD_BASELINE[key], key
@@ -339,8 +340,8 @@ class TestComponentConsumption:
 
     def test_card_reads_compact_padding(self, compact_theme):
         card = Card(title="标题", children=[Text(text="内容")])
-        assert card.effective_padding == 12
-        assert card.effective_header_padding == 12
+        assert card.effective_padding == 16
+        assert card.effective_header_padding == 16
 
         explicit = Card(title="标题", children=[Text(text="内容")], padding=20, header_padding=18)
         assert explicit.effective_padding == 20
@@ -422,8 +423,8 @@ class TestNonCompactComponentGeometry:
 
     def test_card_default_padding(self, default_theme):
         card = Card(title="标题", children=[Text(text="内容")])
-        assert card.effective_padding == 16
-        assert card.effective_header_padding == 16
+        assert card.effective_padding == 24
+        assert card.effective_header_padding == 24
 
     def test_progress_default_geometry(self, default_theme):
         assert Progress(percent=50).effective_bar_height == 8
@@ -459,7 +460,7 @@ def test_components_follow_theme_switch(default_theme):
     card = Card(title="标题", children=[Text(text="内容")])
     divider = Divider()
     assert avatar.effective_avatar_size == 32
-    assert card.effective_padding == 16
+    assert card.effective_padding == 24
     assert divider.margin_vertical == 24
 
     name = f"_display_compact_switch_{next(_SEQ)}"
@@ -467,7 +468,7 @@ def test_components_follow_theme_switch(default_theme):
     try:
         theme_manager.set_theme(name)
         assert avatar.effective_avatar_size == 28
-        assert card.effective_padding == 12
+        assert card.effective_padding == 16
         assert divider.margin_vertical == 20
     finally:
         theme_manager.set_theme(default_theme.name)

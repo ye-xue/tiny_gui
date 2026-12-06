@@ -298,8 +298,8 @@ _SELECT_EXTRA = {
     "clear_icon_size": 14,
     "icon_gap": 6,
     "empty_padding": 10,
-    # Phase 1 ComponentToken
-    "border_radius": 4,
+    # Phase 1 ComponentToken：触发器控件圆角 6 / 面板浮层圆角 8
+    "border_radius": 6,
     "panel_border_radius": 8,
     "arrow_size": 12,
     "chip_radius": 4,
@@ -371,6 +371,8 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             **_CONTROL_EXTRA,
         },
     }
+    # antd Tag：fontSize = fontSizeSM，paddingInline = tagPaddingHorizontal(8) - lineWidth
+    tag_extra = {"font_size": theme.font_size_sm, "padding_x": 7}
     return {
         "control": control,
         "text": {
@@ -379,14 +381,15 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {"font_size": theme.font_size_lg},
         },
         "tag": {
-            SMALL: {**_control_common(control, SMALL), "height": 20, "close_size": 10},
-            DEFAULT: {**_control_common(control, DEFAULT), "height": 22, "close_size": 10},
-            LARGE: {**_control_common(control, LARGE), "height": 28, "close_size": 10},
+            SMALL: {**_control_common(control, SMALL), **tag_extra, "height": 20, "close_size": 10},
+            DEFAULT: {**_control_common(control, DEFAULT), **tag_extra, "height": 22, "close_size": 10},
+            LARGE: {**_control_common(control, LARGE), **tag_extra, "height": 28, "close_size": 10},
         },
         "select": {
-            SMALL: {**_control_common(control, SMALL), "item_height": 24, **_SELECT_EXTRA},
-            DEFAULT: {**_control_common(control, DEFAULT), "item_height": 32, **_SELECT_EXTRA},
-            LARGE: {**_control_common(control, LARGE), "item_height": 40, **_SELECT_EXTRA},
+            # antd Select 触发器水平内边距（paddingInline - lineWidth）
+            SMALL: {**_control_common(control, SMALL), "padding_x": 7, "item_height": 24, **_SELECT_EXTRA},
+            DEFAULT: {**_control_common(control, DEFAULT), "padding_x": 11, "item_height": 32, **_SELECT_EXTRA},
+            LARGE: {**_control_common(control, LARGE), "padding_x": 15, "item_height": 40, **_SELECT_EXTRA},
         },
         "picker": {
             SMALL: {
@@ -692,7 +695,8 @@ def test_alert_spacing_parity(theme_name):
         padding["padding_h"],
         padding["padding_v"],
     )
-    assert root.border_radius == theme.border_radius_sm
+    # antd Alert 用 borderRadiusLG（表面档 8）
+    assert root.border_radius == theme.border_radius_lg
 
     row = root._children[0]
     assert row.spacing == 0

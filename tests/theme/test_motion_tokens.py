@@ -40,10 +40,10 @@ class TestThemeEasingCurves:
 
     def test_default_curve_matches_css_token(self):
         theme = Theme(SeedTokens())
-        # easing_default = cubic-bezier(0.4, 0, 0.2, 1)（fast out slow in）
+        # easing_default = antd motionEaseInOut = cubic-bezier(0.645, 0.045, 0.355, 1)
         for t in (0.2, 0.5, 0.8):
             assert theme.easing_default_curve.transform(t) == pytest.approx(
-                Curves.fast_out_slow_in.transform(t), abs=0.02
+                Curves.ease_in_out_cubic.transform(t), abs=1e-6
             )
 
     def test_override_with_css_string(self):

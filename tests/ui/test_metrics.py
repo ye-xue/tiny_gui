@@ -58,7 +58,8 @@ SELECT_EXTRA = {
     "icon_gap": 6,
     "empty_padding": 10,
     # Phase 1 ComponentToken：圆角 / 图标尺寸 / 分组标题字号（Alias 派生）
-    "border_radius": 4,
+    # 触发器是控件表面（antd borderRadius 6），面板才是浮层表面（lg 8）
+    "border_radius": 6,
     "panel_border_radius": 8,
     "arrow_size": 12,
     "chip_radius": 4,
@@ -165,7 +166,9 @@ TRANSFER_EXTRA = {
     "thumb_min_size": 20,
 }
 MODAL_EXTRA = {
-    "padding": 20,
+    # antd contentPadding = 20px 24px（竖 / 横两档）
+    "padding_v": 20,
+    "padding_h": 24,
     "header_gap": 12,
     "title_icon_gap": 8,
     "content_gap": 16,
@@ -255,24 +258,25 @@ class TestControlMetrics:
         assert text_metrics(LARGE) == {"font_size": 16}
 
     def test_tag_height_overrides_control(self):
+        # antd Tag：字号统一 fontSizeSM（12），水平内边距 tagPaddingHorizontal(8) - lineWidth
         assert tag_metrics(SMALL) == {
             "height": 20,
             "font_size": 12,
-            "padding_x": 8,
+            "padding_x": 7,
             "padding_y": 4,
             "close_size": 10,
         }
         assert tag_metrics(DEFAULT) == {
             "height": 22,
-            "font_size": 14,
-            "padding_x": 12,
+            "font_size": 12,
+            "padding_x": 7,
             "padding_y": 4,
             "close_size": 10,
         }
         assert tag_metrics(LARGE) == {
             "height": 28,
-            "font_size": 16,
-            "padding_x": 16,
+            "font_size": 12,
+            "padding_x": 7,
             "padding_y": 4,
             "close_size": 10,
         }
@@ -280,10 +284,11 @@ class TestControlMetrics:
 
 class TestFormMetrics:
     def test_select(self):
+        # 触发器水平内边距：antd paddingInline - lineWidth（11 / 15，小档 7）
         assert select_metrics(SMALL) == {
             "height": 24,
             "font_size": 12,
-            "padding_x": 8,
+            "padding_x": 7,
             "padding_y": 4,
             "item_height": 24,
             **SELECT_EXTRA,
@@ -291,7 +296,7 @@ class TestFormMetrics:
         assert select_metrics(DEFAULT) == {
             "height": 32,
             "font_size": 14,
-            "padding_x": 12,
+            "padding_x": 11,
             "padding_y": 4,
             "item_height": 32,
             **SELECT_EXTRA,
@@ -299,7 +304,7 @@ class TestFormMetrics:
         assert select_metrics(LARGE) == {
             "height": 40,
             "font_size": 16,
-            "padding_x": 16,
+            "padding_x": 15,
             "padding_y": 4,
             "item_height": 40,
             **SELECT_EXTRA,
@@ -460,10 +465,11 @@ class TestNavigationMetrics:
             "tree_indent": 16,
             "expand_icon_size": 12,
             "expand_column_padding": 4,
-            "cell_padding_x": 12,
+            # antd cellPaddingInline = 16
+            "cell_padding_x": 16,
             "ellipsis_reserve": 32,
-            "header_padding_x": 12,
-            "summary_padding_x": 12,
+            "header_padding_x": 16,
+            "summary_padding_x": 16,
             "auto_wrap_extra": 8,
             "expand_arrow_gap": 8,
             "bar_radius": 100,
@@ -631,7 +637,7 @@ class TestScalarMetrics:
                         "Badge": {"dot_size": 8},
                         "Tabs": {"indicator_height": 3},
                         "Transfer": {"header_height": 40, "item_height": 30},
-                        "Modal": {"width": 600, "padding": 24},
+                        "Modal": {"width": 600, "padding_v": 24, "padding_h": 28},
                         "Drawer": {"width": 420, "padding_v": 20},
                         "Notification": {"width": 400, "icon_size": 28},
                         "Message": {"top": 12},
@@ -652,7 +658,8 @@ class TestScalarMetrics:
             assert transfer_metrics()["header_height"] == 40
             assert transfer_metrics()["item_height"] == 30
             assert modal_metrics()["width"] == 600
-            assert modal_metrics()["padding"] == 24
+            assert modal_metrics()["padding_v"] == 24
+            assert modal_metrics()["padding_h"] == 28
             assert drawer_metrics()["width"] == 420
             assert drawer_metrics()["padding_v"] == 20
             assert notification_metrics()["width"] == 400

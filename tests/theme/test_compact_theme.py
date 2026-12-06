@@ -209,4 +209,5 @@ class TestCompactMetrics:
         tag = Tag(text="标签")
         tag.layout(BoxConstraints(0, 200, 0, 200))
         assert tag.height == 20
-        assert tag.effective_font_size == 12
+        # antd Tag 字号取 fontSizeSM（compact 下 fontSize 12 → SM 10）
+        assert tag.effective_font_size == 10

@@ -432,7 +432,9 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     "modal": (
         "width",
-        "padding",
+        # antd ``contentPadding``：竖直 paddingMD(20) / 水平 paddingContentHorizontalLG(24)
+        "padding_v",
+        "padding_h",
         "header_gap",
         "title_icon_gap",
         "content_gap",
@@ -667,7 +669,20 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
 # 组件默认尺寸（原 Theme 扁平 token，T12b–T12d 归位）
 _TAG_HEIGHTS = {_SMALL: 20, _MEDIUM: 22, _LARGE: 28}
 _TAG_CLOSE_SIZE = 10
+# antd Tag：``tagPaddingHorizontal = 8``，CSS ``paddingInline = 8 - lineWidth``
+_TAG_PADDING_X = 7
 _ALERT_PADDING = {"padding_v": 8, "padding_h": 12}
+
+# 控件水平内边距的组件特化（antd ComponentToken，覆盖 control schema 的通用值）。
+# - Button：``paddingInline = paddingContentHorizontal(16) - lineWidth(1) = 15``；
+#   ``paddingInlineSM = 8 - lineWidth = 7``；``paddingInlineLG`` 与默认同档。
+# - Input / Select 触发器：``paddingInline = paddingSM(12) - lineWidth = 11``；
+#   小档 ``paddingXS(8) - lineWidth = 7``，大档同 Button。
+_COMPONENT_CONTROL_PADDING_X: Dict[str, Dict[ComponentSize, int]] = {
+    "Button": {_SMALL: 7, _MEDIUM: 15, _LARGE: 15},
+    "Input": {_SMALL: 7, _MEDIUM: 11, _LARGE: 15},
+    "Select": {_SMALL: 7, _MEDIUM: 11, _LARGE: 15},
+}
 
 _CHECKBOX_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
 _RADIO_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
@@ -868,6 +883,8 @@ COMPONENT_METRICS_PENDING: Dict[str, str] = {}
 COMPONENT_OVERRIDE_ALIASES: Dict[str, Dict[str, str]] = {
     # 原 Element Plus 遗留键：组件从未读取（右侧让位实际读 group_right），保留别名兼容。
     "Notification": {"padding_right": "group_right"},
+    # antd ``contentPadding`` 拆成竖直 / 水平两档；旧的均匀 padding 视作竖直档。
+    "Modal": {"padding": "padding_v"},
 }
 
 # 组件名 → size → {key: 类型}（T9 覆盖校验读取；同时包含内部 schema 名与组件别名）
@@ -898,6 +915,10 @@ def component_metric_keys(component: str) -> Set[str]:
 # 读取，单槽缓存会反复重建；这里按 id(theme) 分槽（值里保留 theme 引用，
 # 避免 id 复用）。主题数量有限，缓存不设上限。
 _metrics_cache: Dict[int, Tuple[Theme, Dict[str, _Metrics]]] = {}
+
+# 控件水平内边距的组件特化表缓存：key = (id(control 表), 组件名)。
+# 值里保留原表引用，避免 id 复用时取到别的主题的特化表。
+_component_control_cache: Dict[Tuple[int, str], Tuple[_Metrics, _Metrics]] = {}
 
 
 def _build(theme: Theme) -> Dict[str, _Metrics]:
@@ -941,11 +962,27 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         metrics = control[size]
         return {key: metrics[key] for key in ("height", "font_size", "padding_x", "padding_y")}
 
+    def _tag_row(size: ComponentSize) -> Dict[str, int]:
+        """Tag 三档：字号取 ``fontSizeSM``，水平内边距取 antd ``tagPaddingHorizontal``。
+
+        antd Tag 的 ``fontSize = token.fontSizeSM``（12）、
+        ``paddingInline = tagPaddingHorizontal(8) - lineWidth``（7），与控件通用
+        内边距不同，因此在 control 通用四键之上单独覆盖。
+        """
+        return {
+            **_control_common(size),
+            "font_size": theme.font_size_sm,
+            "padding_x": _TAG_PADDING_X,
+            "height": _TAG_HEIGHTS[size],
+            "close_size": _TAG_CLOSE_SIZE,
+        }
+
     tables: Dict[str, _Metrics] = {
         "control": control,
         "input": {
             size: {
-                "border_radius": theme.border_radius_sm,
+                # 控件类表面（antd ``borderRadius``：Button / Input / Select 同档 6）
+                "border_radius": theme.border_radius,
                 # antd activeShadow：0 0 0 2px rgba(color, 0.1)
                 "ring_spread": 2,
                 "ring_alpha": 26,
@@ -959,9 +996,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {"font_size": theme.font_size_lg},
         },
         "tag": {
-            small: {**_control_common(small), "height": _TAG_HEIGHTS[small], "close_size": _TAG_CLOSE_SIZE},
-            medium: {**_control_common(medium), "height": _TAG_HEIGHTS[medium], "close_size": _TAG_CLOSE_SIZE},
-            large: {**_control_common(large), "height": _TAG_HEIGHTS[large], "close_size": _TAG_CLOSE_SIZE},
+            small: _tag_row(small),
+            medium: _tag_row(medium),
+            large: _tag_row(large),
         },
         "alert": {medium: dict(_ALERT_PADDING)},
         "chart": {
@@ -1002,12 +1039,14 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "card": {
             medium: {
-                "padding": theme.spacing_md,
-                "header_padding": theme.spacing_md,
+                # antd Card：bodyPadding / headerPadding = paddingLG(24)；
+                # actions 区 li 外边距 paddingSM(12) 上下
+                "padding": theme.spacing_lg,
+                "header_padding": theme.spacing_lg,
                 "header_gap": 4,
                 "content_gap": 8,
                 "actions_gap": 16,
-                "actions_padding": 8,
+                "actions_padding": theme.spacing_sm,
                 "loading_size": 24,
                 # 内容驱动测量时的回退首选尺寸（原 ``get_preferred_size`` 字面量 300×200，
                 # 4px 网格；显式 ``preferred_width`` / ``preferred_height`` 仍优先）
@@ -1092,6 +1131,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "select": {
             small: {
                 **_control_common(small),
+                "padding_x": _COMPONENT_CONTROL_PADDING_X["Select"][small],
                 "item_height": _OPTION_HEIGHT[small],
                 "option_padding_x": 10,
                 "group_indent": 12,
@@ -1105,6 +1145,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
             medium: {
                 **_control_common(medium),
+                "padding_x": _COMPONENT_CONTROL_PADDING_X["Select"][medium],
                 "item_height": _OPTION_HEIGHT[medium],
                 "option_padding_x": 10,
                 "group_indent": 12,
@@ -1118,6 +1159,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
             large: {
                 **_control_common(large),
+                "padding_x": _COMPONENT_CONTROL_PADDING_X["Select"][large],
                 "item_height": _OPTION_HEIGHT[large],
                 "option_padding_x": 10,
                 "group_indent": 12,
@@ -1599,7 +1641,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "modal": {
             medium: {
                 "width": _MODAL_WIDTH,
-                "padding": 20,
+                # antd ``contentPadding = paddingMD(20) / paddingContentHorizontalLG(24)``
+                "padding_v": 20,
+                "padding_h": 24,
                 "header_gap": 12,
                 "title_icon_gap": 8,
                 "content_gap": 16,
@@ -1762,10 +1806,11 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "tree_indent": 16,
                 "expand_icon_size": 12,
                 "expand_column_padding": 4,
-                "cell_padding_x": 12,
+                # antd Table ``cellPaddingInline = 16``（三档行高只改密度，不改水平内边距）
+                "cell_padding_x": 16,
                 "ellipsis_reserve": 32,
-                "header_padding_x": 12,
-                "summary_padding_x": 12,
+                "header_padding_x": 16,
+                "summary_padding_x": 16,
                 "auto_wrap_extra": 8,
                 "row_height": 32,
                 "header_height": 36,
@@ -1792,10 +1837,11 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "tree_indent": 16,
                 "expand_icon_size": 12,
                 "expand_column_padding": 4,
-                "cell_padding_x": 12,
+                # antd Table ``cellPaddingInline = 16``（三档行高只改密度，不改水平内边距）
+                "cell_padding_x": 16,
                 "ellipsis_reserve": 32,
-                "header_padding_x": 12,
-                "summary_padding_x": 12,
+                "header_padding_x": 16,
+                "summary_padding_x": 16,
                 "auto_wrap_extra": 8,
                 "row_height": 40,
                 "header_height": 44,
@@ -1822,10 +1868,11 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "tree_indent": 16,
                 "expand_icon_size": 12,
                 "expand_column_padding": 4,
-                "cell_padding_x": 12,
+                # antd Table ``cellPaddingInline = 16``（三档行高只改密度，不改水平内边距）
+                "cell_padding_x": 16,
                 "ellipsis_reserve": 32,
-                "header_padding_x": 12,
-                "summary_padding_x": 12,
+                "header_padding_x": 16,
+                "summary_padding_x": 16,
                 "auto_wrap_extra": 8,
                 "row_height": 48,
                 "header_height": 52,
@@ -1941,7 +1988,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
     # Phase 1 ComponentToken：pilot 组件的圆角 / 字号默认值统一由 Alias 派生
     # （默认值与迁移前组件直读 Alias 完全一致，零视觉迁移）。
     _select_tokens = {
-        "border_radius": theme.border_radius_sm,
+        # 触发器是「控件」表面（antd ``borderRadius`` 6），面板才是「浮层表面」8
+        "border_radius": theme.border_radius,
         "panel_border_radius": theme.border_radius_lg,
         "arrow_size": 12,
         "chip_radius": theme.border_radius_sm,
@@ -2169,13 +2217,13 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
         medium: {**tables["avatar"][medium], "size": 28},
         large: {**tables["avatar"][large], "size": 36},
     }
-    # Card：内容 / 标题内边距 16 → 12、操作区内边距与内容间距 8 → 4（4px 网格）。
+    # Card：内容 / 标题内边距 24 → 16、操作区内边距 12 → 8、内容间距 8 → 4（4px 网格）。
     tables["card"] = {
         medium: {
             **tables["card"][medium],
-            "padding": 12,
-            "header_padding": 12,
-            "actions_padding": 4,
+            "padding": 16,
+            "header_padding": 16,
+            "actions_padding": 8,
             "content_gap": 4,
         }
     }
@@ -2504,11 +2552,34 @@ def _apply_overrides(table: _Metrics, schema_name: str, component: str, theme: T
     }
 
 
+def _with_component_control_padding(name: str, component: str, table: _Metrics) -> _Metrics:
+    """控件水平内边距的组件特化（antd ComponentToken，见模块常量注释）。
+
+    只作用于 ``control`` schema；未登记的组件返回原表（零开销）。特化结果按
+    「表对象 identity + 组件名」缓存：``control`` 表随主题缓存在 ``_metrics_cache``，
+    因此 id 稳定且不会被复用，不必每次读取都复制字典。
+    """
+    padding = _COMPONENT_CONTROL_PADDING_X.get(component) if name == "control" else None
+    if not padding:
+        return table
+    cache_key = (id(table), component)
+    cached = _component_control_cache.get(cache_key)
+    if cached is not None and cached[0] is table:
+        return cached[1]
+    specialized: _Metrics = {
+        size: ({**row, "padding_x": padding[size]} if size in padding else row)
+        for size, row in table.items()
+    }
+    _component_control_cache[cache_key] = (table, specialized)
+    return specialized
+
+
 def _table(name: str, component: Optional[str] = None) -> _Metrics:
     theme = theme_manager.current_theme
     table = _theme_tables(theme)[name]
     if not component:
         return table
+    table = _with_component_control_padding(name, component, table)
     if not theme.components or not theme.components.get(component):
         return table
     return _apply_overrides(table, name, component, theme)
@@ -2535,6 +2606,11 @@ def build_component_tokens(
         # 单档 schema（button / card / alert …）没有 size 维度：回退 MEDIUM 档
         row = table.get(size) or table.get(_MEDIUM)
         if row:
+            row = dict(row)
+            if schema_name == "control":
+                padding_x = _COMPONENT_CONTROL_PADDING_X.get(component, {}).get(size)
+                if padding_x is not None:
+                    row["padding_x"] = padding_x
             tokens.update(row)
     from ._component_tokens import prepare_component_colors
 
@@ -2884,7 +2960,11 @@ def transfer_metrics() -> Dict[str, int]:
 
 
 def modal_metrics() -> Dict[str, int]:
-    """Modal 默认：``width`` 与内容 / header / footer 内边距、关闭按钮尺寸（无 size 档位）。"""
+    """Modal 默认：``width``、内容内边距 ``padding_v`` / ``padding_h``、关闭按钮尺寸。
+
+    antd ``contentPadding`` 是两档（竖直 20 / 水平 24），因此拆成``padding_v`` /
+    ``padding_h``；旧的均匀 ``padding`` 覆盖名作为 ``padding_v`` 别名保留。
+    """
     return _table("modal", "Modal")[_MEDIUM]
 
 

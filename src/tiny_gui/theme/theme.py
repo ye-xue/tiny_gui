@@ -414,7 +414,8 @@ class Theme:
         self.duration_slower = 0.4
         # easing_* 为 CSS 声明（可被 overrides 覆盖）；曲线实例经
         # ``easing_*_curve`` 属性由 core.curve_from_css 转换（带缓存）。
-        self.easing_default = "cubic-bezier(0.4, 0, 0.2, 1)"
+        # antd ``motionEaseInOut``：默认过渡曲线（GUIDE_design §2.5）。
+        self.easing_default = "cubic-bezier(0.645, 0.045, 0.355, 1)"
         self.easing_enter = "cubic-bezier(0, 0, 0.2, 1)"
         self.easing_leave = "cubic-bezier(0.4, 0, 1, 1)"
         # 全局动效开关（None = 跟随系统；False = reduced 档位；True = 强制全量）

@@ -245,7 +245,8 @@ TOKEN_META: Dict[str, Dict[str, TokenMeta]] = {
         "Modal",
         sizes=(
             "width",
-            "padding",
+            "padding_v",
+            "padding_h",
             "header_gap",
             "title_icon_gap",
             "content_gap",

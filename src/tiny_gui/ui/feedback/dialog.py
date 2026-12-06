@@ -72,6 +72,8 @@ class Modal(_AnimatedOverlayBase):
     #: 面板容器 / 面板内容（单组件模型：均为 Modal 的子组件）
     _modal_container: Optional[Component]
     _modal_body: Optional[Component]
+    #: 承载 antd contentPadding（竖直 / 水平两档）的内边距容器
+    _modal_body_frame: Optional[Component]
 
     def __init__(
         self,
@@ -155,6 +157,7 @@ class Modal(_AnimatedOverlayBase):
 
         self._modal_container = None
         self._modal_body = None
+        self._modal_body_frame = None
         # 内联模式（layer=None）焦点归还目标：打开前焦点组件（哨兵 = 未记录/已归还）
         self._focus_return_target: Any = _FOCUS_RETURN_UNSET
         # 无焦点子组件时是否已把焦点落到对话框自身（避免反复抢回用户清空的焦点）
@@ -477,12 +480,23 @@ class Modal(_AnimatedOverlayBase):
         self._modal_body = Column(
             children=children,
             spacing=0,
-            padding=metrics["padding"],
+            padding=0,
             main_axis_size=MainAxisSize.MIN,
+        )
+        # antd contentPadding 竖直 / 水平不同档（20 / 24）；Column 只支持均等 padding，
+        # 因此内外边距交给外层 Container 的 insets。
+        self._modal_body_frame = Container(
+            child=self._modal_body,
+            padding=(
+                metrics["padding_h"],
+                metrics["padding_v"],
+                metrics["padding_h"],
+                metrics["padding_v"],
+            ),
         )
 
         container = Container(
-            child=self._modal_body,
+            child=self._modal_body_frame,
             width=self.effective_panel_width,
             color=tokens["bg"],
             border_radius=int(tokens["border_radius"]),

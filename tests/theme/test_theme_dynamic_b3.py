@@ -260,7 +260,8 @@ class TestSelectOpenTheme:
             light = theme_manager.current_theme
             panel = select._overlay._dropdown_panel
             assert panel is not None
-            assert select._trigger.border_radius == light.border_radius_sm
+            # 触发器是「控件」表面：圆角取 Alias borderRadius（6）
+            assert select._trigger.border_radius == light.border_radius
             # 浮层表面：圆角取表面档 lg（视觉审计决策 ⑤/⑨：阴影表达抬升、无描边）
             assert panel.border_radius == light.border_radius_lg
             assert panel.border_width == 0
@@ -270,7 +271,7 @@ class TestSelectOpenTheme:
             theme_manager.set_theme(name)
             runner.pump_frame()
             dark = theme_manager.current_theme
-            assert select._trigger.border_radius == 12
+            assert select._trigger.border_radius == 14
             assert select._overlay._dropdown_panel.bg_color == dark.bg_elevated
             assert select._overlay._dropdown_panel.border_radius == dark.border_radius_lg
         finally:

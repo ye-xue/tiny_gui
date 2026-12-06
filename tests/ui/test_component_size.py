@@ -42,9 +42,10 @@ class TestButtonSize:
         )
 
     def test_padding_x_tiers(self):
-        assert Button(size="small").effective_padding_x == 8
-        assert Button().effective_padding_x == 12
-        assert Button(size="large").effective_padding_x == 16
+        # antd Button paddingInline = paddingContentHorizontal(16) - lineWidth → 15；SM = 8 - 1
+        assert Button(size="small").effective_padding_x == 7
+        assert Button().effective_padding_x == 15
+        assert Button(size="large").effective_padding_x == 15
 
     def test_string_conversion(self):
         assert Button(size="small").size == ComponentSize.SMALL
@@ -107,9 +108,10 @@ class TestTagSize:
         assert Tag(text="t", size="large").effective_height == 28
 
     def test_font_tiers(self):
+        # antd Tag 字号统一取 fontSizeSM（12），不随尺寸档变化
         assert Tag(text="t", size="small").effective_font_size == 12
-        assert Tag(text="t").effective_font_size == 14
-        assert Tag(text="t", size="large").effective_font_size == 16
+        assert Tag(text="t").effective_font_size == 12
+        assert Tag(text="t", size="large").effective_font_size == 12
 
     def test_concrete_overrides_size(self):
         t = Tag(text="t", size="large", height=40, font_size=20)

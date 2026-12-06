@@ -139,13 +139,14 @@ class TestCardMetrics:
         assert metrics["header_gap"] == 4
         assert metrics["content_gap"] == 8
         assert metrics["actions_gap"] == 16
-        assert metrics["actions_padding"] == 8
+        # antd Card actions：li 上下外边距 paddingSM(12)
+        assert metrics["actions_padding"] == 12
         assert metrics["loading_size"] == 24
 
         card = Card(title="T", subtitle="S", children=[Text(text="body")], actions=[Text(text="op")])
         spacings = {getattr(node, "spacing", None) for node in _walk(card)}
         assert {4, 8, 16} <= spacings
-        assert (8, 8, 8, 8) in {container.padding for container in _containers(card)}
+        assert (12, 12, 12, 12) in {container.padding for container in _containers(card)}
         loading_default = Card(title="T", loading=True)._loading_view
         assert loading_default is not None
         assert loading_default.avatar is not None
@@ -468,7 +469,8 @@ class TestSelectMetrics:
 
             rect = select._clear_icon_rect()
             assert rect[2] == 18.0
-            assert rect[0] == select.width - 12 - 12 - 10 - 24 + (24 - 18) / 2
+            # 右让位 = padding_x + 箭头 12 + icon_gap + clear_slot，clear 图标在槽内居中
+            assert rect[0] == select.width - 11 - 12 - 10 - 24 + (24 - 18) / 2
 
             select = _open_select(headless_runner, show_search=True)
             select._filter_text = "zzz"

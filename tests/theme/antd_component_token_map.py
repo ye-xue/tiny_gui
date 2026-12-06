@@ -151,7 +151,8 @@ COMPONENT_TOKEN_MAP: Dict[str, Dict[str, Tuple[str, str]]] = {
         "contentBg": ("covered", "components.Modal.bg"),
         "titleColor": ("covered", "components.Modal.title"),
         "titleFontSize": ("covered", "components.Modal.title_font_size"),
-        "contentPadding": ("covered", "components.Modal.padding"),
+        # antd ``contentPadding = 20px 24px`` → 本仓拆成 padding_v / padding_h 两档
+        "contentPadding": ("covered", "components.Modal.padding_v"),
         "headerBg": ("missing", ""),
         "headerPadding": ("missing", ""),
         "footerBg": ("missing", ""),

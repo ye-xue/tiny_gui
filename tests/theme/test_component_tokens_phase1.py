@@ -528,11 +528,12 @@ def test_compact_theme_derives_component_tokens(theme_scope):
     theme = theme_scope(compact=True)
     assert theme.compact
     card = dict(card_tokens())
-    assert card["padding"] == 12
-    assert card["header_padding"] == 12
+    assert card["padding"] == 16
+    assert card["header_padding"] == 16
     assert card["header_font_size"] == theme.font_size_lg
     assert dict(select_tokens(_MEDIUM))["item_height"] == theme.height_default
-    assert dict(input_tokens(_MEDIUM))["border_radius"] == theme.border_radius_sm
+    # 控件表面圆角取 Alias borderRadius（不再是小件档）
+    assert dict(input_tokens(_MEDIUM))["border_radius"] == theme.border_radius
 
 
 def test_compact_tokens_still_overridable(theme_scope):

@@ -129,7 +129,8 @@ class TestCompactShrink:
         assert button.effective_height == compact.height_default == 28
         assert input_box.effective_height == 28
         assert tag.effective_height == 20
-        assert tag.effective_font_size == 12
+        # antd Tag 字号取 fontSizeSM（compact 下 12 → 10）
+        assert tag.effective_font_size == compact.font_size_sm == 10
 
     def test_table_row_height_known_limitation(self, restore_theme):
         """B-3 决策：compact 暂不收缩 Table 行高（O-4/O-6 后再更新断言）。"""
@@ -154,9 +155,10 @@ class TestCustomSeeds:
         assert theme.border_radius_xs == 10
         assert theme.font_size_base == 17
         assert bordered.effective_height == theme.height_default
-        assert card.effective_padding == theme.spacing_md
+        # antd Card bodyPadding = paddingLG(24)
+        assert card.effective_padding == theme.spacing_lg
         assert input_box.effective_font_size == 17
-        assert tag.effective_font_size == theme.font_size_base
+        assert tag.effective_font_size == theme.font_size_sm
         # 表格 metrics 默认跟随字号 / 组件覆盖，行高为显式三档（B-3）
         assert metrics["row_height"] == 40
 

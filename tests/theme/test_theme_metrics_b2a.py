@@ -100,7 +100,8 @@ class TestTableCellMetrics:
         with _seeded_theme({"Table": {"cell_padding_x": 24}}):
             themed_x = _text_rect(_render_table(table), "张三").x
         assert themed_x == pytest.approx(24.0)
-        assert themed_x == default_x + 12.0
+        # 默认 cell_padding_x = 16（antd cellPaddingInline），覆盖到 24 相差 8
+        assert themed_x == default_x + 8.0
 
     def test_data_bar_padding_reads_data_bar_padding(self):
         table = _make_table(

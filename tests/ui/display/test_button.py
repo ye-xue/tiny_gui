@@ -69,11 +69,14 @@ def test_button_variant_override():
 
 def test_button_effective_xxx_defaults():
     """样式参数默认 None，effective_xxx 返回主题默认值"""
+    from tiny_gui.ui._metrics import control_metrics
+
     btn = Button(text="x")
     assert btn.font_size is None
     assert btn.padding_x is None
     assert btn.effective_font_size == theme_manager.current_theme.font_size_base
-    assert btn.effective_padding_x == theme_manager.current_theme.control_padding_horizontal
+    # antd Button paddingInline 是组件级 token（15），不是通用 control 内边距
+    assert btn.effective_padding_x == control_metrics(btn.size, component="Button")["padding_x"] == 15
     assert btn.effective_height == theme_manager.current_theme.height_default
 
 
