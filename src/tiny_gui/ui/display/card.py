@@ -3,13 +3,14 @@ Card 卡片组件
 将信息聚合在卡片容器中展示（组合式架构）
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import Theme, theme_manager
+from .._focus_ring import FocusableMixin, dispatch_click
 from .._metrics import card_metrics, card_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
@@ -61,7 +62,7 @@ class _CardLoadingOverlay(Component):
         self._skeleton.paint(context)
 
 
-class Card(Component):
+class Card(FocusableMixin, Component):
     """
     卡片组件
 
@@ -289,6 +290,48 @@ class Card(Component):
             return self._border_radius
         return int(card_tokens()["border_radius"])
 
+    # ── on_click 覆盖：可点击 Card 才进入 Tab 顺序（纯展示 Card 不抢焦点）──
+    _on_click_handler: Optional[Callable]
+
+    @property
+    def on_click(self) -> Optional[Callable]:
+        return self._on_click_handler
+
+    @on_click.setter
+    def on_click(self, value: Optional[Callable]):
+        changed = self._on_click_handler != value
+        self._on_click_handler = value
+        if changed and getattr(self, "_is_mounted", False):
+            self._sync_focus_registration()
+
+    @property
+    def _clickable(self) -> bool:
+        return self._on_click_handler is not None and not self.disabled
+
+    def _sync_focus_registration(self) -> None:
+        if self._clickable:
+            self._register_focus()
+        else:
+            self._unregister_focus()
+
+    def _register_focus(self) -> None:
+        # 只让可点击 Card 进入 FocusManager（展示型 Card 不参与 Tab 遍历）
+        if self._clickable:
+            super()._register_focus()
+
+    def _handle_card_key_down(self, event) -> None:
+        """键盘可达：可点击 Card 上 Enter / Space 等同鼠标点击（§3.8）。"""
+        if event.target is not self or not self._clickable:
+            return
+        key = getattr(event, "key", None)
+        if key is not None and key.key_name in ("Enter", "Space"):
+            dispatch_click(self)
+            event.stop_propagation()
+
+    def _handle_card_mouse_down(self, event) -> None:
+        if self._clickable and event.target is self:
+            self.request_focus()
+
     def __init__(
         self,
         title: str = "",
@@ -322,7 +365,13 @@ class Card(Component):
             hoverable: 悬停时高亮边框
             loading: loading 态（内容区用 Skeleton 占位，内容不可见 / 不接收交互）
         """
+        # 基类 __init__ 会赋值 on_click（便捷回调），其 setter 读取私有字段；
+        # 私有字段必须先于 super() 初始化（AGENTS §11 唯一例外）。
+        self._on_click_handler = None
         super().__init__(**kwargs)
+        self._init_focusable()
+        self.on(EventType.KEY_DOWN, self._handle_card_key_down)
+        self.on(EventType.MOUSE_DOWN, self._handle_card_mouse_down)
 
         # hoverable 阴影 / 边框颜色过渡（antd Card `box-shadow / border-color .2s`）：
         # 进度只改绘制期属性，逐帧 request_repaint，绝不触发布局。
@@ -606,6 +655,15 @@ class Card(Component):
 
         # loading 占位由内容区 Stack 的覆盖层负责（保持尺寸 + 拦截命中），
         # 这里不再绘制半透明遮罩 / 旋转指示器（F-DA-20）。
+
+        # focus-visible：可点击 Card 的统一焦点环（绘制期，不触发布局）
+        if self._clickable:
+            self.paint_focus_ring(
+                context,
+                Rect(0, 0, self.width, self.height),
+                radius=float(self.effective_border_radius),
+                border_width=theme_manager.current_theme.line_width,
+            )
 
     def _on_theme_changed(self, theme_name: str):
         """主题切换：重建内部子树（复用用户 child，不丢用户组件状态）。"""

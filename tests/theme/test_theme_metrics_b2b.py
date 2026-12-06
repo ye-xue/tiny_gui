@@ -147,12 +147,12 @@ class TestMetricsDefaults:
             notification["padding_top"],
             notification["padding_bottom"],
             notification["padding_left"],
-        ) == (14, 14, 13)
+        ) == (12, 12, 12)
         # padding_right 是废弃别名（组件从未读取）；规范 key 为 group_right。
         assert "padding_right" not in notification
         assert (notification["icon_size"], notification["close_size"]) == (24, 16)
-        assert (notification["group_left"], notification["group_right"]) == (13, 26)
-        assert (notification["desc_gap"], notification["close_inset"]) == (6, 15)
+        assert (notification["group_left"], notification["group_right"]) == (12, 24)
+        assert (notification["desc_gap"], notification["close_inset"]) == (8, 16)
         popconfirm = popconfirm_metrics()
         assert (popconfirm["icon_gap"], popconfirm["desc_gap"], popconfirm["icon_size"]) == (8, 4, 16)
         popover = popover_metrics()
@@ -200,7 +200,7 @@ class TestMetricsDefaults:
         steps = steps_metrics()
         assert {key: steps[key] for key in ("circle_gap", "title_gap", "desc_gap", "line_gap")} == {
             "circle_gap": 4,
-            "title_gap": 6,
+            "title_gap": 4,
             "desc_gap": 2,
             "line_gap": 4,
         }
@@ -209,7 +209,7 @@ class TestMetricsDefaults:
             steps["vertical_width"],
             steps["check_size"],
             steps["number_size"],
-        ) == (10, 200, 4, 8)
+        ) == (8, 200, 4, 8)
         tabs = tabs_metrics(_medium_size())
         assert (tabs["icon_gap"], tabs["extra_gap"], tabs["add_button_width"], tabs["min_tab_width"]) == (
             6,
@@ -352,10 +352,10 @@ class TestNotificationMetrics:
     def test_notification_default_item_geometry(self, headless_runner):
         view, item = _mounted_notification(headless_runner)
         assert item.icon is not None
-        assert item.icon.offset_x == pytest.approx(13)  # padding_left
-        assert item.icon.offset_y == pytest.approx(14)  # padding_top
+        assert item.icon.offset_x == pytest.approx(12)  # padding_left
+        assert item.icon.offset_y == pytest.approx(12)  # padding_top
         assert item.icon.width == pytest.approx(24)  # icon_size
-        assert view._get_item_height(item) == pytest.approx(14 + 24 + 14 + 6 + 24)
+        assert view._get_item_height(item) == pytest.approx(12 + 24 + 12 + 8 + 24)
 
     def test_notification_component_overrides(self, headless_runner):
         components = {
@@ -536,9 +536,9 @@ class TestStepsMetrics:
         )
         context = _render(steps, 500, 500)
         # 圆点顶部 = circle_gap(4)；圆点直径 32（antd iconSize，F-NAV-20），
-        # 标题 y = 2*circle_r(16) + circle_gap(4) + title_gap(6)
+        # 标题 y = 2*circle_r(16) + circle_gap(4) + title_gap(4)
         assert _ellipse_rects(context)[0].y == pytest.approx(4)
-        assert _text_rect(context, "Step1").y == pytest.approx(32 + 4 + 6)
+        assert _text_rect(context, "Step1").y == pytest.approx(32 + 4 + 4)
         # 等待项数字最小占位宽 = number_size(8)（两位数按实测宽度取 max，F-NAV-20）
         assert _text_rect(context, "2").width == pytest.approx(8)
         # 已完成对勾第一段线 = cx - check_size(4)
@@ -551,8 +551,8 @@ class TestStepsMetrics:
         vertical = Steps(items=[StepItem("a")], orientation="vertical")
         assert vertical.get_preferred_size() == (200.0, 80.0)
         vertical_context = _render(vertical, 500, 500)
-        # 垂直标题 x = (circle_r + circle_gap) + circle_r + vertical_text_gap(10)
-        assert _text_rect(vertical_context, "a").x == pytest.approx(16 + 4 + 16 + 10)
+        # 垂直标题 x = (circle_r + circle_gap) + circle_r + vertical_text_gap(8)
+        assert _text_rect(vertical_context, "a").x == pytest.approx(16 + 4 + 16 + 8)
 
     def test_steps_component_overrides(self, monkeypatch):
         # Steps 未注册组件覆盖别名（需改 _metrics.py），用 monkeypatch 验证组件读取链路。
@@ -662,7 +662,7 @@ class TestSpinTipMetrics:
         spin.layout(BoxConstraints(0, 500, 0, 500))
         context = HeadlessGraphicsContext()
         spin.render(context)
-        assert spin.width == pytest.approx(24 + 8 + len("Loading") * 14 * 0.6)
+        assert spin.width == pytest.approx(24 + 8 + len("Loading") * 12 * 0.6)
         # tip 绘制起点 = 指示器直径 + gap(8)
         assert _text_rect(context, "Loading").x == pytest.approx(24 + 8)
 
@@ -672,5 +672,5 @@ class TestSpinTipMetrics:
             spin.layout(BoxConstraints(0, 500, 0, 500))
             context = HeadlessGraphicsContext()
             spin.render(context)
-            assert spin.width == pytest.approx(24 + 16 + len("Loading") * 14 * 0.6)
+            assert spin.width == pytest.approx(24 + 16 + len("Loading") * 12 * 0.6)
             assert _text_rect(context, "Loading").x == pytest.approx(24 + 16)

@@ -13,7 +13,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._color import ColorLike, coerce_color
-from .._empty_state import create_empty_view
+from .._empty_state import create_empty_view, create_loading_view
 from .._focus_ring import focus_ring_bounds, paint_focus_ring, register_focusable, unregister_focusable
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import select_metrics, select_tokens
@@ -498,12 +498,17 @@ class _SelectOverlay(AnchoredPanel):
             return
 
         old_options_list = self._options_list
-        visible_options = select._get_visible_options()
+        loading = select.loading
+        visible_options = select._get_visible_options() if not loading else []
         # 搜索有词但无匹配：保留单行「无匹配结果」，不切换到空态视图（F-SEL-01）
         no_match = bool(select.show_search and select._filter_text and len(visible_options) == 0)
         empty_view: Optional[Component] = None
         empty_height: Optional[float] = None
-        if not visible_options and not no_match and select.show_empty:
+        if loading:
+            # 加载态优先于空态：陈旧选项不再展示，面板高度按加载视图测量（≥ 选项行高）
+            empty_view = create_loading_view()
+            empty_height = select._measure_empty_height(empty_view)
+        elif not visible_options and not no_match and select.show_empty:
             empty_view = select._get_empty_view()
             empty_height = select._measure_empty_height(empty_view)
         select._dropdown_empty_view = empty_view
@@ -522,7 +527,10 @@ class _SelectOverlay(AnchoredPanel):
         option_padding_x = option_metrics["option_padding_x"]
         group_indent = option_metrics["group_indent"]
 
-        if no_match:
+        if loading:
+            # 加载中不构建选项行（避免展示陈旧数据与键盘误选）
+            pass
+        elif no_match:
             no_result = Container(
                 child=Text(text="无匹配结果", font_size=font_size, color=tokens["empty_text"], selectable=False),
                 height=item_height,
@@ -911,6 +919,9 @@ class Select(ThemeListenerMixin):
     # empty / show_empty 保留手写 property：setter 负责重建下拉空态
     _empty: Optional[Component]
     _show_empty: bool
+    # loading / empty_details：setter 需在面板打开时重建空态 / 加载态
+    _loading: bool
+    _empty_details: Optional[str]
 
     @property
     def font_size(self) -> Optional[int]:
@@ -1358,6 +1369,35 @@ class Select(ThemeListenerMixin):
         if self._dropdown_open:
             self._rebuild_overlay()
 
+    @property
+    def loading(self) -> bool:
+        """下拉数据是否加载中（True 时面板显示居中 Spin，不展示陈旧选项）。"""
+        return self._loading
+
+    @loading.setter
+    def loading(self, value: bool):
+        normalized = bool(value)
+        if self._loading == normalized:
+            return
+        self._loading = normalized
+        self.request_layout()
+        if self._dropdown_open:
+            self._rebuild_overlay()
+
+    @property
+    def empty_details(self) -> Optional[str]:
+        """默认空态的下一步说明（None 使用 ``EMPTY_DETAILS``；自定义 ``empty`` 时忽略）。"""
+        return self._empty_details
+
+    @empty_details.setter
+    def empty_details(self, value: Optional[str]):
+        converted = None if value is None else str(value)
+        if self._empty_details == converted:
+            return
+        self._empty_details = converted
+        if self._dropdown_open and not self._options:
+            self._rebuild_overlay()
+
     def __init__(
         self,
         options: Optional[Sequence[Union[SelectOption, SelectOptionGroup, dict]]] = None,
@@ -1384,6 +1424,8 @@ class Select(ThemeListenerMixin):
         status: Optional[Union[ValidateStatus, str]] = None,
         empty: Optional[Component] = None,
         show_empty: bool = True,
+        empty_details: Optional[str] = None,
+        loading: bool = False,
         **kwargs,
     ):
         """
@@ -1412,8 +1454,10 @@ class Select(ThemeListenerMixin):
             open: 受控开关（None 非受控）
             on_open_change: 受控模式下开合请求回调
             status: 校验反馈状态（error / warning 同时改变触发器边框色并绘制校验图标）
-            empty: 无选项时的空态视图（None 使用默认「暂无数据」空态）
+            empty: 无选项时的空态视图（None 使用默认「暂无数据 + 下一步」空态）
             show_empty: 无选项时是否显示空态视图（默认 True）
+            empty_details: 默认空态的下一步说明（None 使用共享默认文案）
+            loading: 下拉数据加载中（显示居中 Spin；不展示陈旧选项）
         """
         super().__init__(**kwargs)
 
@@ -1455,6 +1499,8 @@ class Select(ThemeListenerMixin):
         self._show_search = False
         self._empty = None
         self._show_empty = True
+        self._empty_details: Optional[str] = None
+        self._loading = False
         self._dropdown_empty_view = None
         self._empty_state_height = None
         self._multi_view = None
@@ -1486,6 +1532,8 @@ class Select(ThemeListenerMixin):
         self.show_search = show_search
         self.empty = empty
         self.show_empty = show_empty
+        self.empty_details = empty_details
+        self.loading = loading
         self.open = cast(Any, open)
         # 空串按「未设置」处理（表单 / 数据绑定常以空值表示无校验态）
         self.status = self.convert_enum(status, ValidateStatus) if status else None
@@ -1609,12 +1657,14 @@ class Select(ThemeListenerMixin):
         return float(self.effective_item_height)
 
     def _get_empty_view(self) -> Optional[Component]:
-        """当前空态视图：``show_empty=False`` 返回 None；未自定义时用默认「暂无数据」。"""
+        """当前空态视图：``show_empty=False`` 返回 None；未自定义时用默认空态。"""
         if not self._show_empty:
             return None
         if self._empty is not None:
             return self._empty
-        return create_empty_view()
+        if self._empty_details is None:
+            return create_empty_view()
+        return create_empty_view(details=self._empty_details)
 
     def _measure_empty_height(self, empty_view: Optional[Component]) -> float:
         """空态高度：空态视图自然高度 + 上下 ``empty_padding``（令牌推导，≥ 选项行高）。"""
@@ -1633,6 +1683,9 @@ class Select(ThemeListenerMixin):
 
     def _get_dropdown_height(self) -> float:
         filter_h = self._get_filter_height()
+        if self.loading:
+            # 加载态优先于空态 / 无匹配：面板保持稳定高度，避免 spinner 跳动
+            return filter_h + self._get_empty_state_height()
         visible_options = self._get_visible_options()
         if not visible_options:
             if self._show_search and self._filter_text:

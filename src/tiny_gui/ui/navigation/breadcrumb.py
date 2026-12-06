@@ -102,6 +102,7 @@ class _BreadcrumbLink(FocusableMixin, Container):
             context,
             Rect(0, 0, self.width, self.height),
             radius=float(resolve_component_tokens("Breadcrumb")["border_radius"]),
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def find_component_at(self, x: float, y: float):

@@ -118,9 +118,9 @@ def _expected_button_colors(
             return (None, None, theme.text_disabled)
         text = theme.text if color == "default" else base
         if state == "active":
-            return (theme.fill_secondary, None, text)
-        if state == "hover":
             return (theme.fill_tertiary, None, text)
+        if state == "hover":
+            return (theme.fill_secondary, None, text)
         return (None, None, text)
 
     if variant == "filled":

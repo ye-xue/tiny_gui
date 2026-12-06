@@ -144,8 +144,8 @@ class Table(
             row_builder: 行数据构建器，接收索引返回字典
             stripe: 是否显示斑马纹（tiny_gui 扩展，非 AntD 参数）
             bordered: 是否显示边框与列分割线（AntD ``bordered``，默认 False）
-            background_color: 容器表面底色（None = 不绘制，视觉零变化；显式
-                Color 时在行内容之前绘制圆角表面，不改变布局 / 命中）
+            background_color: 容器表面底色（None = 使用 Table 组件 token ``bg``
+                （bg_container）并绘制圆角表面；显式 Color 覆盖底色，不改变布局 / 命中）
             border_radius: 容器表面圆角（None = 主题 ``border_radius_lg``；
                 显式 0 为直角）
             row_height: 行高（None 按 size 档位：small 32 / medium 40 / large 48）

@@ -180,17 +180,17 @@ def test_button_state_colors_filled_primary():
 
 
 def test_button_state_colors_text_variant():
-    """text：文字恒为颜色基色，悬停/按下仅显示灰底"""
+    """text：文字恒为颜色基色；悬停 fill_secondary（colorBgTextHover），按下降回 fill_tertiary"""
     theme = theme_manager.current_theme
     btn = Button(text="x", type=ButtonType.PRIMARY, variant="text")
     assert btn._get_state_colors() == (None, None, theme.primary)
     btn._hovered = True
     bg, border, text = btn._get_state_colors()
-    assert bg == theme.fill_tertiary and border is None and text == theme.primary
+    assert bg == theme.fill_secondary and border is None and text == theme.primary
     btn._hovered = False
     btn._pressed = True
     bg, border, text = btn._get_state_colors()
-    assert bg == theme.fill_secondary and border is None and text == theme.primary
+    assert bg == theme.fill_tertiary and border is None and text == theme.primary
     btn._pressed = False
     btn.disabled = True
     assert btn._get_state_colors() == (None, None, theme.text_disabled)

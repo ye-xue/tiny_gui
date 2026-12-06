@@ -184,9 +184,9 @@ class TestTableProgressRadius:
 class TestTableFontTokens:
     """P1-6 / P1-7：编辑错误文本与空态图标字号来自 font_size_* 令牌。"""
 
-    def test_edit_error_font_follows_xs(self):
+    def test_edit_error_font_follows_sm(self):
         with _active_theme(font_size_base=17) as theme:
-            assert theme.font_size_xs == 13
+            assert theme.font_size_sm == 15
             table = _make_table()
             table._edit_error = "值不合法"
             table._editing_cell = (0, 0)
@@ -195,7 +195,7 @@ class TestTableFontTokens:
             table._render_editor(ctx, 0, 0, 120, 40)
             error_calls = [call for call in ctx.draw_text.call_args_list if call.args[0] == "值不合法"]
             assert len(error_calls) == 1
-            assert error_calls[0].args[2].size == 13
+            assert error_calls[0].args[2].size == 15
 
     def test_empty_tip_font_follows_empty_metrics(self):
         """compact 主题下空态图标字号收缩到 ``empty_metrics()["icon_size"]``（48 → 40）。

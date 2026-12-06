@@ -42,7 +42,7 @@ _PLATFORM_MONO_FONT_FAMILY = "Consolas"
 
 #: 滚动条外扩命中带最小宽度（F-CON-11）：轨道视觉宽 8px，拖动条类按审计建议
 #: 「视觉矩形 + 外扩 hit slack」处理，至少外扩到 12px（拖动条不属于 24px 类点击件）。
-_SCROLLBAR_HIT_MIN_SIZE = 12.0
+_SCROLLBAR_HIT_MIN_SIZE = 24.0
 
 #: 复制成功轻提示的 Message key：连续复制复用同一条提示，避免消息堆叠。
 _COPY_FEEDBACK_MESSAGE_KEY = "console-copy"
@@ -851,6 +851,8 @@ class Console(FocusableMixin, Component):
             family=self._mono_font_family() if self.mono else None,
             size=line.effective_font_size,
             weight=theme.font_weight_bold if line.bold else theme.font_weight_normal,
+            # 时间戳 / 行号 / 数值纵向对齐：等宽数字（§2.2 / §3.5）
+            tabular=True,
         )
 
     # ── 滚动条外扩命中（F-CON-11）──
@@ -859,7 +861,7 @@ class Console(FocusableMixin, Component):
         """滚动条外扩命中矩形（Console 局部坐标，视觉 / 布局不变）。
 
         视觉轨道宽度按 ``expand_hit_rect`` 以中心外扩到
-        ``_SCROLLBAR_HIT_MIN_SIZE``（8 → 12）；高度已远超下限保持不变。
+        ``_SCROLLBAR_HIT_MIN_SIZE``（8 → 24）；高度已远超下限保持不变。
         """
         scrollbar = self.scrollbar
         if scrollbar is None:
@@ -1019,6 +1021,10 @@ class Console(FocusableMixin, Component):
                 self._scrollbar_hit_dragging = False
                 self._scrollbar_hovered = False
             self.set_cursor(CursorType.ARROW)
+        scrollbar = getattr(self, "scrollbar", None)
+        if scrollbar is not None and scrollbar.disabled != normalized:
+            # 内嵌 Scrollbar 同步禁用态：外扩热区归它命中，必须一并闸门
+            scrollbar.disabled = normalized
         self._sync_jump_button_visibility()
         self.request_repaint()
 

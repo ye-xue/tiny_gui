@@ -117,12 +117,12 @@ class TestLoadingMaskAlpha:
 
 class TestLoadingCompact:
     def test_non_compact_baseline_unchanged(self):
-        assert loading_metrics() == {"spinner_size": 32, "gap": 8}
+        assert loading_metrics() == {"spinner_size": 24, "gap": 8}
         assert set(loading_metrics()) == {"spinner_size", "gap"}
 
     def test_compact_shrinks_on_4px_grid(self, compact_theme):
         metrics = loading_metrics()
-        assert metrics == {"spinner_size": 28, "gap": 4}
+        assert metrics == {"spinner_size": 20, "gap": 4}
         assert metrics["spinner_size"] < 32
         assert metrics["gap"] < 8
         for value in metrics.values():
@@ -131,7 +131,7 @@ class TestLoadingCompact:
     def test_loading_view_consumes_compact_metrics(self, compact_theme):
         view = _LoadingView()
         view.layout(BoxConstraints(0, 400, 0, 300))
-        assert view._spinner.size == loading_metrics()["spinner_size"] == 28
+        assert view._spinner.size == loading_metrics()["spinner_size"] == 20
         assert view._gap == float(loading_metrics()["gap"]) == 4.0
 
 

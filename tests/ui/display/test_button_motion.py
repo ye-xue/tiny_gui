@@ -115,7 +115,7 @@ class TestStateColorTransition:
         bg, _, _ = button._color_transition._current
         assert bg is not None
         theme = theme_manager.current_theme
-        assert 0 < bg.a <= theme.fill_tertiary.a
+        assert 0 < bg.a <= theme.fill_secondary.a
 
 
 class TestLoadingIconTransition:

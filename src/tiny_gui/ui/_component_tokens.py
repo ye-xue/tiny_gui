@@ -354,14 +354,16 @@ def _button_matrix(
 
     if variant == "text":
         text = theme.text if color_key == "default" else variants["base"]
+        # 普通可点击件（文本按钮）hover = colorBgTextHover（fill_secondary 6%）；
+        # pressed 再降回 controlItemBgHover（fill_tertiary 4%，GUIDE_design §3.2）。
         return ButtonColors(
             bg=None,
             border=None,
             text=text,
-            bg_hover=theme.fill_tertiary,
+            bg_hover=theme.fill_secondary,
             border_hover=None,
             text_hover=text,
-            bg_active=theme.fill_secondary,
+            bg_active=theme.fill_tertiary,
             border_active=None,
             text_active=text,
             bg_disabled=None,
@@ -848,6 +850,7 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "title_hover": "primary",
         "description": "text_secondary",
         "line": "border_secondary",
+        "error_border": "error",
     },
     "Timeline": {
         "tail": "border_secondary",

@@ -194,15 +194,15 @@ DRAWER_EXTRA = {
     "border_width": 1,
 }
 NOTIFICATION_EXTRA = {
-    "padding_top": 14,
-    "padding_bottom": 14,
-    "padding_left": 13,
+    "padding_top": 12,
+    "padding_bottom": 12,
+    "padding_left": 12,
     "icon_size": 24,
     "close_size": 16,
-    "group_left": 13,
-    "group_right": 26,
-    "desc_gap": 6,
-    "close_inset": 15,
+    "group_left": 12,
+    "group_right": 24,
+    "desc_gap": 8,
+    "close_inset": 16,
     # Phase 2 ComponentToken：字号 / 字重 / 间距 / 圆角（Alias 派生）
     "item_gap": 16,
     "stack_gap": 8,
@@ -496,7 +496,7 @@ class TestNavigationMetrics:
             "header_font_size": 14,
             "summary_font_size": 14,
             "progress_font_size": 12,
-            "image_placeholder_font_size": 10,
+            "image_placeholder_font_size": 12,
             # Phase 2 ComponentToken：表面圆角 / 行高 / 焦点与选中框 / 排序与编辑字号
             "surface_border_radius": 8,
             "cell_line_height": 22,
@@ -504,7 +504,7 @@ class TestNavigationMetrics:
             "header_indicator_radius": 2,
             "selection_check_radius": 4,
             "sort_number_font_size": 12,
-            "edit_error_font_size": 10,
+            "edit_error_font_size": 12,
         }
         assert table_metrics(SMALL) == {**base, "row_height": 32, "header_height": 36}
         assert table_metrics(DEFAULT) == {**base, "row_height": 40, "header_height": 44}

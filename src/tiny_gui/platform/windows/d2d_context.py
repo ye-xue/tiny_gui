@@ -46,6 +46,7 @@ from .d2d_com import (
     D2D1_RECT_F,
     D2D1_STROKE_STYLE_PROPERTIES,
     D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE,
+    DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
     DWRITE_FONT_STRETCH_NORMAL,
     DWRITE_FONT_STYLE_ITALIC,
     DWRITE_FONT_STYLE_NORMAL,
@@ -90,13 +91,16 @@ from .d2d_com import (
     d2d_sink_end_figure,
     dw_factory_create_text_format,
     dw_factory_create_text_layout,
+    dw_factory_create_typography,
     dw_text_format_set_paragraph_alignment,
     dw_text_format_set_text_alignment,
     dw_text_format_set_word_wrapping,
     dw_text_layout_get_cluster_metrics,
     dw_text_layout_get_metrics,
     dw_text_layout_set_strikethrough,
+    dw_text_layout_set_typography,
     dw_text_layout_set_underline,
+    dw_typography_add_font_feature,
 )
 from .d2d_image import _decode_image, _ImageKeyCache
 from .d2d_path import D2DPath
@@ -168,6 +172,8 @@ class D2DGraphicsContext(IGraphicsContext):
         # image_key_cache 负责生成稳定 key（bytes 按内容指纹，避免每帧重复哈希）。
         self._image_cache = image_cache if image_cache is not None else {}
         self._image_key_cache = image_key_cache
+        # tabular-nums 的 IDWriteTypography（工厂级对象；本上下文独占，dispose 释放）
+        self._tabular_typography: Optional[c_void_p] = None
 
         if self.render_target:
             d2d_rt_set_antialias_mode(self.render_target, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE)
@@ -231,6 +237,29 @@ class D2DGraphicsContext(IGraphicsContext):
 
         self._cached_text_formats[key] = text_format
         return text_format
+
+    def _get_tabular_typography(self) -> Optional[c_void_p]:
+        """等宽数字（tabular-nums）的 ``IDWriteTypography``，按上下文懒创建并缓存。"""
+        if self._tabular_typography is not None:
+            return self._tabular_typography
+        out = c_void_p()
+        hr = dw_factory_create_typography(_com._dwrite_factory, out)
+        if hr != 0 or not out:
+            return None
+        hr = dw_typography_add_font_feature(out, DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES, 1)
+        if hr != 0:
+            com_release(out)
+            return None
+        self._tabular_typography = out
+        return out
+
+    def _apply_font_traits(self, text_layout, font: Font) -> None:
+        """把 Font 的 ``tabular-nums`` 特性应用到文本布局（整段）。"""
+        if font.tabular:
+            typography = self._get_tabular_typography()
+            if typography is not None:
+                # 0xFFFFFFFF 表示整段：DWrite 自动裁剪到文本长度
+                dw_text_layout_set_typography(text_layout, typography, 0, 0xFFFFFFFF)
 
     @staticmethod
     def _cap_style_to_d2d(linecap: Literal["round", "flat", "square"]):
@@ -336,7 +365,13 @@ class D2DGraphicsContext(IGraphicsContext):
         max_x = (rect.x + rect.width) * s
         target_h = rect.height * s
 
-        scaled_font = Font(size=font.size * s, weight=font.weight, italic=font.italic, family=font.family)
+        scaled_font = Font(
+            size=font.size * s,
+            weight=font.weight,
+            italic=font.italic,
+            family=font.family,
+            tabular=font.tabular,
+        )
         text_options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT if _WIN81_PLUS else 0
 
         for seg_family, seg_text in segments:
@@ -356,6 +391,7 @@ class D2DGraphicsContext(IGraphicsContext):
                 scaled_font.italic,
                 font.underline,
                 font.strikeout,
+                font.tabular,
                 max_w_int,
                 max_h_int,
             )
@@ -374,6 +410,7 @@ class D2DGraphicsContext(IGraphicsContext):
                         dw_text_layout_set_underline(new_layout, True, 0, full_range)
                     if font.strikeout:
                         dw_text_layout_set_strikethrough(new_layout, True, 0, full_range)
+                self._apply_font_traits(new_layout, font)
                 self._cached_text_layouts.set(cache_key, new_layout)
                 text_layout = new_layout
 
@@ -389,8 +426,8 @@ class D2DGraphicsContext(IGraphicsContext):
 
             x += layout_w
 
-    def _measure_text_with_format(self, text: str, text_format) -> Tuple[float, float]:
-        """使用指定的 text_format 测量文本尺寸"""
+    def _measure_text_with_format(self, text: str, text_format, font: Optional[Font] = None) -> Tuple[float, float]:
+        """使用指定的 text_format 测量文本尺寸（可带 Font 的 tabular-nums 特性）"""
         if not text:
             return (0.0, 0.0)
 
@@ -402,6 +439,8 @@ class D2DGraphicsContext(IGraphicsContext):
             return (0.0, 0.0)
 
         try:
+            if font is not None:
+                self._apply_font_traits(text_layout, font)
             metrics = dw_text_layout_get_metrics(text_layout)
             return (metrics.widthIncludingTrailingWhitespace, metrics.height)
         finally:
@@ -425,7 +464,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
             for seg_family, seg_text in segments:
                 text_format = self._get_text_format(font, seg_family)
-                seg_w, seg_h = self._measure_text_with_format(seg_text, text_format)
+                seg_w, seg_h = self._measure_text_with_format(seg_text, text_format, font)
                 total_width += seg_w
                 max_height = max(max_height, seg_h)
 
@@ -1097,6 +1136,9 @@ class D2DGraphicsContext(IGraphicsContext):
             self._cached_text_formats.clear()
         if self._owns_text_layout_cache:
             self._cached_text_layouts.clear()
+        if self._tabular_typography is not None:
+            com_release(self._tabular_typography)
+            self._tabular_typography = None
 
 
 # ==================== Direct2D Renderer 实现 ====================

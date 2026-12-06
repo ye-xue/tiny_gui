@@ -92,6 +92,9 @@ class Chart(Component):
     tooltip = reactive_attr(default=True, invalidates="repaint")
     legend = reactive_attr(default=True, invalidates="repaint")
     background_color: Optional[Color] = color_attr(default=None)
+    # 挖空区域（环形中心 / 数据点内芯）所在父表面；None 时按 background_color /
+    # Chart token background（bg_layout）派生。放在 Card 等容器上时显式传 bg_container。
+    surface_color: Optional[Color] = color_attr(default=None)
     stacked = reactive_attr(default=False, invalidates="repaint")
     index_axis = reactive_attr(
         default=ChartIndexAxis.X, invalidates="repaint", enum=ChartIndexAxis
@@ -363,6 +366,7 @@ class Chart(Component):
         title: str = "",
         subtitle: str = "",
         background_color: Optional[ColorLike] = None,
+        surface_color: Optional[ColorLike] = None,
         stacked: bool = False,
         index_axis: Union[ChartIndexAxis, str] = ChartIndexAxis.X,
         scales: Optional[Dict[str, Any]] = None,
@@ -404,6 +408,9 @@ class Chart(Component):
             title: 标题文字
             subtitle: 副标题文字
             background_color: 背景色（None 表示无背景；显式 Color 时绘制圆角表面并作为挖空区域表面色）
+            surface_color: 挖空区域（环形中心 / 数据点内芯）所在父表面色；None 时跟随
+                ``background_color`` 或主题 ``bg_layout``。放在 Card / Modal 等
+                ``bg_container`` / ``bg_elevated`` 表面上时显式传入，避免色块
             stacked: 是否堆叠（柱状图）
             index_axis: 索引轴方向（ChartIndexAxis.X / ChartIndexAxis.Y，字符串 "x"/"y"）
             scales: 刻度配置，如 {"x": {"min": 0, "max": 100}}（None 表示自动刻度）
@@ -458,6 +465,7 @@ class Chart(Component):
         self.title = title
         self.subtitle = subtitle
         self.background_color = background_color  # type: ignore[assignment]
+        self.surface_color = surface_color  # type: ignore[assignment]
         self.stacked = stacked
         self.index_axis = self.convert_enum(index_axis, ChartIndexAxis)
         self.scales = scales or {}
@@ -527,10 +535,12 @@ class Chart(Component):
     def _surface_color(self) -> Color:
         """挖空区域（折线 / 雷达数据点内芯、环形中心）的「所在表面」色。
 
-        图表默认落在页面布局表面上：显式 ``background_color`` 时跟随该背景，
-        否则取主题 ``bg_layout``；不再用 ``bg_container``（暗色主题下会与页面
-        底色形成亮斑，GUIDE_design §7 P2）。
+        优先级：显式 ``surface_color``（放在 Card / Modal 等其它表面时由调用方
+        传入）> 显式 ``background_color`` > Chart token ``background``（bg_layout）。
+        不再固定读 ``bg_container``（暗色主题下会与页面底色形成亮斑）。
         """
+        if self.surface_color is not None:
+            return self.surface_color
         if self.background_color is not None:
             return self.background_color
         return cast(Color, resolve_component_tokens("Chart")["background"])
@@ -2031,7 +2041,8 @@ class Chart(Component):
                 "xl": "title_font_size",
             }[tier]
         resolved_weight = int(tokens["axis_font_weight"]) if weight is None else int(weight)
-        return Font(size=int(tokens[token]), weight=resolved_weight)
+        # 轴刻度 / 数值标签必须等宽数字（tabular-nums），位数变化不左右跳动（§3.5）
+        return Font(size=int(tokens[token]), weight=resolved_weight, tabular=True)
 
     # ==================== 布局计算 ====================
 

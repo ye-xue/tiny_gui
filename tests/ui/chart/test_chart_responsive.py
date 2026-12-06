@@ -11,6 +11,7 @@
 """
 
 from tiny_gui.ui import Chart, Window
+from tiny_gui.ui._metrics import resolve_component_tokens
 
 _LEGEND_FONT_SIZE = 12
 
@@ -23,13 +24,19 @@ def _mount(headless_runner, chart: Chart, width: int, height: int):
 
 
 def _legend_text_calls(chart: Chart, ctx):
-    """本帧图例文本：底部图例行、字号为图例字号（12）的 draw_text。"""
+    """本帧图例文本：字号 12 且文本属于系列名（含溢出省略号）。
+
+    轴标签同为 12px 后不能只按字号区分：按系列名前缀过滤，避免把 "A"/"B"/"C"
+    轴标签误计入图例。
+    """
+    labels = [str(dataset.get("label", ""))[:2] for dataset in chart.datasets]
     return [
         call
         for call in ctx.calls
         if call.get("method") == "draw_text"
         and getattr(call.get("font"), "size", None) == _LEGEND_FONT_SIZE
         and call["rect"].y >= chart.height - 60
+        and any(label and call["text"].startswith(label) for label in labels)
     ]
 
 
@@ -88,12 +95,13 @@ def test_crowded_axis_labels_are_thinned(headless_runner):
     chart = Chart(type="bar", data=list(range(12)), labels=labels)
     _runner, ctx = _mount(headless_runner, chart, width=320, height=260)
 
-    # 轴标签字号 10（图例 12 / 标题 14），按行分组后同一行内不得水平重叠。
+    # 轴标签字号走 Chart 组件 token（P2 已从 10 收口到 12），按行分组后同一行内不得水平重叠。
+    axis_font_size = float(resolve_component_tokens("Chart")["axis_font_size"])
     axis_calls = [
         call
         for call in ctx.calls
         if call.get("method") == "draw_text"
-        and getattr(call.get("font"), "size", None) == 10
+        and getattr(call.get("font"), "size", None) == axis_font_size
         and call["text"] in labels
     ]
     assert 0 < len(axis_calls) < len(labels)

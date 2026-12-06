@@ -311,6 +311,7 @@ class ScrollView(Component):
             orientation=orientation,
             mode=self._scrollbar_mode,
             on_scroll=partial(self._on_scrollbar_scroll, orientation),
+            disabled=self.disabled,
         )
 
     # ==================== 布局 ====================
@@ -413,6 +414,11 @@ class ScrollView(Component):
 
     def _sync_scrollbars(self):
         vertical_bar = self._vertical_bar
+        horizontal_bar = self._horizontal_bar
+        # disabled 只禁交互：滚动条同步禁用态，视觉仍按默认 token 绘制
+        for bar in (vertical_bar, horizontal_bar):
+            if bar is not None and bar.disabled != self.disabled:
+                bar.disabled = self.disabled
         if vertical_bar is not None:
             vertical_bar.update_scroll_state(
                 int(self._offset_y),
@@ -493,6 +499,9 @@ class ScrollView(Component):
 
     def _handle_mouse_wheel(self, event) -> bool:
         if not hasattr(event, "mouse") or not event.mouse:
+            return False
+        # disabled 只禁交互：滚轮不滚动，事件继续冒泡给父级（与 Scrollbar 同闸门）
+        if self.disabled:
             return False
         mouse = event.mouse
         vertical_delta, horizontal_delta = resolve_wheel_deltas(mouse)

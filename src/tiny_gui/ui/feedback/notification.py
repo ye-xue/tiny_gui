@@ -306,12 +306,16 @@ class Notification(OverlayComponent):
         # 下缘贴合视觉矩形底边：上半部分承担全部外扩量
         return (hit_x, visual_y - (hit_h - close_size), hit_w, hit_h)
 
+    @staticmethod
+    def _close_center_y(metrics: dict) -> float:
+        """关闭件纵向中心：与图标 / 标题垂直中心对齐（padding_top + icon_size/2）。"""
+        return float(metrics["padding_top"]) + float(metrics["icon_size"]) / 2.0
+
     def _close_at(self, x: float, y: float) -> int:
         self._sync_geometry()
         metrics = notification_metrics()
         close_size = float(metrics["close_size"])
-        # 关闭按钮纵向中心固定为 18（与 _render_item 的关闭图标绘制同源）
-        close_cy = 18.0
+        close_cy = self._close_center_y(metrics)
         for i in range(len(self._items) - 1, -1, -1):
             item = self._items[i]
             geometry = self._layouts.get(item)
@@ -596,7 +600,7 @@ class Notification(OverlayComponent):
             )
 
         close_cx = geometry.width - close_inset
-        close_cy = 18.0
+        close_cy = self._close_center_y(metrics)
         close_color = tokens["close_hover"] if close_hovered else tokens["close"]
         s = close_size / 2 - 3
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
@@ -609,6 +613,7 @@ class Notification(OverlayComponent):
                 context,
                 Rect(close_cx - close_size / 2, close_cy - close_size / 2, close_size, close_size),
                 float(theme_manager.current_theme.border_radius_sm),
+                border_width=theme_manager.current_theme.line_width,
             )
 
     def find_component_at(self, x: float, y: float) -> Optional[Component]:

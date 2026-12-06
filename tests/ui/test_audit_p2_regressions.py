@@ -910,7 +910,7 @@ class TestServiceDisplayPaths:
     def test_loading_metrics_defaults(self):
         from tiny_gui.ui._metrics import loading_metrics
 
-        assert loading_metrics() == {"spinner_size": 32, "gap": 8}
+        assert loading_metrics() == {"spinner_size": 24, "gap": 8}
 
     def test_loading_show_hide_goes_through_host(self, headless_runner):
         win = Window(title="t", width=400, height=300)
@@ -1090,7 +1090,7 @@ class TestComponentMetrics:
         assert carousel_metrics()["dot_size_active"] == 10
         assert empty_metrics()["icon_size"] == 48
         assert collapse_metrics()["arrow_size"] == 12
-        assert loading_metrics()["spinner_size"] == 32
+        assert loading_metrics()["spinner_size"] == 24
 
     def test_tree_select_overflow_counter_matches_hidden_tags(self):
         from tiny_gui.ui import TreeNode, TreeSelect

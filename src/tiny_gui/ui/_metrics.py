@@ -1026,7 +1026,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # Phase 2 ComponentToken：字号 / 字重 / 网格与轴描边（Alias 派生）
                 "title_font_size": theme.font_size_base,
                 "subtitle_font_size": theme.font_size_sm,
-                "axis_font_size": theme.font_size_xs,
+                "axis_font_size": theme.font_size_sm,
                 "legend_font_size": theme.font_size_sm,
                 "axis_font_weight": theme.font_weight_normal,
                 "legend_font_weight": theme.font_weight_normal,
@@ -1091,7 +1091,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # Phase 2 ComponentToken：字号 / 字重 / 节点纵向偏移（Alias 派生）
                 "title_font_size": theme.font_size_base,
                 "content_font_size": theme.font_size_sm,
-                "time_font_size": theme.font_size_xs,
+                "time_font_size": theme.font_size_sm,
                 "title_weight": theme.font_weight_strong,
                 "content_weight": theme.font_weight_normal,
                 "time_weight": theme.font_weight_normal,
@@ -1106,10 +1106,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "step_width": 160,
                 "preferred_height": 60,
                 "circle_gap": 4,
-                "title_gap": 6,
+                "title_gap": 4,
                 "desc_gap": 2,
                 "line_gap": 4,
-                "vertical_text_gap": 10,
+                "vertical_text_gap": 8,
                 "vertical_width": 200,
                 "check_size": 4,
                 # 数字最小占位宽（两位数按实测文本宽度取 max，避免裁剪，F-NAV-20）
@@ -1513,7 +1513,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "scrollbar": {medium: {"size": 8, "min_thumb_size": 20}},
-        "loading": {medium: {"spinner_size": 32, "gap": 8}},
+        "loading": {medium: {"spinner_size": 24, "gap": 8}},
         # Phase 3：独立加载指示器默认尺寸与 ``_LoadingBase.effective_size`` 一致
         # （``height_small``，不是 LoadingService 的 ``spinner_size``）；图形 / 遮罩
         # 组件没有尺寸 token，空 schema 只为让组件名进入统一覆盖入口。
@@ -1681,15 +1681,16 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "notification": {
             medium: {
                 "width": _NOTIFICATION_WIDTH,
-                "padding_top": 14,
-                "padding_bottom": 14,
-                "padding_left": 13,
+                # 卡片内边距 / 让位 / 关闭件内缩全部落 4px 网格（GUIDE_design §2.3）
+                "padding_top": 12,
+                "padding_bottom": 12,
+                "padding_left": 12,
                 "icon_size": 24,
                 "close_size": 16,
-                "group_left": 13,
-                "group_right": 26,
-                "desc_gap": 6,
-                "close_inset": 15,
+                "group_left": 12,
+                "group_right": 24,
+                "desc_gap": 8,
+                "close_inset": 16,
             }
         },
         "message": {medium: {"top": _MESSAGE_TOP}},
@@ -2000,7 +2001,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "header_font_size": theme.font_size_base,
         "summary_font_size": theme.font_size_base,
         "progress_font_size": theme.font_size_sm,
-        "image_placeholder_font_size": theme.font_size_xs,
+        "image_placeholder_font_size": theme.font_size_sm,
     }
     for size in (small, medium, large):
         tables["select"][size] = {**tables["select"][size], **_select_tokens}
@@ -2106,7 +2107,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "header_indicator_radius": theme.border_radius_xs,
             "selection_check_radius": theme.border_radius_sm,
             "sort_number_font_size": theme.font_size_sm,
-            "edit_error_font_size": theme.font_size_xs,
+            "edit_error_font_size": theme.font_size_sm,
         },
         "form": {
             "spacing": theme.spacing_lg,
@@ -2195,6 +2196,7 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "chart_height": 36,
             "row_height": 14,
             "content_gap": 4,
+            "close_size": 10,
         }
     }
     # Console：compact 收缩水平内边距与行距；行高随 line_height_sm 令牌（20 → 18）
@@ -2283,13 +2285,13 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     # Loading 服务：compact 下全屏 loading 的 spinner / 标语间距收缩
     #（32 → 28、8 → 4，均为 4px 网格；非 compact 基线不变）
     tables["loading"] = {
-        medium: {**tables["loading"][medium], "spinner_size": 28, "gap": 4}
+        medium: {**tables["loading"][medium], "spinner_size": 20, "gap": 4}
     }
     # GridView：compact 间距收缩到 8（仍为 4px 网格）
     tables["grid_view"] = {
         medium: {**tables["grid_view"][medium], "spacing": 8, "run_spacing": 8}
     }
-    tables["alert"] = {medium: {"padding_v": 6, "padding_h": 10}}
+    tables["alert"] = {medium: {"padding_v": 4, "padding_h": 8}}
     tables["skeleton"] = {
         medium: {
             "title_height": 14,
@@ -2397,6 +2399,99 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "legend_gap": 4,
             "legend_item_gap": 12,
             "x_label_gap": 4,
+        }
+    }
+    # Table / ListView：行高 32/40/48 → 28/32/40，表头 36/44/52 → 32/36/44
+    # （与 compactAlgorithm 的 controlHeight 收缩同节奏；ListView 复用同一行高）。
+    tables["table"] = {
+        small: {**tables["table"][small], "row_height": 28, "header_height": 32},
+        medium: {**tables["table"][medium], "row_height": 32, "header_height": 36},
+        large: {**tables["table"][large], "row_height": 40, "header_height": 44},
+    }
+    # Upload：拖放区 84 → 72、文件行 28 → 24、内边距 / 状态列 / 进度条同步收缩
+    tables["upload"] = {
+        medium: {
+            **tables["upload"][medium],
+            "drop_height": 72,
+            "row_height": 24,
+            "pad": 6,
+            "row_padding_y": 4,
+            "status_width": 60,
+            "bar_width": 36,
+            "row_gap": 2,
+        }
+    }
+    # Timeline：最小行高 50 → 44，节点 / 左侧留白 / 间距按 2px / 4px 网格收缩
+    tables["timeline"] = {
+        medium: {
+            **tables["timeline"][medium],
+            "dot_radius": 5,
+            "left_margin": 16,
+            "content_gap": 8,
+            "item_gap": 6,
+            "row_gap": 4,
+            "min_height": 44,
+        }
+    }
+    # Notification：padding 12 → 8、图标 24 → 20、关闭件 16 → 14（4px / 2px 网格）
+    tables["notification"] = {
+        medium: {
+            **tables["notification"][medium],
+            "padding_top": 8,
+            "padding_bottom": 8,
+            "padding_left": 8,
+            "icon_size": 20,
+            "close_size": 14,
+            "group_left": 8,
+            "group_right": 16,
+            "desc_gap": 4,
+            "close_inset": 12,
+        }
+    }
+    # Picker 触发器 / 面板：内边距与图标收缩到 compact 档（字号已随主题阶梯收缩）
+    tables["picker"] = {
+        size: {
+            **tables["picker"][size],
+            "padding_x": 7,
+            "icon_size": 12,
+            "sep_width": 12,
+            "clear_slot": 16,
+            "footer_padding_h": 4,
+            "panel_padding": 4,
+            "panel_gap": 4,
+            "preset_width": 88,
+        }
+        for size in (small, medium, large)
+    }
+    # 日期 / 时间面板：compact 面板宽度与单元格同步收缩（保持 4px 网格）
+    tables["date_panel"] = {
+        medium: {
+            **tables["date_panel"][medium],
+            "width": 240,
+            "pad_x": 8,
+            "pad_y": 4,
+            "header_height": 32,
+            "header_pad": 4,
+            "weekday_height": 24,
+            "cell_width": 32,
+            "cell_height": 28,
+            "cell_size": 24,
+            "mode_cell_height": 48,
+            "nav_size": 24,
+            "nav_icon_size": 10,
+            "footer_height": 32,
+            "nav_gap": 8,
+        }
+    }
+    tables["time_panel"] = {
+        medium: {
+            **tables["time_panel"][medium],
+            "item_height": 24,
+            "column_height": 192,
+            "column_width": 48,
+            "footer_height": 32,
+            "scrollbar_width": 6,
+            "font_size": theme.font_size_sm,
         }
     }
     # Scrollbar：compact 轨道 8 → 6、滑块绝对下限 20 → 16（两者均为 2px 倍数）。
@@ -2828,6 +2923,32 @@ def progress_metrics(size: ComponentSize) -> Dict[str, int]:
     return _table("progress", "Progress")[size]
 
 
+def progress_info_font_size(circle_size: float) -> int:
+    """环形 / 仪表盘内信息字号：按圆环尺寸派生并夹到字号阶梯 token（≤ 24）。
+
+    antd 环内百分比随半径放大，但必须落在 10/12/14/16/18/24 字阶内；
+    ``size // 5`` 在 160 大档会得到 32，既超 24 上限也不是字阶值
+    （GUIDE_design §2.2 P2）。字号阶梯在调用期读取，切主题 / compact 自动跟随。
+    """
+    theme = theme_manager.current_theme
+    scale = sorted(
+        {
+            int(theme.font_size_xs),
+            int(theme.font_size_sm),
+            int(theme.font_size_base),
+            int(theme.font_size_lg),
+            int(theme.font_size_xl),
+            int(theme.font_size_xxl),
+        }
+    )
+    raw = int(circle_size // 5)
+    chosen = scale[0]
+    for step in scale:
+        if step <= raw:
+            chosen = step
+    return chosen
+
+
 def avatar_metrics(size: ComponentSize) -> Dict[str, int]:
     """Avatar 三档：``size``（compact 主题下三档 -4：20 / 28 / 36，字号继续随主题字号阶梯派生）。"""
     return _table("avatar", "Avatar")[size]
@@ -2894,8 +3015,8 @@ def scrollbar_metrics() -> Dict[str, int]:
 
 
 def loading_metrics() -> Dict[str, int]:
-    """全窗 Loading 默认：``spinner_size`` / ``gap``（无 size 档位；compact 主题下
-    收缩为 28 / 4，非 compact 基线 32 / 8 不变）。"""
+    """全窗 Loading 默认：``spinner_size`` / ``gap``（无 size 档位；默认 24 取下限
+    档 ``height_small``，compact 主题下收缩为 20 / 4，仍落在 16 / 20 / 24 三档内）。"""
     return _table("loading", "Loading")[_MEDIUM]
 
 

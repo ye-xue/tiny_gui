@@ -132,12 +132,12 @@ class TestCompactShrink:
         # antd Tag 字号取 fontSizeSM（compact 下 12 → 10）
         assert tag.effective_font_size == compact.font_size_sm == 10
 
-    def test_table_row_height_known_limitation(self, restore_theme):
-        """B-3 决策：compact 暂不收缩 Table 行高（O-4/O-6 后再更新断言）。"""
+    def test_table_row_height_compact_shrinks(self, restore_theme):
+        """compact 补档：Table 行高 40 → 32、表头 44 → 36（与 antd controlHeight 同节奏）。"""
         name = _register_theme(compact=True)
         theme_manager.set_theme(name)
-        assert table_metrics()["row_height"] == 40
-        assert table_metrics()["header_height"] == 44
+        assert table_metrics()["row_height"] == 32
+        assert table_metrics()["header_height"] == 36
 
 
 class TestCustomSeeds:

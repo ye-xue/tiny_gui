@@ -266,13 +266,19 @@ def test_notification_close_paints_focus_ring_only_when_focused(headless_runner)
 
 
 def test_notification_close_hit_expands_without_layout_change(headless_runner):
+    from tiny_gui.ui._metrics import notification_metrics
+
     window, runner, view, item = _mount_notification(headless_runner)
+    metrics = notification_metrics()
+    close_cy = metrics["padding_top"] + metrics["icon_size"] / 2.0
     layout_size = (view.width, view.height)
     geometry = view._layouts[item]
     abs_x, abs_y = view.get_absolute_position()
-    # 卡片局部：关闭中心 (width - close_inset, 18)，视觉 16；命中区横向外扩到 24
-    point_x = int(abs_x + geometry.paint_x + (geometry.width - 15) + 16 / 2 + 3)
-    point_y = int(abs_y + geometry.paint_y + 18)
+    # 卡片局部：关闭中心 (width - close_inset, padding_top + icon_size/2)，视觉 16；命中区外扩到 24
+    point_x = int(
+        abs_x + geometry.paint_x + (geometry.width - metrics["close_inset"]) + metrics["close_size"] / 2 + 3
+    )
+    point_y = int(abs_y + geometry.paint_y + close_cy)
 
     runner.click(point_x, point_y)
 
@@ -281,11 +287,15 @@ def test_notification_close_hit_expands_without_layout_change(headless_runner):
 
 
 def test_notification_close_far_point_is_not_hit(headless_runner):
+    from tiny_gui.ui._metrics import notification_metrics
+
     window, runner, view, item = _mount_notification(headless_runner)
+    metrics = notification_metrics()
+    close_cy = metrics["padding_top"] + metrics["icon_size"] / 2.0
     geometry = view._layouts[item]
     abs_x, abs_y = view.get_absolute_position()
 
-    runner.click(int(abs_x + geometry.paint_x + 40), int(abs_y + geometry.paint_y + 18))
+    runner.click(int(abs_x + geometry.paint_x + 40), int(abs_y + geometry.paint_y + close_cy))
 
     assert item.closing is False
 

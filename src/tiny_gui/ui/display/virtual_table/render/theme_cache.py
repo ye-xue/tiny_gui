@@ -65,7 +65,8 @@ class ThemeCacheMixin:
         """获取正文字体（缓存实例，主题变更时通过 _invalidate_theme_cache 刷新）"""
         font = self._body_font_cache
         if font is None:
-            font = Font(size=int(self._tokens()["cell_font_size"]))
+            # 数值列纵向对比要求等宽数字（tabular-nums，GUIDE_design §3.5）
+            font = Font(size=int(self._tokens()["cell_font_size"]), tabular=True)
             self._body_font_cache = font
         return font
 

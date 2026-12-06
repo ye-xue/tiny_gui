@@ -836,6 +836,7 @@ class Tabs(FocusableMixin, Component):
             context,
             Rect(x, y, w, h),
             radius=float(resolve_component_tokens("Tabs", self.size)["card_border_radius"]),
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def on_mount(self):

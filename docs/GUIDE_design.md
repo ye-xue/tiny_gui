@@ -184,13 +184,19 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 **本仓落地**
 
-- `Chart`：标题 `14/600`（已由 700 改为 600）、副标题/图例/坐标轴 `12/400 text_secondary`。
+- `Chart`：标题 `14/600`（已由 700 改为 600）、副标题/图例/坐标轴 `12/400 text_secondary`
+  （轴标签 2026-12-06 P2 已由 10 收口到 12）。
 - `Console`：`12/20` 已落地（`console_metrics()["line_height"]` = `line_height_sm`，
   compact 18），行距 2；代码/终端语义显式用等宽 family，日志正文不要混用 5 种字号。
-- `PerformanceOverlay`：FPS 大数字 `24/600`（`xxl`），指标标签 `12/400`，次级标签 `10`
-  仅 HUD 内使用（`perf_overlay.py:512-514`）；不要复制 10px 到常规界面。
+- `PerformanceOverlay`：FPS 大数字 `24/600`（`xxl`），指标标签 / 值 `12`（`sm`）；
+  `10` 只保留给 HUD 次级微信息（目标 Hz / FPS 后缀），不要复制 10px 到常规界面。
 - `Icon`：图标尺寸跟字号/控件高度绑定（正文 14 → 图标 16；小号 12 → 14；独立图标 24），
   不按视觉喜好随手给 13/17/19。
+- `Timeline` 时间戳、`Table` 编辑校验 / 图片占位、`Spin.tip` 均为 `12`（P2 收口，
+  不再使用 `font_size_xs`）；`Progress` 环形信息字号按圆环尺寸派生后夹到字阶（≤24）。
+- **等宽数字**：`Font(tabular=True)`（DWrite `tnum`，测量与绘制同源）。Chart 轴 /
+  数值标签、Table 正文、Console 行、PerfOverlay FPS / 指标值已接入（2026-12-06 P2）；
+  新组件展示可对比数字时同样传 `tabular=True`。
 
 ### 2.3 间距与布局
 
@@ -242,8 +248,12 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 - `GridView` 默认 `spacing=12` / `run_spacing=12`（compact 8），已回到 4px 网格。
 - `PerformanceOverlay` 面板 `padding=12`（compact 宽 200 / header 16 / row 14 / chart 36），
   为 HUD 密度档，不再使用 10。
-- 栅格：`GridView` 一行最多 4 张卡片；`Wrap` 行间距 ≥ 主轴间距；`ListView` 行高按
+- 栅格：`GridView` 一行最多 4 张卡片；`Wrap` 行间距默认跟随主轴间距（未显式
+  `run_spacing` 时 `run_spacing == spacing`）；`ListView` 行高按
   `32/40/48` 三档，与 Table 行高同源。
+- `Notification`：padding / 让位 / 关闭件内缩全部落 4px 网格（12 / 24 / 16），
+  compact 档 8 / 16 / 12；`Steps` 标题 / 竖向 gap 为 4 / 8，`Alert` compact padding
+  4 / 8（2026-12-06 P2）。
 
 ### 2.4 形状、表面与层级
 
@@ -280,6 +290,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 **本仓落地**
 
 - `Console` / `Chart` 在流内容：用 `border` / `border_secondary` + `bg_container`，**不加阴影**。
+- `Table` 作为表内容器：默认绘制 `Table` 组件 token `bg`（`bg_container`）的 8 圆角表面
+  （`surface_border_radius`），`bordered=True` 外框同圆角；显式 `background_color` /
+  `border_radius` 覆盖（2026-12-06 P2）。
 - `PerformanceOverlay` / `Message` / `Notification`：`bg_elevated` + `shadow_secondary_*`
   （PerfOverlay 已如此，`perf_overlay.py:497-506`）。
 - `ModalMask`：遮罩 `bg_mask` `0.45`；内容面板用 `bg_elevated` + `border_radius_lg` +
@@ -401,6 +414,10 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 >
 > 组件优先补齐 **hover / focus / disabled / empty** 四个高频缺口；selected/loading
 > 按组件语义决定是否存在。
+>
+> 2026-12-06 P2：Pagination 激活项边框与文字同为 `primary`；Tabs / Menu / Alert /
+> Steps / Pagination / Breadcrumb / Notification 的焦点环统一带 1px `primary` 边框
+> （与 Button / Tag / Table / Input / Console 的双通道一致）。
 
 ### 3.3 尺寸与密度
 
@@ -496,9 +513,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 **现状锚点**
 
-- 标题 `14/600`、副标题 `12/400 text_secondary`、图例 `12`、轴 `12 text_secondary`；
-  网格 `border_secondary`（`_metrics.py` chart 表的 `title_font_weight` 等）。轴标签当前
-  实现为 10，P2 收口到 12（见 §7）。
+- 标题 `14/600`、副标题 `12/400 text_secondary`、图例 `12`、轴 `12 text_secondary`
+  （轴标签 2026-12-06 P2 已由 10 收口到 12，`axis_font_size = font_size_sm`）；
+  网格 `border_secondary`（`_metrics.py` chart 表的 `title_font_weight` 等）。
 - 默认系列色 = `primary/success/warning/error/info` + 各自 `palette[5]`。
 - 画布默认 400×250；饼/环/雷达 280×280；设计最小可读尺寸 280×200（`Chart.MIN_WIDTH` /
   `MIN_HEIGHT`）。可用空间更小时按响应式规则降级：窄 / 矮画布隐藏图例、图例总宽溢出时
@@ -509,8 +526,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
   `loading` / `error` / `on_retry`；状态视图是图表子组件（保留 title/subtitle、跳过
   plot/legend、阻断 hover），视觉统一走 `ui/_empty_state.py`，优先级 loading > error > empty。
 - 悬停取主题 `X_hover` / `palette[5]` 档位（`_hover_tint`），不再按 RGB `+30` 提亮；
-  圆环/环形图中心与数据点描边用 `bg_container`，放在
-  `bg_layout` / `bg_elevated` 表面上会出现色块。
+  圆环/环形图中心与数据点描边用「挖空表面」色：显式 `surface_color` > `background_color`
+  > 主题 `bg_layout`。放在 Card / Modal 等 `bg_container` / `bg_elevated` 表面上时
+  由调用方显式传 `surface_color`，避免固定 token 产生色块（2026-12-06 P2）。
 - `disabled` 已接入悬停 / 命中闸门（关闭 tooltip / hover 高亮，保留静态图）；Chart 已有
   compact 度量表（`_metrics.py` chart 表 compact 分支）。
 
@@ -527,6 +545,8 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P2 ✅ | 数值标签默认关闭 | `show_values=False` 正确；多系列时开启会互相遮挡，**已补碰撞抽稀**（绘制期跳过相交标签） |
 | P2 ✅ | 暗色表面跟随 | **已修复（2026-12-02 用户确认）**：圆环中心/描边改为所在表面 token（`bg_container` / `bg_elevated`） |
 | P2 ✅ | disabled 行为 | **已修复**：disabled 时关闭 tooltip/悬停高亮，保留静态图 |
+| P2 ✅ | 轴字号 10 → 12 | **已修复（2026-12-06 P2）**：`axis_font_size = font_size_sm`，轴标签 / `paint_bounds` 同步 |
+| P2 ✅ | 挖空表面显式 token | **已修复（2026-12-06 P2）**：新增 `surface_color`（优先级 > `background_color` > `bg_layout`） |
 
 ### 4.2 Console
 
@@ -547,7 +567,8 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 **现状锚点**
 
 - 默认表面 `bg_container`、边框 `border`、圆角 `border_radius_lg` 8、字号 `font_size_sm` 12、
-  行间距 2、padding 8/4、滚动条 thumb-only（`console.py`、`_metrics.py` console 表）。
+  行间距 2、padding 8/4、滚动条 thumb-only（`console.py`、`_metrics.py` console 表）；
+  滚动条视觉 8、命中区外扩到 24（`_SCROLLBAR_HIT_MIN_SIZE`，2026-12-06 P2）。
 - 级别色走 `resolve_type_color`，默认 `text`；用户显式 `bold` 用 700（`console.py`）。
 - 有文本选择 + `text_selection_bg`；有自动滚动暂停/恢复；空日志居中显示统一空态
   「暂无日志 + 日志输出会显示在这里」（`draw_empty_state`，2026-12-06 P1-1）。
@@ -563,6 +584,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P1 ✅ | 焦点提示 | **已修复**：统一焦点环（2px 10% 外环 + 1px primary 边框） |
 | P2 ✅ | disabled 闸门 | **已修复**：鼠标选择 / 键盘复制在 disabled 下停止，保留只读展示 |
 | P2 ✅ | padding 6 → 8 | **已修复**：水平内边距 8（4px 网格） |
+| P2 ✅ | 滚动条命中 ≥24 | **已修复（2026-12-06 P2）**：视觉 8 不变，命中带 24；disabled 时放行 |
 | P2 | 等宽字体开关 | 代码/终端语义提供 mono family；普通日志保持系统字体 |
 | P2 | bold 700 → 600 | 与 antd 强调字重一致；用户显式 bold 可保留 700 |
 | P2 | 复制反馈 | 复制成功用 Message（轻量、不打断） |
@@ -586,15 +608,14 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 **现状锚点**
 
-- 232 宽、padding 10、header 18、行高 16、corner margin 8、关闭 12、面板圆角 6
-  （`_metrics.py:1005-1020`、`perf_overlay.py:494`）。
-- `bg_elevated` + `shadow_secondary_color`；但阴影 offset/blur 取 metrics 的 4/16
-  （`perf_overlay.py:497-506`），主题 `shadow_secondary_offset_y` 是 6、blur 是 16，
-  并未完全走阴影 token。
-- 字体 `sm/xs/xxl`，weight 600/400；标签 `text_secondary/tertiary`。
-- 关闭视觉 12 + slack 4 = 20 命中（`perf_overlay.py:383-398`），未到 24。
-- compact 只缩 width / padding / chart（`_metrics.py:1287-1295`），不缩
-  `row_height` / `header_height` / `close_size`。
+- 232 宽、padding 12、header 18、行高 16、corner margin 8、关闭视觉 12（compact 10）、
+  面板圆角 8（`_metrics.py` perf_overlay 表、`perf_overlay.py`）。
+- `bg_elevated` + 次级阴影成组（color / offset 6 / blur 16 同档）。
+- 字体 `sm/xs/xxl`，weight 600/400；指标标签 / 值 `12`（`font_size_sm`），
+  `10` 只用于目标 Hz / FPS 后缀等 HUD 微信息（2026-12-06 P2）。
+- 关闭视觉 12 + slack 外扩到 24 命中；无样本时 FPS 与 FRAME/CPU/P95/JANK/DROP
+  明细统一显示 `--`（2026-12-06 P2）。
+- compact 同步缩 width / padding / header / chart / row / **close_size**（10）。
 
 **建议**
 
@@ -603,10 +624,12 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P1 | 关闭命中 ≥24 | 视觉可保持 12，slack 加到 6 或视觉 16 |
 | P1 | 阈值色 + 文本双通道 | FPS 数字旁保留 `FPS` 与目标值，避免只靠颜色 |
 | P1 | 阴影走主题档位 | offset/blur 用 `shadow_secondary_offset_y/blur`（6/16），不要 metrics 4/16 |
-| P2 | padding 10 → 12 | 回到 4px 网格；面板宽度同步 +4（需视觉确认） |
-| P2 | 紧凑 HUD 档 | compact 同步缩 `row_height` / `header_height` / `close_size`，不只缩宽 |
-| P2 | 关闭 hover | 当前只有 pressed 变 `text_secondary`；补 hover 提示可点击 |
-| P2 | 表面圆角 6 → 8 | 浮层面板按「表面」角色用 `border_radius_lg`（需视觉确认） |
+| P2 ✅ | padding 10 → 12 | **已修复**：面板 padding 12（4px 网格），宽度 232 |
+| P2 ✅ | 紧凑 HUD 档 | **已修复（2026-12-06 P2）**：compact 同步缩 row / header / close_size |
+| P2 ✅ | 关闭 hover | 当前 hover `text_secondary`、pressed 更深，提示可点击 |
+| P2 ✅ | 表面圆角 6 → 8 | **已修复**：面板 `border_radius_lg`（表面角色） |
+| P2 ✅ | 指标标签 / 值 12 | **已修复（2026-12-06 P2）**：`font_size_sm`；10 仅 HUD 微信息 |
+| P2 ✅ | 无样本明细 `--` | **已修复（2026-12-06 P2）**：ms / jank / drop 均不显示 0.0 |
 
 ### 4.4 Loading（Spin / SimpleLoading / DotLoading）
 
@@ -625,12 +648,13 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 **现状锚点**
 
-- 颜色默认 `primary`、尺寸默认 `height_small` 24；遮罩颜色 `bg_mask`，但默认
-  `overlay_opacity=0.5` 覆盖其 0.45 alpha
-  （`_loading_base.py:81-92`、`loading.py:183`）。
-- `Spin` 旋转 360°/s；`SimpleLoading` 呼吸 1.5Hz；`DotLoading` 1.0Hz（`loading.py:89-153`、
-  `simple_loading.py:65-78`、`:194-234`）。
-- `delay` 默认 0；`_LoadingBase` 已接 `should_animate()` 与暂停协议（`_loading_base.py:152-164`）。
+- 颜色默认 `primary`、尺寸默认 `height_small` 24；遮罩颜色 `bg_mask`，
+  默认不覆盖其 0.45 alpha（`_loading_base.py`、`loading.py`）。
+- `Spin` 旋转 360°/s；`SimpleLoading` 呼吸 1.5Hz；`DotLoading` 1.0Hz（`loading.py`、
+  `simple_loading.py`）。
+- `delay` 默认 0；`_LoadingBase` 已接 `should_animate_status()` 与暂停协议。
+- `Spin.tip` 12/400 + `line_height_sm` 20（2026-12-06 P2）；全窗 LoadingService
+  spinner 24（compact 20，落在 16/20/24 档内）。
 
 **建议**
 
@@ -638,8 +662,8 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 |:---|:---|:---|
 | P1 | 明示 2s 阈值 | 文档/示例建议 `delay=2.0` 用于页面级加载；按钮内加载可立即显示 |
 | P1 | `off` 档静态验收 | 确认三件套在 `motion=off` 下不注册动画、不占帧（`reduced` 仍旋转） |
-| P2 | tip 排版 | 用 `line_height_sm` 20，避免 12 字号贴边 |
-| P2 | 尺寸档规范化 | 组件文档写清 16/20/24；不要出现 13/18 等一次性尺寸 |
+| P2 ✅ | tip 排版 | **已修复（2026-12-06 P2）**：12/400 + `line_height_sm` 20 |
+| P2 ✅ | 尺寸档规范化 | **已修复（2026-12-06 P2）**：组件 16/20/24；服务 spinner 24（compact 20） |
 
 ### 4.5 ModalMask
 
@@ -669,7 +693,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 |:---|:---|:---|
 | P2 | 明确 ESC/焦点归属 | 在文档中写清：ModalMask 不抢焦点，面板需自行 trap/ESC |
 | P2 | 遮罩点击策略文档化 | 默认 False 是安全选择；业务可显式 `mask_closable=True` |
-| P2 | 内容安全边距 | 居中内容加 `spacing_lg` 边距，窄窗不贴边 |
+| P2 ✅ | 内容安全边距 | **已修复（2026-12-06 P2）**：`layout_centered_panel` 预留 `spacing_lg` 24，窄窗不贴边 |
 
 ### 4.6 Fullscreen
 
@@ -694,7 +718,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 |:---|:---|:---|
 | P1 | 可见退出 affordance | 不只依赖 ESC；全屏内容角落提供关闭/退出 |
 | P1 | 焦点归还 | 退出后焦点回到触发元素 |
-| P2 | 内容最大宽度 | 文本/表单类全屏内容限宽（如 960），避免超宽行 |
+| P2 ✅ | 内容最大宽度 | **已修复（2026-12-06 P2）**：新增 `content_max_width`（文本/表单传 960；视频/画布不传仍铺满） |
 
 ### 4.7 Icon / Svg
 
@@ -778,15 +802,23 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
   是页面滚动容器，不绘制行 hover，需要时显式 `hoverable=True`。
 - 滚动条：overlay、thumb-only、6-8 宽、圆角胶囊、hover 加深；不常驻抢占布局。
 - `Stack` / `Positioned`：用于浮层/角标，不用于常规排版；z 序显式。
+- **口径确认（2026-11-30 用户确认，2026-12-06 复核）**：`Container` 默认圆角取
+  `theme.border_radius`（6）且不默认绘制表面 / 阴影，显式传 `bg_container` /
+  `border` / `shadow` 才成卡片；`GridView` 的 `cell_padding` 默认 0、列数不设 4
+  上限（卡片场景由调用方传 gutter / padding，一行最多 4 卡是设计建议而非硬规则）。
+  这两条与本节上方「默认 8 + border」「cell padding 16 / 一行最多 4 卡」的早期表述
+  冲突时，以本口径为准。
 - `Wrap`：行间距 ≥ 主轴间距；最后一行不拉伸。
 - 响应式：用 `LayoutBuilder` / `MediaQuery` + 断点，不写死 1366。
 
 **现状锚点**
 
-- `GridView` 默认 `spacing=10` / `run_spacing=10`（`grid_view.py:61-62`），不在 4px 网格。
+- `GridView` 默认 `spacing=12` / `run_spacing=12`（compact 8），已回到 4px 网格。
+- `Wrap`：未显式 `run_spacing` 时行距跟随 `spacing`（`run_spacing == spacing`），
+  显式 0 仍是「不要行距」；只设 `spacing` 不再出现行距 0（2026-12-06 P2）。
 - `Scrollbar` 轨道/滑块用 `fill` / `fill_secondary` / `fill_tertiary`；轨道圆角
-  `border_radius_sm`、滑块 `width/2`（`scrollbar.py:391-402`）；自动隐藏淡出 0.6s
-  线性（`scrollbar.py:48-51`、`:128`），不在 antd 0.1/0.2/0.3 档内。
+  `border_radius_sm`、滑块 `width/2`；自动隐藏淡出走 `motion_duration("slow")` +
+  `motion_curve("leave")`；视觉 6–8、命中 ≥24（2026-12-06 P2）。
 - `Splitter` 虽是 antd 组件，但热区/状态可作参考：bar 6、handle 20、hover/active `primary`、
   背景 `fill_secondary/tertiary`（`_metrics.py:466-472`、`splitter.py:712-739`）。
 
@@ -794,11 +826,12 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 | 优先级 | 建议 | 说明 |
 |:---|:---|:---|
-| P2 | GridView 默认 10 → 12 | 回到 4px 网格（需视觉确认） |
+| P2 ✅ | GridView 默认 10 → 12 | **已修复**：默认 12（compact 8） |
 | P2 | 布局示例统一 gutter 16 | 文档/示例不出现 10/14/18 的 gutter |
-| P2 | 滚动条热区 | 视觉 6-8，命中可外扩；不要靠加宽视觉条解决命中 |
-| P2 | 滚动条动效 | 0.6s 线性 → `motion_duration("slow")` + `motion_curve("leave")` |
-| P2 | 滚动条圆角一致 | 轨道 `sm` 与滑块 `width/2` 二选一，避免同一条内两种圆角 |
+| P2 ✅ | 滚动条热区 | **已修复（2026-12-06 P2）**：视觉 6–8，命中 ≥24；ScrollView / Console 同步 |
+| P2 ✅ | 滚动条动效 | **已修复**：`motion_duration("slow")` + `motion_curve("leave")` |
+| P2 ✅ | 滚动条圆角一致 | **已修复**：轨道与滑块统一胶囊半径（`size / 2`） |
+| P2 ✅ | Wrap 行距 ≥ 主轴间距 | **已修复（2026-12-06 P2）**：`run_spacing` 未显式时跟随 `spacing` |
 
 ### 4.10 Control Flow 与过渡
 
@@ -905,6 +938,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 > 2026-12-06 追加：与 `https://ant.design/design.md` 及 antd 包源码逐条对账，修正 4 类冲突
 > （`easing_default`、控件圆角、Alert 圆角、组件级内边距/字号），见下表末四行。
 >
+> 2026-12-06 P2 追加：`AUDIT_design_2026-12-06.md` §六「第二批」全部落地，见下表末六行
+> 与 §4 各组件「已修复（2026-12-06 P2）」条目。
+>
 > 口径：只列「影响自研组件与 antd 并排一致性」的项；不包含功能缺陷。
 > antd 对应组件的组件级差距按其官方规格另行审计，但它们同样必须满足 §3 状态契约与 §8 验收矩阵。
 > 所有视觉变化默认「需视觉确认」，不在本规范直接改代码。
@@ -941,6 +977,11 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P1 ✅ | Input / Select | 触发器圆角 4（小件档），与 §2.4「控件 6」及 antd `borderRadius` 不符 —— **已修复 2026-12-06**（取 `theme.border_radius`；Picker / Cascader / TreeSelect 触发器本就是 6，现已全一致） | 控件表面统一 6 | 是 |
 | P2 ✅ | Alert | 圆角 4（小件档），antd 用 `borderRadiusLG` —— **已修复 2026-12-06**（取 `border_radius_lg` 8） | 表面档 8 | 是 |
 | P2 ✅ | Button / Input / Select / Tag / Card / Modal / Table | 组件级内边距与 Tag 字号未按 antd ComponentToken —— **已修复 2026-12-06**（Button 15/7/15；Input·Select 11/7/15；Tag 字号 12 + padding 7；Card 24/24 + actions 12；Modal 20 竖 24 横，拆 `padding_v`/`padding_h`；Table cell 16） | 按 antd 组件 token 取值，见 §2.2/§2.3 | 是 |
+| P2 ✅ | 字号收口 | Chart 轴 / Timeline 时间戳 / Table 编辑错误·图片占位 10；Progress 环内 32；Spin.tip 14；LoadingService 32 —— **已修复 2026-12-06 P2**（分别 12 / 12 / 12 / 字阶 ≤24 / 12+20 / 24·compact 20） | 12；字阶夹取；24 | 是 |
+| P2 ✅ | 数字一致性 | Font 无 tabular-nums；Table 数值列无千分位 / 精度 —— **已修复 2026-12-06 P2**（`Font(tabular=True)` → DWrite `tnum`；`TableColumn(thousands=, precision=)`） | 等宽数字；可选 formatter | 是（数字） |
+| P2 ✅ | 状态补齐 | Select 空态单句 / 无 loading；Empty 默认无下一步；Steps 无 error；Pagination 激活边框非 primary —— **已修复 2026-12-06 P2**（默认 details + `loading`；`EMPTY_DETAILS`；`Steps.status` / `StepItem.status="error"`；激活边框 primary） | 空态下一步；loading；error；selected | 是 |
+| P2 ✅ | 表面 / 网格 / compact | Table 无默认表面且外框直角；Notification 13/14/15/26；Steps 6/10；Alert compact 6/10；Wrap 行距 0；Table/ListView/Upload/Timeline/Notification/Picker 无 compact —— **已修复 2026-12-06 P2** | 默认表面 8 圆角；4px 网格；compact 换档 | 是 |
+| P2 ✅ | 焦点环 / 命中 / 其他 | 7 个组件焦点环缺 1px 边框；Button text hover fill_tertiary；ScrollView disabled；Scrollbar/Console 命中 8/12；PerfOverlay 无样本 0.0；Chart 挖空表面固定 —— **已修复 2026-12-06 P2**（焦点环双通道；fill_secondary；闸门；24；`--`；`surface_color`） | 统一双通道；热区 ≥24；显式表面 | 是 |
 
 > P0 = 缺状态导致内容不可理解；P1 = 与 antd 并排明显不一致或可访问性不足；
 > P2 = 一致性/精致度问题，可排期。

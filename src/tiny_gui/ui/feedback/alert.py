@@ -194,6 +194,7 @@ class _FeedbackCloseButton(FocusableMixin, Component):
             context,
             Rect(0.0, 0.0, self.width, self.height),
             radius=float(theme.border_radius_sm),
+            border_width=theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

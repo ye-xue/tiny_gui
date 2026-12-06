@@ -39,14 +39,32 @@ class Wrap(Component):
         default=WrapCrossAlignment.START, invalidates="layout", enum=WrapCrossAlignment
     )
     spacing = reactive_attr(default=0, invalidates="layout")
-    run_spacing = reactive_attr(default=0, invalidates="layout")
+
+    # run_spacing 保留手写 property：None = 跟随主轴 spacing（行距 ≥ 主轴间距，
+    # GUIDE_design §4.9）；显式传 0 仍是「不要行距」的明确选择。
+    _run_spacing: Optional[int]
+
+    @property
+    def run_spacing(self) -> int:
+        """行/列间距：未显式设置时跟随 ``spacing``（保证行距 ≥ 主轴间距）。"""
+        if self._run_spacing is not None:
+            return int(self._run_spacing)
+        return int(self.spacing)
+
+    @run_spacing.setter
+    def run_spacing(self, value: Optional[int]):
+        converted = None if value is None else max(0, int(value))
+        if self._run_spacing == converted:
+            return
+        self._run_spacing = converted
+        self.request_layout()
 
     def __init__(
         self,
         children: Optional[List[Component]] = None,
         direction: Union[WrapDirection, str] = WrapDirection.HORIZONTAL,
         spacing: int = 0,
-        run_spacing: int = 0,
+        run_spacing: Optional[int] = None,
         alignment: Union[WrapAlignment, str] = WrapAlignment.START,
         run_alignment: Union[RunAlignment, str] = RunAlignment.START,
         cross_axis_align: Union[WrapCrossAlignment, str] = WrapCrossAlignment.START,
@@ -54,9 +72,12 @@ class Wrap(Component):
         key=None,
     ):
         super().__init__(key=key)
+        # run_spacing setter 相等守卫读取 _run_spacing：super 后、首次赋值前初始化
+        self._run_spacing = None
         self.direction = self.convert_enum(direction, WrapDirection)
         self.spacing = spacing
-        self.run_spacing = run_spacing
+        if run_spacing is not None:
+            self.run_spacing = run_spacing
         self.alignment = self.convert_enum(alignment, WrapAlignment)
         self.run_alignment = self.convert_enum(run_alignment, RunAlignment)
         self.cross_axis_align = self.convert_enum(cross_axis_align, WrapCrossAlignment)

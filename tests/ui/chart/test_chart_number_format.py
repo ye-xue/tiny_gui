@@ -14,7 +14,7 @@ import pytest
 from tiny_gui.core import Color
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Chart, Window
-from tiny_gui.ui._metrics import chart_metrics
+from tiny_gui.ui._metrics import chart_metrics, resolve_component_tokens
 from tiny_gui.ui._semantic_colors import make_variants
 
 # ==================== 统一数字格式化 ====================
@@ -168,15 +168,17 @@ class TestLabelWidth:
         assert Chart._calc_label_half_width(["销售额"]) > Chart._calc_label_half_width(["ABC"])
 
     def test_calc_label_width_uses_font_size_for_cjk(self):
-        theme = theme_manager.current_theme
-        expected = float(theme.font_size_xs) * 3 + float(chart_metrics()["y_label_gap"])
+        expected = (
+            float(resolve_component_tokens("Chart")["axis_font_size"]) * 3
+            + float(chart_metrics()["y_label_gap"])
+        )
         assert Chart._calc_label_width(["销售额"]) == pytest.approx(expected)
 
     def test_paint_bounds_covers_axis_label_half_height(self):
-        theme = theme_manager.current_theme
         chart = Chart(data=[1, 2])
         chart.width, chart.height = 400.0, 250.0
-        margin = max(float(chart_metrics()["paint_margin"]), float(theme.font_size_xs) / 2)
+        axis_font_size = float(resolve_component_tokens("Chart")["axis_font_size"])
+        margin = max(float(chart_metrics()["paint_margin"]), axis_font_size / 2)
         assert chart.paint_bounds() == (
             -margin,
             -margin,

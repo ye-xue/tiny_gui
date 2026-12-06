@@ -339,6 +339,20 @@ class Tag(FocusableMixin, Component):
     def _is_in_close_area(self, local_x: float, local_y: float) -> bool:
         return contains_hit(self._close_hit_rect(), local_x, local_y)
 
+    def find_component_at(self, x: float, y: float):
+        """checkable 标签整件命中外扩到 ≥24 高（视觉高度 22 不变）。
+
+        视觉与命中分离：布局仍按内容高度，命中区以整件矩形为中心外扩；
+        关闭件仍由子组件自身命中优先。
+        """
+        if not self.visible:
+            return None
+        if self.checkable and contains_hit(
+            expand_hit_rect(0.0, 0.0, float(self.width), float(self.height)), x, y
+        ):
+            return self
+        return super().find_component_at(x, y)
+
     def _handle_mouse_down(self, event):
         if self.disabled or not self.closable:
             return

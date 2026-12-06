@@ -15,6 +15,7 @@ from typing import Optional, Tuple
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -59,7 +60,11 @@ def layout_centered_panel(
         return (width, height)
 
     width, height = constraints.constrain(constraints.max_width, constraints.max_height)
-    child_w, child_h = container.layout(BoxConstraints.loose(width, height))
+    # 内容安全边距：居中面板与窗口边缘至少留 spacing_lg(24)，窄窗不贴边（§4.5）
+    margin = float(theme_manager.current_theme.spacing_lg)
+    inner_w = max(0.0, width - margin * 2.0)
+    inner_h = max(0.0, height - margin * 2.0)
+    child_w, child_h = container.layout(BoxConstraints.loose(inner_w, inner_h))
     container.set_bounds_internal(
         max(0.0, (width - child_w) / 2.0),
         max(0.0, (height - child_h) / 2.0),

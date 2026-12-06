@@ -539,15 +539,21 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
         )
 
         title_font = Font(size=theme.font_size_sm, weight=theme_manager.current_theme.font_weight_strong)
-        small_font = Font(size=theme.font_size_xs, weight=theme_manager.current_theme.font_weight_normal)
-        value_font = Font(size=theme.font_size_xs, weight=theme_manager.current_theme.font_weight_strong)
+        # 指标标签 / 值 12（§4.3：标签 12/400）、10 仅保留给 HUD 次级信息（目标 Hz / FPS 后缀）
+        micro_font = Font(size=theme.font_size_xs, weight=theme_manager.current_theme.font_weight_normal)
+        label_font = Font(size=theme.font_size_sm, weight=theme_manager.current_theme.font_weight_normal)
+        value_font = Font(
+            size=theme.font_size_sm,
+            weight=theme_manager.current_theme.font_weight_strong,
+            tabular=True,
+        )
 
         # ── header：标题 / 目标刷新率 / 关闭按钮 ──
         self._draw_text_centered(context, "PERF", padding, padding, header_height, title_font, theme.text_secondary)
         target_text = "%d Hz" % snapshot.target_fps
         target_right = self.width - padding - close_size - float(theme.spacing_xxs)
         self._draw_text_right(
-            context, target_text, target_right, padding, header_height, small_font, theme.text_tertiary
+            context, target_text, target_right, padding, header_height, micro_font, theme.text_tertiary
         )
         close_rect = self._close_visual_rect()
         close_center_x = close_rect.x + close_rect.width / 2.0
@@ -590,7 +596,11 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
         # ── FPS 主数值 ──
         fps_y = padding + header_height + content_gap
         fps_row_height = float(metrics["fps_row_height"])
-        fps_font = Font(size=theme.font_size_xxl, weight=theme_manager.current_theme.font_weight_strong)
+        fps_font = Font(
+            size=theme.font_size_xxl,
+            weight=theme_manager.current_theme.font_weight_strong,
+            tabular=True,
+        )
         fps_value = "--" if snapshot.samples == 0 else "%.1f" % snapshot.fps
         if snapshot.idle:
             fps_color = theme.text_tertiary
@@ -611,7 +621,7 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
             padding + max(fps_width, fps_slot_width) + float(theme.spacing_xxs),
             fps_y,
             fps_row_height,
-            small_font,
+            micro_font,
             theme.text_tertiary,
         )
         self._draw_text_right(
@@ -620,7 +630,7 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
             self.width - padding,
             fps_y,
             fps_row_height,
-            small_font,
+            micro_font,
             theme.text_tertiary,
         )
 
@@ -661,30 +671,38 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
         jank_color = theme.warning if snapshot.jank_count > 0 else theme.text_tertiary
         drop_color = theme.warning if snapshot.dropped_frames > 0 else theme.text_tertiary
         text_color = theme.text
+        # 无样本时 FPS 已显示「--」，明细同样不得显示 0.0 ms（会误导为真实测量值）
+        has_samples = snapshot.samples > 0
+
+        def _ms(value: float) -> str:
+            return "%.1f ms" % value if has_samples else "--"
+
+        def _count(value: object) -> str:
+            return str(value) if has_samples else "--"
 
         rows = [
             (
-                ("FRAME", "%.1f ms" % snapshot.frame_time_ms, text_color),
-                ("CPU", "%.1f ms" % snapshot.p50_ms, text_color),
+                ("FRAME", _ms(snapshot.frame_time_ms), text_color),
+                ("CPU", _ms(snapshot.p50_ms), text_color),
             ),
             (
-                ("LAYOUT", "%.1f ms" % snapshot.layout_p50_ms, text_color),
-                ("DRAW", "%.1f ms" % snapshot.render_p50_ms, text_color),
+                ("LAYOUT", _ms(snapshot.layout_p50_ms), text_color),
+                ("DRAW", _ms(snapshot.render_p50_ms), text_color),
             ),
             (
-                ("EVENT", "%.1f ms" % snapshot.event_p50_ms, text_color),
-                ("EVT/s", "%d/s" % int(round(snapshot.event_rate)), text_color),
+                ("EVENT", _ms(snapshot.event_p50_ms), text_color),
+                ("EVT/s", ("%d/s" % int(round(snapshot.event_rate))) if has_samples else "--", text_color),
             ),
             (
                 ("ANIM", str(self._active_animations), text_color),
                 ("LAYERS", str(self._layers), text_color),
             ),
             (
-                ("P95", "%.1f ms" % snapshot.p95_ms, text_color),
-                ("JANK", str(snapshot.jank_count), jank_color),
+                ("P95", _ms(snapshot.p95_ms), text_color),
+                ("JANK", _count(snapshot.jank_count), jank_color),
             ),
             (
-                ("DROP", str(snapshot.dropped_frames), drop_color),
+                ("DROP", _count(snapshot.dropped_frames), drop_color),
                 ("QUEUE", str(self._queue_size), text_color),
             ),
         ]
@@ -698,7 +716,7 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
                 row_height,
                 left[0],
                 left[1],
-                small_font,
+                label_font,
                 value_font,
                 left[2],
             )
@@ -710,7 +728,7 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
                 row_height,
                 right[0],
                 right[1],
-                small_font,
+                label_font,
                 value_font,
                 right[2],
             )

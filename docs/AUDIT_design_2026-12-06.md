@@ -1,7 +1,7 @@
 # 组件视觉设计合规复核（GUIDE_design v1.3）
 
 > 复核日期：2026-12-06 ｜ 代码基线：`81a840af`（工作区干净）｜ 性质：**只读静态审计**，未修改任何源码
-> **执行状态（2026-12-06）**：§二 的 7 条 P1 已全部修复并带回归测试，见文末 §八；本文其余部分保留审计时快照。
+> **执行状态（2026-12-06）**：§二 的 7 条 P1 与 §三 的全部 P2 均已修复并带回归测试，见文末 §八 / §九；本文其余部分保留审计时快照。
 > 依据：[`GUIDE_design.md`](GUIDE_design.md) §2/§3/§4/§5/§7/§8、[`AGENTS.md`](../AGENTS.md) §6/§18
 > 覆盖：自研视觉组件（Chart / Console / PerformanceOverlay / Loading / ModalMask / Fullscreen / Icon / Svg）、视觉原语（Effects / Layouts / ControlFlow / AnimatedProps）、antd 对应核心组件（Button / Tag / Card / Input / Select / Modal / Table / Alert / Tabs / Menu / Pagination / Steps / Timeline / Progress / Notification / Picker 家族）、以及主题/令牌基础设施。
 > 验证：`tests/headless/test_design_matrix.py` 220 passed（四主题 × 组件状态 + hover/focus smoke）；未做真机像素级截图走查。
@@ -34,7 +34,7 @@
 
 ---
 
-## 三、P2 未达标项（按主题分组）
+## 三、P2 未达标项（审计时快照；2026-12-06 已全部修复，见 §九）
 
 ### 3.1 字号 / 数字
 
@@ -160,7 +160,7 @@
 4. **Button text/link、Select clear/chip close**：统一走 `_hit_area.expand_hit_rect`，视觉不变、命中扩到 ≥24。
 5. **Cascader / TreeSelect / RangePicker 焦点**：接入 `FocusableMixin` 或 `paint_focus_ring`；RangePicker 在 `on_mount` 注册 FocusManager，补 Enter/Space/方向键。
 
-### 第二批（P2，按组件排期）
+### 第二批（P2，2026-12-06 已完成）
 
 6. **字号收口**：Chart 轴 10→12；Timeline 时间戳 10→12；Table 编辑错误/图片占位 10→12；Progress 环形字号夹到 ≤24；Spin.tip 12/20；LoadingService spinner 回到 16/20/24 档。
 7. **数字一致性**：为 `Font` 增加 tabular 能力（或统一等宽数字方案）；Table 提供可选的千分位/精度 formatter。
@@ -187,7 +187,7 @@
 
 ## 八、P1 执行记录（2026-12-06）
 
-> 本节由修复批次补写：只记录 §二 的 7 条 P1；P2 与文档漂移仍按 §六 排期。
+> 本节由修复批次补写：只记录 §二 的 7 条 P1；P2 与文档漂移见 §九。
 
 | # | 状态 | 修复要点 | 源码 / 回归测试 |
 |:--|:---|:---|:---|
@@ -201,3 +201,64 @@
 
 **质量门禁**：`uv run ruff check src tests examples`（0 错误）/ `uv run mypy src`（270 文件 0 错误）/ `uv run pytest`（**11705 passed, 82 skipped**）全绿；新增 8 个回归测试文件。
 **文档同步**：`GUIDE_design.md` §4.1 / §4.2 现状锚点、§4.1 / §4.2 建议表与 §7 差距表已更新。
+
+---
+
+## 九、P2 执行记录（2026-12-06）
+
+> 本节由 P2 修复批次补写：覆盖 §三 全部条目与 §六「第二批」6–14 项，另含 §3.2 的
+> Card / Tag 与 §3.4 的 ModalMask / Fullscreen 建议项。文档漂移（§五）同批更新。
+
+### 9.1 字号 / 数字（§六 6–7）
+
+| 项 | 修复要点 | 源码 / 回归测试 |
+|:---|:---|:---|
+| Chart 轴字号 10 → 12 | `axis_font_size = font_size_sm`；轴标签 / `paint_bounds` / CJK 宽度同源跟随 | [`_metrics.py`](../src/tiny_gui/ui/_metrics.py) · [`test_p2_typography.py`](../tests/ui/test_p2_typography.py) |
+| Timeline 时间戳 10 → 12 | `time_font_size = font_size_sm`；行高按新字号重算 | 同上 |
+| Table 编辑错误 / 图片占位 10 → 12 | 两个 token 收到 `font_size_sm`；错误文案槽高跟随字号，不越出编辑行 | 同上 |
+| Progress 环形信息字号 | 新增 `progress_info_font_size()`：按 `size // 5` 派生后夹到 10/12/14/16/18/24，大档 32 → 24 | [`progress.py`](../src/tiny_gui/ui/display/progress.py) · 同上 |
+| Spin.tip | 12/400 + `line_height_sm` 20（宽度估算同步 12） | [`loading.py`](../src/tiny_gui/ui/feedback/loading.py) · 同上 |
+| LoadingService spinner | 32 → 24；compact 28 → 20，回到 16/20/24 档 | [`_metrics.py`](../src/tiny_gui/ui/_metrics.py) · 同上 |
+| PerfOverlay 标签 / 值 | 指标标签与值 12（`sm`）；10 仅保留目标 Hz / FPS 后缀；compact 同步缩 `close_size` 12 → 10 | [`perf_overlay.py`](../src/tiny_gui/ui/feedback/perf_overlay.py) · 同上 |
+| Font tabular-nums | `Font(tabular=True)`（不可变 / eq / hash 全链路）+ DWrite `tnum` 字体特性（`IDWriteTypography`，整段应用，测量与绘制同源）；Chart 轴/数值、Table 正文、Console 行、PerfOverlay FPS/指标值均已接入 | [`graphics.py`](../src/tiny_gui/core/graphics.py) · [`d2d_context.py`](../src/tiny_gui/platform/windows/d2d_context.py) · 同上 |
+| Table 数值 formatter | `TableColumn(thousands=, precision=)`：千分位 / 固定小数位；None / 布尔 / 非数值 / NaN 降级为 `str()` | [`column.py`](../src/tiny_gui/ui/display/virtual_table/column.py) · [`test_p2_state_and_surface.py`](../tests/ui/test_p2_state_and_surface.py) |
+
+### 9.2 状态 / 表面 / 网格 / compact（§六 8–10）
+
+| 项 | 修复要点 | 源码 / 回归测试 |
+|:---|:---|:---|
+| Select 空态 + loading | 默认空态带 `EMPTY_DETAILS`（可 `empty_details=` 覆盖）；新增 `loading` 属性：面板居中 Spin、不构建陈旧选项、高度稳定；`empty=` 仍可自定义 extra | [`select.py`](../src/tiny_gui/ui/form/select.py) · 同上 |
+| Empty 默认下一步 | 新增 `EMPTY_DETAILS`「可尝试调整筛选条件，或稍后重试」，`Empty()` / `create_empty_view()` 默认带上 | [`_empty_state.py`](../src/tiny_gui/ui/_empty_state.py) · 同上 |
+| Steps error | 新增 `Steps.status`（仅当前步）与 `StepItem.status`；`error` 走语义红描边 + × 图标 + 错误标题色；接受 wait/process/finish/error 并校验 | [`steps.py`](../src/tiny_gui/ui/navigation/steps.py) · 同上 |
+| Pagination 激活边框 | 激活项 `border_color = primary`（与 selected「primary 文字/边框」一致） | [`pagination.py`](../src/tiny_gui/ui/navigation/pagination.py) · 同上 |
+| Table 默认表面 | 默认绘制 `Table.bg`（`bg_container`）8 圆角表面；表头 / 行 / 表尾 / 空态裁剪进圆角；`bordered` 外框同圆角；显式 `background_color` / `border_radius` 仍覆盖 | [`render_mixin.py`](../src/tiny_gui/ui/display/virtual_table/render/render_mixin.py) · [`test_table_p2_surface.py`](../tests/ui/display/test_table_p2_surface.py) |
+| Notification padding | 12/12/12、group 12/24、close_inset 16、desc_gap 8（全部 4px 网格）；关闭件纵向中心由 padding/icon 派生 | [`notification.py`](../src/tiny_gui/ui/feedback/notification.py) · [`_metrics.py`](../src/tiny_gui/ui/_metrics.py) · 同上 |
+| Steps / Alert compact gap | Steps title_gap 6→4、vertical_text_gap 10→8；Alert compact padding 6/10→4/8 | [`_metrics.py`](../src/tiny_gui/ui/_metrics.py) · 同上 |
+| Wrap 行距 | `run_spacing=None` 时跟随 `spacing`（显式 0 仍有效）；`run_spacing` 手写 property，运行期同步失效 | [`wrap.py`](../src/tiny_gui/ui/layouts/wrap.py) · 同上 |
+| compact 补档 | Table/ListView 行高 32/36、28/32/40 三档；Upload 行 24、拖放区 72；Timeline min 44、间距收紧；Notification 8/16/12；Picker padding 7、面板 4；日期面板 240 / 时间面板 192。PerfOverlay close 10 | [`_metrics.py`](../src/tiny_gui/ui/_metrics.py) · 同上 |
+
+### 9.3 焦点 / 命中 / 其他（§六 11–12）
+
+| 项 | 修复要点 | 源码 / 回归测试 |
+|:---|:---|:---|
+| 焦点环统一 | Tabs / Menu / Alert / Steps / Pagination / Breadcrumb / Notification 的 `paint_focus_ring` 补 `border_width=theme.line_width`，与 Button/Tag/Table/Input/Console 双通道一致 | 各组件 · [`test_design_matrix.py`](../tests/headless/test_design_matrix.py) 覆盖 |
+| Button text hover | `fill_tertiary` → `fill_secondary`（colorBgTextHover 6%），pressed 回落 `fill_tertiary` | [`_component_tokens.py`](../src/tiny_gui/ui/_component_tokens.py) · [`test_button.py`](../tests/ui/display/test_button.py) |
+| ScrollView disabled | 滚轮 handler 闸门 disabled；内嵌 Scrollbar 同步 disabled（视觉仍绘制） | [`scroll_view.py`](../src/tiny_gui/ui/layouts/scroll_view.py) · 同上 |
+| Scrollbar / Console 命中 ≥24 | Scrollbar `find_component_at` / 滑块 / 轨道统一外扩到 24（disabled / NEVER 放行）；Console `_SCROLLBAR_HIT_MIN_SIZE` 12 → 24；Scrollbar 鼠标按下改用外扩热区判定 | [`scrollbar.py`](../src/tiny_gui/ui/layouts/scrollbar.py) · [`console.py`](../src/tiny_gui/ui/feedback/console.py) · 同上 |
+| PerfOverlay 无样本 | FPS 已 `--`；FRAME/CPU/LAYOUT/DRAW/EVENT/P95/EVT/s/JANK/DROP 同步 `--`，不再显示 `0.0 ms` | [`perf_overlay.py`](../src/tiny_gui/ui/feedback/perf_overlay.py) · 同上 |
+| Chart 挖空表面 | 新增 `surface_color`（优先级 > `background_color` > `bg_layout`），Card/Modal 等表面可显式传入 | [`chart.py`](../src/tiny_gui/ui/chart/chart.py) · 同上 |
+| Card 键盘可达 | `Card` 接入 `FocusableMixin`：仅可点击 Card 注册 Tab；Enter/Space 触发点击；点击请求焦点；焦点环绘制 | [`card.py`](../src/tiny_gui/ui/display/card.py) · 同上 |
+| Tag checkable 命中 | checkable Tag 整件命中外扩到 ≥24 高，视觉 22 不变 | [`tag.py`](../src/tiny_gui/ui/display/tag.py) · 同上 |
+| ModalMask 安全边距 | `layout_centered_panel` 预留 `spacing_lg` 24，窄窗不贴边 | [`_modal_surface.py`](../src/tiny_gui/ui/feedback/_modal_surface.py) · 现有 modal characterization |
+| Fullscreen 内容限宽 | 新增 `content_max_width`（文本/表单传 960；视频/画布不传仍铺满，限宽时水平居中） | [`fullscreen.py`](../src/tiny_gui/ui/feedback/fullscreen.py) · 同上 |
+
+### 9.4 文档同步（§六 13–14）
+
+- `GUIDE_design.md`：§2.2 字号落地、§2.3 网格 / compact、§2.4 Table 表面、§3.2 焦点环与
+  Pagination selected、§4.1–§4.9 现状锚点与建议状态、§7 差距表末六行；§4.9 补 Container /
+  GridView「已确认口径」，消除与早期表述的冲突。
+- 质量门禁：`uv run ruff check src tests examples`（0 错误）/ `uv run mypy src`（270 文件
+  0 错误）/ `uv run pytest`（**11734 passed, 82 skipped**）全绿；新增
+  [`test_p2_typography.py`](../tests/ui/test_p2_typography.py) 与
+  [`test_p2_state_and_surface.py`](../tests/ui/test_p2_state_and_surface.py) 两个回归文件，
+  并更新受 P2 口径影响的既有断言（字号 / 间距 / 命中 / compact / 表面）。

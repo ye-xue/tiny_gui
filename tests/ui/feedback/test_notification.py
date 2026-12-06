@@ -37,8 +37,19 @@ def _mouse(view, x, y, event_type=EventType.MOUSE_MOVE):
 
 
 def _close_point(view, item):
+    from tiny_gui.ui._metrics import notification_metrics
+
+    metrics = notification_metrics()
     g = view._layouts[item]
-    return g.paint_x + (g.width - 15) * g.pose.scale, g.paint_y + 18 * g.pose.scale
+    close_cy = notification_metrics_close_cy(metrics)
+    return (
+        g.paint_x + (g.width - metrics["close_inset"]) * g.pose.scale,
+        g.paint_y + close_cy * g.pose.scale,
+    )
+
+
+def notification_metrics_close_cy(metrics):
+    return metrics["padding_top"] + metrics["icon_size"] / 2.0
 
 
 @pytest.fixture

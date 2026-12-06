@@ -5,7 +5,7 @@ from typing import List, Optional, Tuple
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from .._empty_state import EMPTY_GRAPHIC, EmptyImageSpec, draw_empty_graphic
+from .._empty_state import EMPTY_DETAILS, EMPTY_GRAPHIC, EmptyImageSpec, draw_empty_graphic
 from .._metrics import empty_metrics, resolve_component_tokens
 from ..core import BoxConstraints, Component
 from ..layouts import Column
@@ -68,7 +68,7 @@ class Empty(Column):
     def __init__(
         self,
         description: str = "暂无数据",
-        details: Optional[str] = None,
+        details: Optional[str] = EMPTY_DETAILS,
         image: EmptyImageSpec = EMPTY_GRAPHIC,
         children: Optional[List[Component]] = None,
         key=None,

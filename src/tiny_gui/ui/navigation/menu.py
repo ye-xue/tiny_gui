@@ -15,6 +15,7 @@ from ...core.animation import (
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
+from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import menu_metrics, resolve_component_tokens
@@ -717,6 +718,7 @@ class Menu(FocusableMixin, Component):
             context,
             Rect(x + dx, y + dy, dw, dh),
             radius=float(resolve_component_tokens("Menu")["item_border_radius"]),
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

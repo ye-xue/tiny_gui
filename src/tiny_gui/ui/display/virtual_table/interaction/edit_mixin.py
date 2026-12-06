@@ -464,11 +464,12 @@ class VirtualTableEditMixin:
 
         # 校验错误提示
         if self._edit_error:
-            error_font = Font(
-                size=int(resolve_component_tokens("Table", self._size)["edit_error_font_size"])
-            )
+            error_size = int(resolve_component_tokens("Table", self._size)["edit_error_font_size"])
+            error_font = Font(size=error_size)
             error_color = theme_manager.current_theme.error
-            error_rect = Rect(cx + 2, row_y + row_height - 12, col_width - 4, 10)
+            # 文案槽高跟随字号（12），贴单元格底部；不越出编辑行
+            error_h = float(error_size)
+            error_rect = Rect(cx + 2, row_y + max(0.0, row_height - error_h - 2), col_width - 4, error_h)
             context.draw_text(self._edit_error, error_rect, error_font, error_color)
 
     # ===== 键盘导航 =====

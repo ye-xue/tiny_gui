@@ -4,6 +4,7 @@
 省略时使用 ``data_index``。排序/列宽等状态按列身份 key 记录。
 """
 
+import math
 from typing import Any, Callable, Dict, Optional, Union, cast
 
 from ...core import Component
@@ -44,6 +45,8 @@ class TableColumn:
         validator: Optional[Callable[[Any, Dict, int], Union[bool, str]]] = None,
         draggable: bool = False,
         conditional_format: Optional[Dict] = None,
+        thousands: bool = False,
+        precision: Optional[int] = None,
     ) -> None:
         """
         Args:
@@ -66,6 +69,8 @@ class TableColumn:
             validator: 校验函数
             draggable: 是否允许拖拽列标题
             conditional_format: 条件格式化配置
+            thousands: 数值列是否显示千分位（默认 False，纯文本零变化）
+            precision: 数值列固定小数位（None = 保留原值精度）；设置后按 ``f"{n:,.p f}"`` 格式化
         """
         self.data_index = data_index
         self.key = key or data_index
@@ -86,6 +91,8 @@ class TableColumn:
         self.validator = validator
         self.draggable = draggable
         self.conditional_format = conditional_format
+        self.thousands = bool(thousands)
+        self.precision = None if precision is None else max(0, int(precision))
 
     @property
     def align(self) -> TableColumnAlign:
@@ -114,8 +121,27 @@ class TableColumn:
         self._cell_type = TableCellType.TEXT if value is None else Component.convert_enum(value, TableCellType)
 
     def format_value(self, value: Any, row_data: Dict, row_idx: int) -> str:
-        """文本格式化入口：``render`` 返回字符串时使用，其余结果由渲染层消费。"""
+        """文本格式化入口：``render`` 返回字符串时使用，其余结果由渲染层消费。
+
+        数值列可选用 ``thousands`` / ``precision``（与 Chart / Statistic 的数字
+        口径一致，GUIDE_design §3.5）；非数值、布尔与 NaN / inf 保持 ``str()``。
+        """
         if self.render is not None:
             result = self.render(value, row_data, row_idx)
             return result if isinstance(result, str) else ""
-        return "" if value is None else str(value)
+        if value is None:
+            return ""
+        if (
+            (self.thousands or self.precision is not None)
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+        ):
+            number = float(value)
+            if math.isfinite(number):
+                if self.precision is not None:
+                    spec = f",.{self.precision}f" if self.thousands else f".{self.precision}f"
+                    return format(number, spec)
+                if self.thousands:
+                    # 保留原值精度，只补千分位（避免 1.5 被四舍五入成 2）
+                    return format(number, ",")
+        return str(value)

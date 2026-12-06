@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 #: 默认空态主文案（对齐 antd emptyText）
 EMPTY_DESCRIPTION = "暂无数据"
 
+#: 默认空态「下一步」说明（§3.4：空态要说明原因 + 邀请下一步，不能只有一句文案）
+EMPTY_DETAILS = "可尝试调整筛选条件，或稍后重试"
+
 #: 显式文本图形的 emoji 常量（默认 *不再* 使用；保留给需要文本图标的调用方）。
 #: 默认空态图形请用 ``EMPTY_GRAPHIC``（矢量插画，可主题染色、跨平台一致）。
 EMPTY_IMAGE = "📭"
@@ -123,7 +126,7 @@ def draw_empty_graphic(context: "IGraphicsContext", rect: Rect) -> None:
 
 def create_empty_view(
     description: str = EMPTY_DESCRIPTION,
-    details: Optional[str] = None,
+    details: Optional[str] = EMPTY_DETAILS,
     image: EmptyImageSpec = EMPTY_GRAPHIC,
     extra: Optional[Component] = None,
 ) -> Component:
@@ -131,7 +134,7 @@ def create_empty_view(
 
     Args:
         description: 主文案（「为什么空」）。
-        details: 次级说明（可选「下一步」）。
+        details: 次级说明（默认给下一步引导；显式 ``None`` 可关闭）。
         image: 图形——``EMPTY_GRAPHIC``（默认，共享矢量插画）/ 字符串（文本图标）/
             None（不绘制图形）。
         extra: 下一步操作组件（如「新建」「刷新」按钮）。
@@ -267,6 +270,7 @@ def draw_empty_state(
 
 __all__ = [
     "EMPTY_DESCRIPTION",
+    "EMPTY_DETAILS",
     "EMPTY_GRAPHIC",
     "EMPTY_IMAGE",
     "EmptyGraphicSpec",

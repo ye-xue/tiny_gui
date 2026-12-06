@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
+from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
 from .._metrics import pagination_metrics, resolve_component_tokens
@@ -409,6 +410,7 @@ class Pagination(FocusableMixin, Component):
             context,
             Rect(offset_x + rx, ry, rw, rh),
             radius=float(resolve_component_tokens("Pagination", self.size)["item_border_radius"]),
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -919,8 +921,9 @@ class Pagination(FocusableMixin, Component):
 
             btn_rect = Rect(rx_abs, ry_abs, rw, rh)
 
-            # 边框颜色：EP 悬停/激活不改变边框，统一浅色边框
-            border_color = border_default
+            # 边框颜色：激活项转 primary（§3.2 selected「primary 文字/边框」）；
+            # 悬停/其余项保持浅色边框（EP 语义不靠底色分层）
+            border_color = primary_color if is_active else border_default
 
             context.draw_rectangle(
                 btn_rect,

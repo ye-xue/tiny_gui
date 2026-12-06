@@ -10,6 +10,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
+from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._metrics import resolve_component_tokens, steps_metrics
 from ..attributes import reactive_attr
@@ -19,11 +20,28 @@ from ..enums import StepsOrientation
 
 @dataclass
 class StepItem:
-    """步骤项"""
+    """步骤项
+
+    ``status`` 覆盖该步骤的推导状态（antd ``Item.status``）：
+    ``wait`` / ``process`` / ``finish`` / ``error``；空串 = 按 ``current`` 推导。
+    """
 
     title: str
     content: str = ""
     icon: str = ""
+    status: str = ""
+
+
+#: 公开状态字符串 → 内部渲染状态（antd Steps status 取值）
+_STEP_STATUS_MAP = {
+    "wait": "waiting",
+    "waiting": "waiting",
+    "process": "active",
+    "active": "active",
+    "finish": "finished",
+    "finished": "finished",
+    "error": "error",
+}
 
 
 class Steps(FocusableMixin, Component):
@@ -51,6 +69,34 @@ class Steps(FocusableMixin, Component):
 
     # ── 声明式属性（reactive_attr）──
     orientation = reactive_attr(default=StepsOrientation.HORIZONTAL, invalidates="layout", enum=StepsOrientation)
+
+    # items/current/status 保留手写 property：setter 含列表归一化 / 值钳制 / 校验
+    _status: Optional[str]
+
+    @property
+    def status(self) -> Optional[str]:
+        """当前步骤的状态覆盖（None = 按 ``current`` 推导；antd ``Steps.status``）。
+
+        支持 ``wait`` / ``process`` / ``finish`` / ``error``；只影响当前步骤，
+        其余步骤仍按 ``current`` 推导。逐项状态用 ``StepItem.status``。
+        """
+        return self._status
+
+    @status.setter
+    def status(self, value: Optional[str]):
+        if value is None:
+            converted = None
+        else:
+            normalized = str(value).strip().lower()
+            if normalized not in _STEP_STATUS_MAP:
+                raise ValueError(
+                    f"Steps.status 只接受 None / wait / process / finish / error，收到 {value!r}"
+                )
+            converted = normalized
+        if getattr(self, "_status", None) == converted:
+            return
+        self._status = converted
+        self.request_repaint()
 
     # items/current 保留手写 property：setter 含列表归一化 / 值钳制
 
@@ -101,6 +147,7 @@ class Steps(FocusableMixin, Component):
         items: Optional[List[StepItem]] = None,
         current: int = 0,
         orientation: Union[StepsOrientation, str] = StepsOrientation.HORIZONTAL,
+        status: Optional[str] = None,
         on_change: Optional[Callable[[int], None]] = None,
         **kwargs,
     ):
@@ -109,6 +156,7 @@ class Steps(FocusableMixin, Component):
             items: 步骤项列表（None 表示空列表）
             current: 当前步骤索引
             orientation: 步骤条方向（horizontal / vertical）
+            status: 当前步骤状态覆盖（wait / process / finish / error；None = 推导）
             on_change: 用户/命令切换且实际变化时的回调，接收当前索引；
                 提供后步骤可点击，hover 时标题显示 primary 反馈（F-NAV-27）；
                 未提供时组件为纯展示：点击不切换、不请求焦点、光标保持箭头
@@ -120,11 +168,14 @@ class Steps(FocusableMixin, Component):
         self._hovered_step = -1
         self._items = items or []
         self._on_change = on_change
+        # status setter 相等守卫读取 _status：super 后、首次赋值前初始化
+        self._status = None
         # 键盘焦点索引（roving focus；首次获得焦点时对齐当前步骤）
         self._focus_index = 0
 
         self.current = current
         self.orientation = self.convert_enum(orientation, StepsOrientation)
+        self.status = status
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -235,6 +286,7 @@ class Steps(FocusableMixin, Component):
             context,
             Rect(x, y, w, h),
             radius=max(w, h) / 2,
+            border_width=theme_manager.current_theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
@@ -242,6 +294,18 @@ class Steps(FocusableMixin, Component):
         return focus_ring_bounds(self.width, self.height)
 
     def _get_step_status(self, index: int) -> str:
+        """步骤状态：``StepItem.status`` > ``Steps.status``（仅当前步）> current 推导。"""
+        if 0 <= index < len(self._items):
+            item_status = str(getattr(self._items[index], "status", "") or "").strip().lower()
+            if item_status:
+                mapped = _STEP_STATUS_MAP.get(item_status)
+                if mapped is None:
+                    raise ValueError(
+                        f"StepItem.status 只接受 wait / process / finish / error，收到 {item_status!r}"
+                    )
+                return mapped
+        if self._status is not None and index == self._current:
+            return _STEP_STATUS_MAP[self._status]
         if index < self._current:
             return "finished"
         elif index == self._current:
@@ -411,6 +475,7 @@ class Steps(FocusableMixin, Component):
         wait_fill = tokens["wait_bg"]
         wait_text = tokens["wait_text"]
         pending_line = tokens["line"]
+        error_color = tokens["error_border"]
         # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
         hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
@@ -427,6 +492,10 @@ class Steps(FocusableMixin, Component):
                 # 进行中：主色描边圆环（不填充），数字用主色——与 finished 区分（F-NAV-21）
                 context.draw_arc(circle_rect, 0, 360, active_color, active_width)
                 icon_color = active_color
+            elif status == "error":
+                # error：语义红描边 + × 图标（antd Steps status="error"）
+                context.draw_arc(circle_rect, 0, 360, error_color, active_width)
+                icon_color = error_color
             else:
                 context.draw_ellipse(circle_rect, fill_color=wait_fill)
                 icon_color = wait_text
@@ -437,6 +506,9 @@ class Steps(FocusableMixin, Component):
             elif status == "finished":
                 context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, check_width)
                 context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, check_width)
+            elif status == "error":
+                context.draw_line(cx - check_size, cy - check_size, cx + check_size, cy + check_size, error_color, check_width)
+                context.draw_line(cx + check_size, cy - check_size, cx - check_size, cy + check_size, error_color, check_width)
             else:
                 num_text = str(i + 1)
                 # 数字宽度按实测文本取 max(number_size)（两位数不裁剪，F-NAV-20）
@@ -446,7 +518,11 @@ class Steps(FocusableMixin, Component):
                 context.draw_text(num_text, num_rect, font_num, icon_color)
 
             # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
-            title_color = tokens["title_hover"] if i == hovered_step else tokens["title"]
+            title_color = (
+                error_color
+                if status == "error"
+                else (tokens["title_hover"] if i == hovered_step else tokens["title"])
+            )
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx - title_w / 2, cy + circle_r + title_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -496,6 +572,7 @@ class Steps(FocusableMixin, Component):
         wait_fill = tokens["wait_bg"]
         wait_text = tokens["wait_text"]
         pending_line = tokens["line"]
+        error_color = tokens["error_border"]
         # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
         hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
@@ -511,6 +588,9 @@ class Steps(FocusableMixin, Component):
             elif status == "active":
                 context.draw_arc(circle_rect, 0, 360, active_color, active_width)
                 icon_color = active_color
+            elif status == "error":
+                context.draw_arc(circle_rect, 0, 360, error_color, active_width)
+                icon_color = error_color
             else:
                 context.draw_ellipse(circle_rect, fill_color=wait_fill)
                 icon_color = wait_text
@@ -521,6 +601,9 @@ class Steps(FocusableMixin, Component):
             elif status == "finished":
                 context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, check_width)
                 context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, check_width)
+            elif status == "error":
+                context.draw_line(cx - check_size, cy - check_size, cx + check_size, cy + check_size, error_color, check_width)
+                context.draw_line(cx + check_size, cy - check_size, cx - check_size, cy + check_size, error_color, check_width)
             else:
                 num_text = str(i + 1)
                 # 数字宽度按实测文本取 max(number_size)（两位数不裁剪，F-NAV-20）
@@ -530,7 +613,11 @@ class Steps(FocusableMixin, Component):
                 context.draw_text(num_text, num_rect, font_num, icon_color)
 
             # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
-            title_color = tokens["title_hover"] if i == hovered_step else tokens["title"]
+            title_color = (
+                error_color
+                if status == "error"
+                else (tokens["title_hover"] if i == hovered_step else tokens["title"])
+            )
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx + circle_r + vertical_text_gap, cy - title_h / 2 - desc_gap, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)

@@ -205,8 +205,10 @@ class Spin(_LoadingBase):
         if not self.tip:
             return base
         gap = float(loading_metrics()["gap"])
-        width = base[0] + gap + len(self.tip) * (theme_manager.current_theme.font_size_base * 0.6)
-        return (width, max(base[1], float(theme_manager.current_theme.font_size_base)))
+        theme = theme_manager.current_theme
+        # tip 排版：12/400 + line_height_sm 20（GUIDE_design §4.4，避免 12 字号贴边）
+        width = base[0] + gap + len(self.tip) * (theme.font_size_sm * 0.6)
+        return (width, max(base[1], float(theme.line_height_sm)))
 
     def _render_spinner(self, context, center_x, center_y, display_size):
         """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""
@@ -237,13 +239,15 @@ class Spin(_LoadingBase):
             center_y = self.height / 2
             self._render_spinner(context, center_x, center_y, display_size)
             if self.tip:
-                font_size = theme_manager.current_theme.font_size_base
-                font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
+                theme = theme_manager.current_theme
+                font_size = theme.font_size_sm
+                font = Font(size=font_size, weight=theme.font_weight_normal)
                 gap = float(loading_metrics()["gap"])
-                _, text_h = context.measure_text(self.tip, font)
+                # 文本槽高度取 line_height_sm（20），字形在槽内垂直居中
+                text_h = float(theme.line_height_sm)
                 context.draw_text(
                     self.tip,
                     Rect(display_size + gap, (self.height - text_h) / 2, self.width - display_size - gap, text_h),
                     font,
-                    theme_manager.current_theme.text_secondary,
+                    theme.text_secondary,
                 )

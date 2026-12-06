@@ -20,7 +20,7 @@ from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Button, SizedBox, Table, TableColumn, Window
 from tiny_gui.ui._empty_state import EMPTY_DESCRIPTION
-from tiny_gui.ui._metrics import empty_metrics, table_metrics
+from tiny_gui.ui._metrics import empty_metrics, table_metrics, table_tokens
 from tiny_gui.ui.display.virtual_table.render.render_mixin import DEFAULT_EMPTY_NEXT_STEP
 from tiny_gui.ui.enums import TableCellType
 
@@ -138,8 +138,9 @@ def _surface_calls(ctx, table: Table) -> List[Dict]:
     ]
 
 
-def test_container_surface_not_drawn_by_default(headless_runner):
-    """默认 background_color=None：不绘制容器表面（视觉零变化）。"""
+def test_container_surface_drawn_by_default(headless_runner):
+    """默认 background_color=None：绘制 Table token ``bg`` 的圆角容器表面。"""
+    theme = theme_manager.current_theme
     table = Table(columns=_columns(), data_source=_rows())
     _runner, ctx, _window = _mount(headless_runner, table)
 
@@ -148,7 +149,9 @@ def test_container_surface_not_drawn_by_default(headless_runner):
         for call in _filled_rects(ctx)
         if call["rect"].width == table.width and call["rect"].height == table.height
     ]
-    assert full_size_filled == []
+    assert len(full_size_filled) == 1
+    assert full_size_filled[0]["fill"] == table_tokens(table.size)["bg"]
+    assert full_size_filled[0]["radius"] == float(theme.border_radius_lg)
     assert _surface_calls(ctx, table) == []
 
 

@@ -409,7 +409,16 @@ class Font:
 
     __final__ = True
 
-    __slots__ = ("family", "size", "weight", "italic", "underline", "strikeout", "fallback_families")
+    __slots__ = (
+        "family",
+        "size",
+        "weight",
+        "italic",
+        "underline",
+        "strikeout",
+        "tabular",
+        "fallback_families",
+    )
 
     family: str
     size: int
@@ -417,6 +426,8 @@ class Font:
     italic: bool
     underline: bool
     strikeout: bool
+    #: 等宽数字（tabular-nums）：数字纵向对比时位宽不跳动
+    tabular: bool
     fallback_families: tuple
 
     def __init__(
@@ -427,6 +438,7 @@ class Font:
         italic: bool = False,
         underline: bool = False,
         strikeout: bool = False,
+        tabular: bool = False,
         fallback_families: tuple = (),
     ):
         # None/空串 = 使用活动主题的默认字体族（由 theme 层在激活主题时写入）
@@ -436,6 +448,7 @@ class Font:
         object.__setattr__(self, "italic", italic)
         object.__setattr__(self, "underline", underline)
         object.__setattr__(self, "strikeout", strikeout)
+        object.__setattr__(self, "tabular", bool(tabular))
         object.__setattr__(self, "fallback_families", fallback_families)  # 字体回退链，为空时使用默认回退链
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -454,12 +467,22 @@ class Font:
             and self.italic == other.italic
             and self.underline == other.underline
             and self.strikeout == other.strikeout
+            and self.tabular == other.tabular
             and self.fallback_families == other.fallback_families
         )
 
     def __hash__(self):
         return hash(
-            (self.family, self.size, self.weight, self.italic, self.underline, self.strikeout, self.fallback_families)
+            (
+                self.family,
+                self.size,
+                self.weight,
+                self.italic,
+                self.underline,
+                self.strikeout,
+                self.tabular,
+                self.fallback_families,
+            )
         )
 
 

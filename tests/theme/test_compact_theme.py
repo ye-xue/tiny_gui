@@ -181,7 +181,7 @@ class TestCompactMetrics:
         }
         assert tooltip["font_size"] == 10
         assert popconfirm_metrics()["padding_v"] == 10
-        assert alert_metrics() == {"padding_v": 6, "padding_h": 10}
+        assert alert_metrics() == {"padding_v": 4, "padding_h": 8}
 
     def test_new_component_metrics(self, compact_theme):
         theme_manager.set_theme(compact_theme.name)

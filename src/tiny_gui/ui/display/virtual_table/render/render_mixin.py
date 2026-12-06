@@ -113,8 +113,9 @@ class VirtualTableRenderMixin:
     scroll_offset: float
 
     # ===== 容器表面（F-TB-12）=====
-    # 默认 None = 不绘制（视觉零变化）；只重绘、不参与布局 / 命中。
-    # 样式参数由组件构造器写入，render / 测试统一经 effective_border_radius 读取。
+    # 默认取 Table 组件 token ``bg`` 绘制圆角表面；显式 background_color 覆盖。
+    # 只重绘、不参与布局 / 命中。样式参数由组件构造器写入，render / 测试统一经
+    # effective_border_radius 读取。
     background_color: Optional[Color] = color_attr(default=None)
     border_radius: Optional[float] = reactive_attr(default=None, invalidates="repaint")
 
@@ -1384,15 +1385,44 @@ class VirtualTableRenderMixin:
     # ===== 渲染 =====
 
     def render(self: "VirtualTableHost", context: IGraphicsContext):
-        # F-TB-12：容器表面。显式 background_color 时在行内容之前绘制圆角底
-        # （默认 None 不绘制 → 视觉零变化）；不改变布局 / 命中。
-        background_color = getattr(self, "background_color", None)
-        if background_color is not None:
-            context.draw_rectangle(
-                Rect(0.0, 0.0, self.width, self.height),
-                fill_color=background_color,
-                radius=float(getattr(self, "effective_border_radius", 0.0)),
-            )
+        # 容器表面：默认取 Table 组件 token ``bg``（bg_container）并绘制 8 圆角，
+        # 显式 ``background_color`` 覆盖；与 ``bordered`` 外框同圆角（§2.4 / §5#9）。
+        radius = float(getattr(self, "effective_border_radius", 0.0))
+        surface = getattr(self, "background_color", None)
+        if surface is None:
+            surface = self._tokens()["bg"]
+        surface_rect = Rect(0.0, 0.0, self.width, self.height)
+        context.draw_rectangle(surface_rect, fill_color=surface, radius=radius)
+
+        # 表头 / 行 / 表尾 / 空态统一裁剪到圆角表面内（避免方角填充盖住表面圆角）；
+        # 边框与滚动条在裁剪之外绘制，保持贴边完整。
+        context.save_clip()
+        path = None
+        if radius > 0 and hasattr(context, "create_path"):
+            path = context.create_path()
+            path.add_rect(surface_rect, radius)
+            context.clip_path(path)
+        try:
+            col_widths = self._render_surface_content(context)
+        finally:
+            if path is not None:
+                path.dispose()
+            context.restore_clip()
+
+        # 4. 边框（圆角与表面同源；bordered=False 时不绘制）
+        if self._border:
+            self._render_borders(context, col_widths)
+
+        # 5. 垂直滚动条（内容不超过视口时不显示）
+        if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
+            self.scrollbar.paint(context)
+
+        # 6. 水平滚动条
+        if self._h_scrollbar and self._h_scrollbar.visible and self._h_max_scroll > 0:
+            self._h_scrollbar.paint(context)
+
+    def _render_surface_content(self: "VirtualTableHost", context: IGraphicsContext) -> List[float]:
+        """圆角表面内的内容：表头 / 数据行 / 状态 / 表尾 / 展开详情；返回列宽。"""
         # disabled 只禁交互：进入禁用态时清理残留的 hover 行高亮（F-TB-07）。
         # 仅清交互锚点，不触碰选中 / 斑马纹等语义底色（AGENTS §6）。
         if self.disabled and (self._hovered_row != -1 or self._hovered_col != -1):
@@ -1450,22 +1480,11 @@ class VirtualTableRenderMixin:
         if self._summary_config:
             self._render_summary(context, col_widths, offset_x=-h_offset)
 
-        # 4. 边框
-        if self._border:
-            self._render_borders(context, col_widths)
-
-        # 5. 垂直滚动条（内容不超过视口时不显示）
-        if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
-            self.scrollbar.paint(context)
-
-        # 6. 水平滚动条
-        if self._h_scrollbar and self._h_scrollbar.visible and self._h_max_scroll > 0:
-            self._h_scrollbar.paint(context)
-
-        # 6.1 展开行详情 + 展开指示三角（状态视图激活时被覆盖，不再绘制）
+        # 3.1 展开行详情 + 展开指示三角（状态视图激活时被覆盖，不再绘制）
         if self._state_view is None:
             self._render_expand_details(context)
             self._render_expand_carets(context)
+        return col_widths
 
     def _render_summary(self: "VirtualTableHost", context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""
@@ -2360,12 +2379,13 @@ class VirtualTableRenderMixin:
         """渲染边框"""
         border_color = self._tokens()["border"]
 
-        # 外边框
+        # 外边框（与容器表面同圆角；直角表面时保持直角）
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=None,
             border_color=border_color,
             border_width=theme_manager.current_theme.line_width,
+            radius=float(getattr(self, "effective_border_radius", 0.0)),
         )
 
         # 表头分隔线

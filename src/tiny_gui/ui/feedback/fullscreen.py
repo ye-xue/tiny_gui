@@ -65,6 +65,7 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         active=False,
         close_on_esc: bool = True,
         background_color: Optional[ColorLike] = None,
+        content_max_width: Optional[float] = None,
         on_enter: Optional[Callable] = None,
         on_exit: Optional[Callable] = None,
         **kwargs,
@@ -75,12 +76,16 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
             active: 是否激活全屏（支持 Signal/Memo getter）
             close_on_esc: 是否支持 ESC 键退出全屏
             background_color: 全屏背景色，None 时使用主题 bg_layout
+            content_max_width: 文本 / 表单类内容限宽（如 960）；None = 内容铺满。
+                视频 / 画布保持铺满，不传即可（GUIDE_design §4.6）
             on_enter: 进入全屏时的回调
             on_exit: 退出全屏时的回调
         """
         # 唯一例外（§11）：基类 Component.__init__ 的 kwargs 循环会在 super() 期间
         # 触发 visible setter（代理到 active，读取 self._active），故必须前置初始化
         self._active = False
+        # 内容限宽（None = 铺满）；layout 在挂载前也可能被调用，必须前置初始化
+        self._content_max_width: Optional[float] = None
         # 退出件：kwargs 循环可经 visible → active setter 提前读写
         self._close_button: Optional[Icon] = None
         # 内联路径（enter() 时尚未采用到 fullscreen 层）的焦点归还目标
@@ -115,7 +120,21 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
         # property 参数 — descriptor / 包装 setter 自动处理响应式绑定
         self.background_color = background_color  # type: ignore[assignment]
+        self.content_max_width = content_max_width
         self.active = active
+
+    @property
+    def content_max_width(self) -> Optional[float]:
+        """文本 / 表单内容的限宽（None = 铺满）；视频 / 画布不要设置。"""
+        return self._content_max_width
+
+    @content_max_width.setter
+    def content_max_width(self, value: Optional[float]):
+        converted = None if value is None else max(0.0, float(value))
+        if getattr(self, "_content_max_width", None) == converted:
+            return
+        self._content_max_width = converted
+        self.request_layout()
 
     @property
     def active(self) -> bool:
@@ -367,9 +386,13 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
         self.height = constraints.max_height
 
         if self._child and self._child in self._children:
-            child_constraints = BoxConstraints.tight(self.width, self.height)
+            max_w = self.width
+            if self._content_max_width is not None:
+                max_w = min(self.width, self._content_max_width)
+            child_constraints = BoxConstraints.tight(max_w, self.height)
             child_w, child_h = self._child.layout(child_constraints)
-            self._child.set_bounds_internal(0, 0, child_w, child_h)
+            # 限宽内容水平居中；未限宽时与原行为一致（x=0）
+            self._child.set_bounds_internal((self.width - child_w) / 2.0, 0, child_w, child_h)
 
         button = self._close_button
         if button is not None and button.visible:

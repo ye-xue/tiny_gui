@@ -54,7 +54,16 @@ _measure_cache = LruCache(max_size=_MEASURE_CACHE_MAX)
 
 def _make_measure_key(text: str, font: Font) -> tuple:
     """生成文本测量缓存 key"""
-    return (text, font.family, font.size, font.weight, font.italic, font.underline, font.strikeout)
+    return (
+        text,
+        font.family,
+        font.size,
+        font.weight,
+        font.italic,
+        font.underline,
+        font.strikeout,
+        font.tabular,
+    )
 
 
 # ==================== Windows DLL加载 ====================
@@ -440,6 +449,19 @@ class DWRITE_TEXT_RANGE(Structure):
     ]
 
 
+#: OpenType feature tag：等宽数字（``'t' | 'n'<<8 | 'u'<<16 | 'm'<<24``）
+DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES = 0x6D756E74
+
+
+class DWRITE_FONT_FEATURE(Structure):
+    """DWrite 字体特性（IDWriteTypography.AddFontFeature 入参）"""
+
+    _fields_ = [
+        ("nameTag", c_uint),
+        ("parameter", c_uint),
+    ]
+
+
 class DWRITE_LINE_METRICS(Structure):
     _fields_ = [
         ("length", c_uint),
@@ -732,6 +754,11 @@ class VTable:
         GetMetrics = 60
         GetOverhangMetrics = 61
         GetClusterMetrics = 62
+
+    class IDWriteTypography:
+        AddFontFeature = 3
+        GetFontFeature = 4
+        GetFontFeatureCount = 5
 
     class IWICImagingFactory:
         CreateDecoderFromFilename = 3
@@ -1228,6 +1255,39 @@ def dw_text_layout_set_strikethrough(layout, enabled: bool, start: int, length: 
         text_range,
     )
     return hr
+
+
+def dw_factory_create_typography(factory, out, /):
+    """创建 ``IDWriteTypography``（字体特性容器）。"""
+    return _call_com(
+        factory,
+        VTable.IDWriteFactory.CreateTypography,
+        [c_void_p, POINTER(c_void_p)],
+        byref(out),
+    )
+
+
+def dw_typography_add_font_feature(typography, name_tag: int, parameter: int = 1, /):
+    """向 ``IDWriteTypography`` 追加一个 OpenType 字体特性。"""
+    feature = DWRITE_FONT_FEATURE(name_tag, parameter)
+    return _call_com(
+        typography,
+        VTable.IDWriteTypography.AddFontFeature,
+        [c_void_p, DWRITE_FONT_FEATURE],
+        feature,
+    )
+
+
+def dw_text_layout_set_typography(layout, typography, start: int, length: int, /):
+    """把字体特性应用到文本区间（用于 tabular-nums）。"""
+    text_range = DWRITE_TEXT_RANGE(start, length)
+    return _call_com(
+        layout,
+        VTable.IDWriteTextLayout.SetTypography,
+        [c_void_p, c_void_p, DWRITE_TEXT_RANGE],
+        typography,
+        text_range,
+    )
 
 
 # ==================== WIC（Windows Imaging Component）绑定 ====================

@@ -215,7 +215,7 @@ def test_mono_applies_to_write_lines(headless_runner):
 # ==================== F-CON-11 · 滚动条外扩热区 ====================
 
 
-def test_scrollbar_hit_rect_expands_visual_width_to_at_least_12(headless_runner):
+def test_scrollbar_hit_rect_expands_visual_width_to_at_least_24(headless_runner):
     console = Console()
     window, runner = _mount(headless_runner, console)
     _fill(console, runner)
@@ -223,7 +223,7 @@ def test_scrollbar_hit_rect_expands_visual_width_to_at_least_12(headless_runner)
     assert scrollbar is not None
 
     hit_x, hit_y, hit_w, hit_h = console._scrollbar_hit_rect()
-    assert hit_w >= 12.0
+    assert hit_w >= 24.0
     assert hit_h == scrollbar.height
     assert hit_x <= scrollbar.offset_x
     assert hit_x + hit_w >= scrollbar.offset_x + scrollbar.width
@@ -252,14 +252,15 @@ def test_scrollbar_expanded_band_drags_thumb(headless_runner):
     assert 0 <= press_x < int(scrollbar.offset_x)
 
     runner.dispatch_mouse(EventType.MOUSE_DOWN, press_x, press_y)
-    assert console._scrollbar_hit_dragging is True
-    assert window.focus_manager.get_mouse_capture() is console
+    # 外扩带由 Scrollbar 自身接管（命中区 ≥24，视觉轨道仍 8）
+    assert scrollbar.is_dragging is True
+    assert window.focus_manager.get_mouse_capture() is scrollbar
 
     runner.move_mouse(press_x, press_y + 12)
     assert console.scroll_offset != before
 
     runner.dispatch_mouse(EventType.MOUSE_UP, press_x, press_y + 12)
-    assert console._scrollbar_hit_dragging is False
+    assert scrollbar.is_dragging is False
     assert window.focus_manager.get_mouse_capture() is None
 
 
@@ -274,8 +275,8 @@ def test_scrollbar_expanded_band_click_does_not_start_text_selection(headless_ru
     press_y = int(scrollbar.offset_y + scrollbar.thumb_rect.y + scrollbar.thumb_rect.height / 2)
     runner.dispatch_mouse(EventType.MOUSE_DOWN, press_x, press_y)
 
-    # 外扩带按下已接管：进入滚动条拖动态，且同一次按下不开始文本选择
-    assert console._scrollbar_hit_dragging is True
+    # 外扩带按下已由 Scrollbar 接管：进入拖动态，且同一次按下不开始文本选择
+    assert scrollbar.is_dragging is True
     assert console._is_dragging is False
     assert console.selection_start == -1
     assert console.has_selection() is False

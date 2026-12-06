@@ -8,6 +8,7 @@ from typing import Callable, Optional, Union, cast
 from ...core import Color, Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...platform.rendering import IGraphicsContext
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import resolve_component_tokens, scrollbar_metrics
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
@@ -469,14 +470,30 @@ class Scrollbar(Component):
             radius=self.radius,
         )
 
+    def find_component_at(self, x: float, y: float):
+        """命中区外扩到 ≥24（视觉轨道 / 滑块保持 6–8，AGENTS §18）。
+
+        滚动条是贴边 overlay：可视区域窄，但悬停 / 拖动需要一个可用的热区；
+        禁用或 NEVER 模式直接放行给内容（disabled 只禁自身交互，不吞事件）。
+        """
+        if not self.visible or self.disabled or self.mode == ScrollbarMode.NEVER:
+            return None
+        if self.width <= 0 or self.height <= 0:
+            return None
+        if contains_hit(expand_hit_rect(0.0, 0.0, float(self.width), float(self.height)), x, y):
+            return self
+        return None
+
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:
-        return (
-            self.thumb_rect.x <= local_x < self.thumb_rect.x + self.thumb_rect.width
-            and self.thumb_rect.y <= local_y < self.thumb_rect.y + self.thumb_rect.height
+        thumb = self.thumb_rect
+        return contains_hit(
+            expand_hit_rect(thumb.x, thumb.y, thumb.width, thumb.height), local_x, local_y
         )
 
     def _hit_test_track(self, local_x: float, local_y: float) -> bool:
-        return 0 <= local_x < self.width and 0 <= local_y < self.height
+        return contains_hit(
+            expand_hit_rect(0.0, 0.0, float(self.width), float(self.height)), local_x, local_y
+        )
 
     def _on_mouse_down(self, event):
         from ...core.events import MouseInputEvent
@@ -494,7 +511,8 @@ class Scrollbar(Component):
         if getattr(event.mouse, "button", "left") != "left":
             return
         if not self.is_dragging:
-            if not self.hit_test(event.mouse.x, event.mouse.y):
+            # 命中判定走外扩热区（视觉 6–8、命中 ≥24），不能用布局矩形 hit_test
+            if not self._hit_test_track(event.local_x, event.local_y):
                 if self.track_hovered:
                     self.track_hovered = False
                     self.request_repaint()

@@ -51,10 +51,10 @@ _STEPS_BASELINE = {
     "preferred_height": 60,
     "circle_radius": 16,
     "circle_gap": 4,
-    "title_gap": 6,
+    "title_gap": 4,
     "desc_gap": 2,
     "line_gap": 4,
-    "vertical_text_gap": 10,
+    "vertical_text_gap": 8,
     "vertical_width": 200,
     "check_size": 4,
     "number_size": 8,
@@ -192,13 +192,14 @@ class TestCompactSteps:
             "step_width",
             "preferred_height",
             "circle_gap",
-            "title_gap",
             "line_gap",
-            "vertical_text_gap",
             "vertical_width",
             "icon_slot",
         ):
             assert metrics[key] < _STEPS_BASELINE[key], key
+        # title_gap / vertical_text_gap 非 compact 基线已收到 4 / 8（网格下限），compact 保持同值
+        assert metrics["title_gap"] == _STEPS_BASELINE["title_gap"] == 4
+        assert metrics["vertical_text_gap"] == _STEPS_BASELINE["vertical_text_gap"] == 8
         for key in (
             "step_height",
             "step_width",

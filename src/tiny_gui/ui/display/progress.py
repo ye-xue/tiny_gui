@@ -11,7 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._color import ColorLike
-from .._metrics import progress_metrics, resolve_component_tokens
+from .._metrics import progress_info_font_size, progress_metrics, resolve_component_tokens
 from .._semantic_colors import resolve_color
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
@@ -196,6 +196,18 @@ class Progress(Component):
         if self.circle_size is not None:
             return int(self.circle_size)
         return progress_metrics(self.size)["circle_size"]
+
+    @property
+    def effective_info_font_size(self) -> int:
+        """环形 / 仪表盘信息字号：显式值优先，否则按圆环尺寸派生并夹到字阶 token。
+
+        antd 环内百分比随半径放大，但必须落在 10/12/14/16/18/24 字阶内；
+        ``size // 5`` 在 160 大档会得到 32，既超 24 上限也不是字阶值
+        （GUIDE_design §2.2 P2）。派生规则统一在 ``_metrics.progress_info_font_size``。
+        """
+        if self.font_size is not None:
+            return int(self.font_size)
+        return progress_info_font_size(self.effective_circle_size)
 
     @property
     def effective_font_size(self) -> int:
@@ -459,13 +471,14 @@ class Progress(Component):
 
         if self.show_info and not self.indeterminate:
             pct_text = self._info_text()
-            font = Font(size=max(10, size // 5), weight=theme_manager.current_theme.font_weight_strong)
+            font_size = self.effective_info_font_size
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_strong)
             text_color = resolve_component_tokens("Progress", self.size)["text"]
 
             tw, th = (
                 context.measure_text(pct_text, font)
                 if hasattr(context, "measure_text")
-                else (len(pct_text) * 8, size // 5)
+                else (len(pct_text) * 8, font_size)
             )
             text_x = cx - tw / 2
             text_y = cy - th / 2
@@ -493,12 +506,13 @@ class Progress(Component):
 
         if self.show_info and not self.indeterminate:
             pct_text = self._info_text()
-            font = Font(size=max(10, size // 5), weight=theme_manager.current_theme.font_weight_strong)
+            font_size = self.effective_info_font_size
+            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_strong)
             text_color = resolve_component_tokens("Progress", self.size)["text"]
             tw, th = (
                 context.measure_text(pct_text, font)
                 if hasattr(context, "measure_text")
-                else (len(pct_text) * 8, size // 5)
+                else (len(pct_text) * 8, font_size)
             )
             text_rect = Rect(cx - tw / 2, cy - th / 2, tw, th)
             context.draw_text(pct_text, text_rect, font, text_color)
