@@ -73,7 +73,7 @@
 | Chart | 可视化 + 数据展示 | 准确/有效/清晰/美、图表类型选择、标题/轴/图例/提示、空态 |
 | Console | 字体（代码/终端）+ 数据展示 + 反馈 | 12/20 等宽排版、行距、滚动、选择复制、空态 |
 | PerformanceOverlay | 浮层阴影 + 数据展示 + Tooltip 层 | `bg_elevated`、次级阴影、紧凑数据、不抢焦点 |
-| Spin / SimpleLoading / DotLoading | 反馈（加载）+ Spin | 2s 阈值、`primary`、保持尺寸、reduced 静态 |
+| Spin / SimpleLoading / DotLoading | 反馈（加载）+ Spin | 2s 阈值、`primary`、保持尺寸、`off` 静态（`reduced` 仍转） |
 | ModalMask | Modal 的 mask + 浮层层级 | `bg_mask` 0.45、居中、fade 0.3s、点击策略 |
 | Fullscreen | 表面 + 浮层层级（antd 无对应） | `bg_layout`、ESC/可见退出、fade 0.2s |
 | Icon / Svg | 图标规范 | 24 网格、单色继承、12/14/16/20/24、光学对齐 |
@@ -401,7 +401,9 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
   或自建 easing。
 - 连续动画（loading）只改绘制期属性，每帧 `request_repaint()`；显隐/让位不做
   `request_layout()`（ADR 0008）。
-- reduced/off：直接终值、静态帧、零帧循环；不要只把时长设 0 却仍注册动画。
+- reduced：装饰动效直接落终值、零帧循环，**但状态反馈循环（loading / Progress
+  indeterminate / Skeleton）继续播放**——停转会让用户分不清"加载中"与"卡死"；
+  `off` 档才连它们一并停止（静态帧、零注册）。不要只把时长设 0 却仍注册动画。
 
 ### 3.8 可访问性与命中
 
@@ -420,7 +422,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 宽度 1366 / 1440 / 1920 | 不横向滚动；图例/标签可读 |
 | 空 / 加载 / 错误 / 长文本 | 四态都有设计 |
 | 键盘 / 鼠标 | 焦点可见、Tab 顺序合理、命中足够 |
-| reduced-motion | 无动画、无帧循环、终值正确 |
+| reduced-motion | 装饰动效零帧循环、终值正确；状态指示器在 `off` 下静态 |
 
 ---
 
@@ -572,7 +574,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
   antd 遮罩强度；不按业务状态换色。
 - **文案**：`tip` 用 `12/400 text_secondary`，与指示器垂直居中；文案不换行溢出。
 - **行为**：加载中锁交互、保持原尺寸；长任务提供取消/进度；完成后立即移除占位。
-- **动效**：连续循环合法；reduced/off 时静态显示；隐藏时暂停（`_LoadingBase` 协议）。
+- **动效**：连续循环合法；`reduced` 仍旋转（状态反馈）、`off` 静态显示；隐藏时暂停（`_LoadingBase` 协议）。
 
 **现状锚点**
 
@@ -588,7 +590,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 优先级 | 建议 | 说明 |
 |:---|:---|:---|
 | P1 | 明示 2s 阈值 | 文档/示例建议 `delay=2.0` 用于页面级加载；按钮内加载可立即显示 |
-| P1 | reduced/off 静态验收 | 确认三件套在 `motion=off` 下不注册动画、不占帧 |
+| P1 | `off` 档静态验收 | 确认三件套在 `motion=off` 下不注册动画、不占帧（`reduced` 仍旋转） |
 | P2 | tip 排版 | 用 `line_height_sm` 20，避免 12 字号贴边 |
 | P2 | 尺寸档规范化 | 组件文档写清 16/20/24；不要出现 13/18 等一次性尺寸 |
 
@@ -866,7 +868,7 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P1 | Console | 无空态 | 「暂无日志」+ 说明 | 新增 |
 | P1 ✅ | Console | 注册焦点但无视觉；disabled 未闸门选择/复制 —— **已修复**（焦点环 + disabled 交互闸门） | 焦点外环；disabled 停交互 | 是 |
 | P1 ✅ | PerformanceOverlay | 关闭命中 20 < 24；阴影 offset/blur 未走主题 —— **已修复**（命中 ≥24 + secondary 成组阴影） | slack 6 或视觉 16；用 `shadow_secondary_*` | 是（热区） |
-| P1 ⚠️ | Loading | 2s 阈值/降级未在文档固化 —— 行为已接入 reduced/off；文档建议补充 | 文档 + 示例；reduced 验收 | 否 |
+| P1 ✅ | Loading | 2s 阈值/降级 —— **已口径化**：`reduced` 仍旋转（状态反馈）、`off` 静态零注册；文档与测试同步 | 文档 + 示例；`off` 验收 | 否 |
 | P1 ✅ | Fullscreen | 无可见退出 affordance —— **已修复**（角落退出按钮 + ESC + 焦点归还） | 角落退出按钮 + ESC | 是 |
 | P1 ✅ | 全局 | 自研组件 focus 可见性不统一 —— **已修复**（`ui/_focus_ring.py` 统一 1px + 2px 外环） | 统一 1px+2px 外环（参考 `_picker_base.py:1023-1040`） | 是 |
 | P1 ✅ | 全局 | disabled 未接入 Chart/Console/Icon/Scrollbar —— **已修复**（Chart/Console/Scrollbar/Splitter/ListView/GridView/Segmented/Icon 交互闸门，静态语义色不灰化） | disabled 时停 hover/选择/拖拽，保留静态展示 | 是（行为） |

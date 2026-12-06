@@ -30,6 +30,7 @@ from ...platform import IRootHost
 from ...platform.system import ActivationReason, TrayMenuItem
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
+from ..motion import refresh_system_motion_preference
 from ..overlay import OverlayHandle, OverlayHost, OverlayPlacement
 from ..services.base import WindowServices
 from ..services.context_menu import ContextMenuService
@@ -617,6 +618,13 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         )
         if self._initial_x is not None and self._initial_y is not None:
             platform_window.set_position(self._initial_x, self._initial_y)
+
+        # 动效档位确定性（AGENTS §8）：系统「减少动态效果」偏好必须在**挂载组件树
+        # 之前**读取。惰性读取会在 platform system 初始化前后给出不同答案，导致同一
+        # 窗口内先挂载的循环动画按 full 注册、后启动的按 reduced 拒绝注册——症状是
+        # "其它 loading 在转、点击后才启动的那个不转"（demo_loading 第 5 节）。
+        # 提前固化后，整棵树在同一帧内看到同一个档位。
+        refresh_system_motion_preference()
 
         try:
             # 公开接入点：绑定平台窗口 + 注册根组件/事件 + 挂载组件树

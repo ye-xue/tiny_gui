@@ -169,19 +169,17 @@ UI 更新必须在主线程（`set_scheduler()`）。**严禁定时任务借用�
 
 **禁止**：`time.time()` / `time.monotonic()` 手工插值；`set_interval(cb, 16)` 当帧循环；`threading.Timer` / 自建线程做 UI 定时；自建 easing / lerp（用 `Curves` / `Tween` / `ColorTween`）。`time.*` 仅允许用于性能统计与平台输入时序守卫（如 IME）。
 
-**动效策略与令牌统一走 `ui/motion.py`**（`should_animate()` / `motion_duration()` / `motion_curve()` / `MotionValue`），浮层显隐动效统一用 `ui/overlay/_motion.py` 的 `OverlayMotion`；禁止逐组件自建动效开关或在构造器快照时长。
-
-> 六类能力的模块 / 接入方式对照表见 [GUIDE_animation.md](docs/GUIDE_animation.md) §7。
+**动效策略与令牌统一走 `ui/motion.py`**（`should_animate` / `should_animate_status` / `motion_duration` / `motion_curve` / `MotionValue`），浮层显隐用 `ui/overlay/_motion.py`；禁止自建动效开关或快照时长。**装饰动效判 `should_animate()`（`reduced` 停），状态循环（loading / Progress / Skeleton）判 `should_animate_status()`（仅 `off` 停）；偏好须挂载前读取**（GUIDE_animation §8.1）。
 
 #### 8.5 直接 Animatable 的逐帧失效义务
 
 **直接实现 `Animatable`（注册到 `AnimationManager`）的组件，必须在 `on_animation_frame`（或 controller listener）中对本帧变化的可视区域调用 `request_repaint()`。**
 
-分层渲染（DComp）下绘制完全由脏标记驱动：`paint_layers` 经 `should_paint_layer` 跳过干净视觉组，脏标记只能由 `request_repaint()` / `request_layout()` 上报（`mark_layer_dirty`）。只改内部状态不逐帧失效 → 帧循环空转、所在层永不重绘、视觉冻结（历史症状：`demo_loading` 指示器仅在滚动 ListView 时转动）。
+分层渲染下绘制由脏标记驱动：`paint_layers` 经 `should_paint_layer` 跳过干净视觉组，脏标记只能由 `request_repaint()` / `request_layout()` 上报（`mark_layer_dirty`）。只改内部状态不逐帧失效 → 帧循环空转、所在层永不重绘（历史症状：`demo_loading` 仅滚动时转动）。
 
-- **无需额外处理**：单层 / headless 走整窗重绘；setter 驱动的动画（`AnimatedProps` / `Collapse`）由子组件失效。
-- **暂停协议（白名单）**：只有"恢复可见后可继续播放"的循环动画（`_LoadingBase`）实现 `Animatable.is_animation_paused()`；依赖 `on_end` 清理的退场动画**不得**实现。
-- **收尾帧**：淡出最后一帧虽已 `visible=False`，`paint_layers` 仍对「隐藏但 `should_paint_layer` 为真」的浮层组绘制一次（清空表面、避免残影）。
+- **无需额外处理**：单层 / headless 整窗重绘；setter 驱动的动画（`AnimatedProps` / `Collapse`）由子组件失效。
+- **暂停协议（白名单）**：只有"恢复可见后可续播"的循环动画（`_LoadingBase`）实现 `Animatable.is_animation_paused()`；依赖 `on_end` 清理的退场动画**不得**实现。
+- **收尾帧**：淡出最后一帧虽已 `visible=False`，`paint_layers` 仍对「隐藏但 `should_paint_layer` 为真」的浮层组绘制一次（清空表面）。
 
 > 机制与已接入清单见 [GUIDE_animation.md](docs/GUIDE_animation.md) §5。
 

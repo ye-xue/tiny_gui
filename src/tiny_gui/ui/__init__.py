@@ -239,6 +239,7 @@ from .motion import (
     refresh_system_motion_preference,
     set_motion_tier,
     should_animate,
+    should_animate_status,
 )
 from .navigation import (
     Breadcrumb,
@@ -509,6 +510,7 @@ __all__ = [
     "motion_tier",
     "set_motion_tier",
     "should_animate",
+    "should_animate_status",
     "motion_duration",
     "motion_curve",
     "lerp_color",

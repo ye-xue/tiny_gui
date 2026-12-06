@@ -98,14 +98,24 @@ def _current_theme():
 
 
 def _read_system_reduced_motion() -> bool:
-    """读取系统「减少动态效果」偏好（只读已初始化的 system，不触发后端解析）。"""
+    """读取系统「减少动态效果」偏好（惰性解析已初始化的 system）。
+
+    **确定性契约**：同一棵树上的动画启动点必须看到同一个档位。惰性读取会在
+    platform system 初始化前后给出不同答案（初始化前 False → ``full``，之后
+    True → ``reduced``），导致"先挂载的 loading 在转、后启动的不转"（历史 bug：
+    demo_loading 第 5 节）。因此 ``App.run()`` / ``Window.open()`` 必须在
+    **挂载组件树之前**调用 :func:`refresh_system_motion_preference` 固化缓存。
+
+    缓存为空时仍惰性读取（单元测试 / 无 App 直接 mount 的路径），但启动期读取
+    应视为默认路径。
+    """
     global _system_reduced_motion
     if _system_reduced_motion is not None:
         return _system_reduced_motion
     system = try_get_system()
     if system is None:
         # 平台 system 尚未初始化：不为了一个偏好查询拉起后端（窗口 / 托盘 / COM）。
-        # 应用可在启动期调用 refresh_system_motion_preference() 主动取值。
+        # 调用方（App.run / Window.open）应已提前 refresh 固化。
         return False
     try:
         value = bool(system.theme.is_reduced_motion())
@@ -197,12 +207,36 @@ def motion_tier() -> MotionTier:
 
 
 def should_animate() -> bool:
-    """当前是否应播放动画（``full`` 档位）。
+    """当前是否应播放**装饰性**动效（过渡 / 入场 / 离场 / 装饰循环）。
 
-    所有动画启动点统一先判本函数：False 时直接跳变终值并触发完成回调
+    所有*装饰*动效启动点统一先判本函数：False 时直接跳变终值并触发完成回调
     （终值落位），不得注册 controller。
+
+    **不确定态加载指示器不属于装饰动效**，应改用 :func:`should_animate_status`
+    ——理由见该函数文档（antd v6 / Flutter 基线）。
     """
     return motion_tier() is MotionTier.FULL
+
+
+def should_animate_status() -> bool:
+    """当前是否应播放**状态反馈类**循环动效（不确定态加载指示器）。
+
+    与 :func:`should_animate` 的区别只在 ``reduced`` 档位：本函数在 ``reduced``
+    下仍返回 True，仅在 ``off`` 下返回 False。
+
+    为什么 ``reduced`` 不冻结加载指示器（主流基线）：
+
+    - **antd v6**（本仓对齐基准）的 ``genNoMotionStyle`` 只接入 Button / Switch /
+      Checkbox，**Spin / Skeleton / Progress 未接入**，`prefers-reduced-motion`
+      下仍保留 `antRotate` 循环（components/spin/style/index.ts）；
+    - **Flutter** 的 ``AnimationBehavior.preserve`` 是**重复动画的默认值**，文档
+      明确理由是"避免它们在屏幕上快速闪烁"；
+    - **WCAG / MDN** ``prefers-reduced-motion`` 的意图是消除 **non-essential**
+      motion；不确定态指示器是"正在加载还是已卡死"的唯一反馈，属必要信息。
+
+    停转会让用户无法区分"加载中"与"无响应"，代价高于旋转动效本身。
+    """
+    return motion_tier() is not MotionTier.OFF
 
 
 def should_register_animations() -> bool:
@@ -488,6 +522,7 @@ __all__ = [
     "refresh_system_motion_preference",
     "reset_motion_state",
     "should_animate",
+    "should_animate_status",
     "should_register_animations",
     "motion_duration",
     "motion_curve",

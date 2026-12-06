@@ -60,9 +60,18 @@ Menu(items=..., mode="inline")     # 内联展开（保持原行为）
 ```python
 from tiny_gui.ui import MotionTier, set_motion_tier
 
-set_motion_tier(MotionTier.OFF)      # 进程内全局关闭
+set_motion_tier(MotionTier.OFF)      # 进程内全局关闭（含加载指示器）
 set_motion_tier(MotionTier.REDUCED)  # 降级：关闭过渡 / 入场 / 离场与装饰循环
 ```
+
+**`reduced` 与 `off` 的区别**：`reduced` 只关闭**装饰动效**（过渡 / 入场 / 离场 /
+波纹），**不确定态加载指示器（loading 三件套 / Progress indeterminate / Skeleton）
+继续播放**——停转会让用户分不清"加载中"与"卡死"，这也是 antd v6（Spin 未接入
+`genNoMotionStyle`）与 Flutter（`AnimationBehavior.preserve`）的做法。需要连指示器
+一起停（低端机 / 远程桌面 / 测试）请用 `off`。
+
+对应的判定入口：装饰动效用 `should_animate()`，状态反馈循环用
+`should_animate_status()`（后者仅在 `off` 返回 False）。
 
 也可在启动前设置环境变量 `TINY_GUI_MOTION=off`（或 `reduced`），或用
 `SeedTokens(motion=False)` 让主题默认降级为 `reduced`。详见

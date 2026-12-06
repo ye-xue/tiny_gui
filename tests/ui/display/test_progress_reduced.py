@@ -1,4 +1,9 @@
-"""动效关闭时 Progress 静态化（审计 §9.2 reduced / off 档位）。"""
+"""Progress 动效档位语义（审计 §9.2 reduced / off 档位）。
+
+- ``reduced``：不确定态**继续循环**（状态反馈，非装饰动效；antd v6 Progress
+  未接入 ``genNoMotionStyle``）；确定态 percent 过渡落终值；
+- ``off``：不确定态静态指示块、零注册。
+"""
 
 import pytest
 
@@ -20,9 +25,8 @@ def _mount(headless_runner, child):
     return win, runner
 
 
-@pytest.mark.parametrize("tier", ["reduced", "off"])
-def test_indeterminate_progress_static_when_motion_disabled(headless_runner, tier):
-    set_motion_tier(tier)
+def test_indeterminate_progress_static_when_motion_off(headless_runner):
+    set_motion_tier("off")
     progress = Progress(indeterminate=True)
     win, runner = _mount(headless_runner, progress)
     assert progress.is_animation_active() is False
@@ -31,6 +35,15 @@ def test_indeterminate_progress_static_when_motion_disabled(headless_runner, tie
     # 静态指示块仍然绘制（不确定态可见）
     ctx = runner.pump_frame()
     assert ctx.method_count("draw_rectangle") > 0
+
+
+def test_indeterminate_progress_keeps_spinning_under_reduced(headless_runner):
+    """reduced：不确定态继续循环（用户仍需看到"仍在进行"）。"""
+    set_motion_tier("reduced")
+    progress = Progress(indeterminate=True)
+    win, runner = _mount(headless_runner, progress)
+    assert progress.is_animation_active() is True
+    assert win.animation_manager.has_active_animations() is True
 
 
 def test_indeterminate_progress_animates_when_full(headless_runner):

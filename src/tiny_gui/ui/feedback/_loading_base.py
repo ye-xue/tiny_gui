@@ -26,7 +26,7 @@ from .._color import ColorLike
 from .._metrics import resolve_component_tokens
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
-from ..motion import should_animate
+from ..motion import should_animate_status
 
 
 class _LoadingBase(Component, Animatable):
@@ -181,9 +181,11 @@ class _LoadingBase(Component, Animatable):
     def _start_animation(self):
         if self._animation_active:
             return
-        if not should_animate():
-            # 动效关闭（reduced / off，审计 §9.2）：loading 显示**静态指示器**，
-            # 不注册帧循环（零渲染帧 / 省电）；恢复 full 不自动补播。
+        if not should_animate_status():
+            # 动效完全关闭（off 档位）：loading 显示**静态指示器**，不注册帧循环
+            # （零渲染帧 / 省电）；恢复 full 不自动补播。
+            # reduced 档位仍保留旋转（should_animate_status）：不确定态指示器是
+            # 状态反馈，非装饰动效（对齐 antd v6 Spin / Flutter preserve）。
             return
         window = self.get_root_window()
         animation_manager = getattr(window, "animation_manager", None)
@@ -204,6 +206,21 @@ class _LoadingBase(Component, Animatable):
         # 不得混入 visible：AnimationManager 会剪除 is_animation_active() 为假的项，
         # 隐藏一帧即被注销，再显示后不再重新注册（is_animation_paused 白名单失效）。
         return self._animation_active
+
+    def stop(self) -> None:
+        """``AnimationManager.finish_all()`` 兜底（运行时切到 ``off`` 档位）。
+
+        立即注销帧循环并落回静态指示器。与 ``_stop_animation`` 的区别：本方法是
+        对外契约（``finish_all`` 对非 controller 的 Animatable 调 ``stop()``），
+        并且强制重绘一次，清掉停留在中间角度的弧线。
+
+        档位降级时的必要性（AGENTS §8）：档位由 ``full`` 变为 ``off`` 后，
+        :meth:`_start_animation` 只会拒绝**新**注册；已注册的循环若无 ``stop()``
+        会继续推进，形成"新旧状态并存"——这正是 demo_loading 第 5 节
+        "其它指示器在转、点击后启动的那个不转"的另一半成因。
+        """
+        self._stop_animation()
+        self.request_repaint()
 
     def is_animation_paused(self) -> bool:
         """有效可见性为 False 时暂停（隐藏浮层 / 隐藏容器内的 loading）。

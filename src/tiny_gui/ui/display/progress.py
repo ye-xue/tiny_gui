@@ -16,7 +16,7 @@ from .._semantic_colors import resolve_color
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ProgressStatus, ProgressType
-from ..motion import animation_manager_of, motion_duration, should_animate
+from ..motion import animation_manager_of, motion_duration, should_animate_status
 
 _INDICATOR_RATIO = 0.3  # 不确定进度指示块占轨道宽度的比例
 
@@ -217,10 +217,12 @@ class Progress(Component):
     def _start_animation(self):
         window = self.get_root_window()
         animation_manager = getattr(window, "animation_manager", None)
-        if not should_animate():
-            # 动效关闭（reduced / off，审计 §9.2）：不确定态显示**静态指示块**，
-            # 不注册帧循环（零渲染帧 / 省电）；恢复 full 不自动补播。
-            # 同时清掉旧注册关系，避免 _animation_active 假阳性（F-DA-22）。
+        if not should_animate_status():
+            # 动效完全关闭（off 档位）：不确定态显示**静态指示块**，不注册帧循环
+            # （零渲染帧 / 省电）；恢复 full 不自动补播。同时清掉旧注册关系，
+            # 避免 _animation_active 假阳性（F-DA-22）。
+            # reduced 档位仍保留循环：不确定态进度是状态反馈，非装饰动效
+            # （对齐 antd v6 Progress 未接入 genNoMotionStyle）。
             self._animation_active = False
             return
         if window is not None and animation_manager is not None:

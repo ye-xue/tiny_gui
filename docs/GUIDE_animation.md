@@ -359,11 +359,26 @@ def test_picker_snap_only_repaints_picker_layer(layered_window):
 
 `ui/motion.py` 定义 `MotionTier`（字符串枚举，接受 `"full"` / `"reduced"` / `"off"`）：
 
-| 档位 | 行为 |
-|:---|:---|
-| `full` | 全部动画（默认） |
-| `reduced` | 关闭过渡 / 入场 / 离场与装饰循环；状态变化直接跳终值；loading 静态 |
-| `off` | 同 `reduced`，且 `AnimationManager.register()` 拒绝注册（零动画帧） |
+| 档位 | 装饰动效（过渡 / 入场 / 离场） | 状态反馈循环（loading / Progress indeterminate / Skeleton） |
+|:---|:---|:---|
+| `full` | 全部播放（默认） | 播放 |
+| `reduced` | 关闭；状态变化直接跳终值 | **继续播放**（`should_animate_status()` 为 True） |
+| `off` | 关闭 | 停止：静态指示器、零注册、零动画帧 |
+
+**两个判定入口，不可混用**：
+
+| 函数 | 语义 | 典型调用点 |
+|:---|:---|:---|
+| `should_animate()` | 装饰动效是否播放（`reduced` / `off` 均为 False） | 过渡 / 淡入淡出 / 波纹 / 高亮 |
+| `should_animate_status()` | 状态反馈循环是否播放（仅 `off` 为 False） | `_LoadingBase` / `Progress(indeterminate)` / `_SkeletonScan` |
+
+**为什么 `reduced` 不冻结加载指示器**：停转会让用户无法区分"加载中"与"已卡死"，
+代价高于旋转动效本身。对齐基线：antd v6 的 `genNoMotionStyle` 只接入 Button /
+Switch / Checkbox，Spin / Skeleton / Progress **未接入**（`prefers-reduced-motion`
+下仍保留 `antRotate` 循环）；Flutter 的 `AnimationBehavior.preserve` 是**重复动画
+的默认值**（官方理由是"避免快速闪烁"）；WCAG / MDN 的 `prefers-reduced-motion`
+针对的是 **non-essential** motion。只有显式 `off` 档（低端机 / 远程桌面 / 测试）
+才连状态指示器一并停止。
 
 来源优先级（高 → 低）：程序化 `set_motion_tier()` > 环境变量 / hint
 `TINY_GUI_MOTION`（`full` / `reduced` / `off`，走 `platform/hints.py`）>
@@ -371,18 +386,26 @@ def test_picker_snap_only_repaints_picker_layer(layered_window):
 （Windows `SPI_GETCLIENTAREAANIMATION`，`ISystemTheme.is_reduced_motion()`）> `full`。
 
 ```python
-from tiny_gui.ui import set_motion_tier, motion_tier, should_animate
+from tiny_gui.ui import set_motion_tier, motion_tier, should_animate, should_animate_status
 
-set_motion_tier("reduced")      # 程序化关闭动效（优先级最高）
+set_motion_tier("reduced")      # 程序化关闭装饰动效（优先级最高）
 assert should_animate() is False
+assert should_animate_status() is True   # 加载指示器仍旋转
+set_motion_tier("off")
+assert should_animate_status() is False  # 连指示器也停（省电档）
 set_motion_tier(None)           # 清除覆盖，回到自动判定
 ```
 
-- **应用启动**：真实 `App.run()` 会调用 `refresh_system_motion_preference()` 读取系统
-  偏好并缓存；纯单测 / 无窗口环境不主动拉起平台后端（`try_get_system()`）。
+- **档位确定性（必须）**：系统偏好必须**在挂载组件树之前**读取。`App.run()` 与
+  `Window.open()` 都调用 `refresh_system_motion_preference()` 固化缓存；惰性读取
+  会在 platform system 初始化前后给出不同答案，导致同一窗口内"先挂载的循环动画
+  在转、点击后才启动的那个不转"（历史 bug：`demo_loading` 第 5 节）。
+- **应用启动**：真实 `App.run()` 会读取系统偏好并缓存；纯单测 / 无窗口环境不主动
+  拉起平台后端（`try_get_system()`）。
 - **运行时切换**：切到 `reduced` / `off` 时经 `AnimationManager.finish_all()` 立即收尾
   所有活跃动画（controller 走 `complete_immediately()`：置终值 + 通知 listener +
-  触发 `on_end`）；`off → full` **不**自动补播。
+  触发 `on_end`；非 controller 的循环 Animatable 走 `stop()`）；`off → full` **不**
+  自动补播。
 - 核心层兜底门禁：`core.animation.set_motion_gate()` 由 `ui/motion.py` 导入时安装。
 
 ### 8.2 motion token 消费（禁止构造器快照）
@@ -517,17 +540,21 @@ def render(self, ctx):
 | Card | hoverable 阴影/边框过渡 | 0.2s `base` | `MotionValue` + `lerp_color` |
 | Upload | 进度条过渡 | 0.3s `slow`（`ease_in_out_circ`） | 绘制期 `Tween` |
 | Carousel | 切项平移 + clip | 0.5s（antd react-slick `speed`，命名常量）/ 主题 default | 绘制期 `Tween` + clip |
-| Skeleton | 渐变扫光（替代旧透明度脉冲） | 1.4s 循环（antd `loading`，装饰常量）/ `linear` | 直接 `Animatable`（含暂停协议） |
-| Spin / SimpleLoading / DotLoading | 旋转 / 呼吸循环（既有） | 既有 | `_LoadingBase`（reduced/off 静态不注册） |
+| Skeleton | 渐变扫光（替代旧透明度脉冲） | 1.4s 循环（antd `loading`，装饰常量）/ `linear` | 直接 `Animatable`（含暂停协议；`should_animate_status`） |
+| Spin / SimpleLoading / DotLoading | 旋转 / 呼吸循环（既有） | 既有 | `_LoadingBase`（`should_animate_status`：reduced 仍转、off 静态） |
 | Alert | 关闭 fade 离场 | 0.2s `base` | `OverlayMotion` |
 | Fullscreen | 显隐 fade（服务语义即时生效） | 0.2s `base` | `OverlayMotion` |
 | Show / 列表项（appear-leave） | 通用「退出中」机制 `ui/_presence.py`：`Show(transition=True)` 可选开启（默认 False 保持立即卸载）——退场期间保留挂载 / 占布局 / 不可命中，收尾后卸载；可中断、on_exit_done 恰好一次；可复用于 For / 路由 / display 列表项 | Show 0.2s `base`（enter/leave 主题 easing token）；其他调用方传 token | `Presence`（基于 `OverlayMotion`） |
 
-**动效关闭行为（reduced / off）**：上表全部动效直接跳变终值、不注册 controller；
-装饰循环（loading 三件套 / Progress indeterminate / Badge processing / Skeleton 扫光）
-显示静态形态；`AnimatedProps` 在 `update()` / 挂载动画时直接写入终值；依赖完成回调的
-退场（浮层淡出、Message 移除、菜单关闭）由 `AnimationManager.finish_all()` →
-`complete_immediately()` 落终值并触发清理。
+**动效关闭行为**（两档语义不同，见 §8.1）：
+
+- **`reduced`**：装饰动效（过渡 / 入场 / 离场 / 波纹 / 高亮）直接跳变终值、不注册
+  controller；**状态反馈循环继续播放**（loading 三件套 / Progress indeterminate /
+  Skeleton 扫光 / Badge processing），因为它们回答的是"还在进行还是卡死了"。
+- **`off`**：以上状态循环一并停止 → 静态形态 + 零注册 + 零动画帧。
+- 两档都依赖完成回调的退场（浮层淡出、Message 移除、菜单关闭）由
+  `AnimationManager.finish_all()` → `complete_immediately()` 落终值并触发清理；
+  `AnimatedProps` 在 `update()` / 挂载动画时直接写入终值。
 
 **未落地（自增强级 / 低优先）**：`Segmented` 颜色过渡、`Tree` / `Table` 展开箭头旋转
 （antd 无内置动效，审计判定为非差距）、antd v6 Wave 的 `triggerType` / `colorSource`
@@ -537,7 +564,8 @@ def render(self, ctx):
 
 每补一个组件动效必须同时补：
 
-1. **降级路径**：无 `animation_manager` / `reduced` / `off` 下直接跳终值、零注册；
+1. **降级路径**：无 `animation_manager` 直接跳终值、零注册；装饰动效在 `reduced` /
+   `off` 都不播放；状态反馈循环只在 `off` 停止（`should_animate_status()`）；
 2. **逐帧失效**：动画帧 `request_repaint()` 次数 > 0，`request_layout()` 次数 = 0
    （布局动画除外，且必须落在条目级布局根内）；
 3. **分层验收**：动画稳定帧 token 只含条目层（浮层）或 `BASE_LAYER`（页面级状态过渡），

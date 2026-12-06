@@ -19,7 +19,7 @@ from .._metrics import avatar_metrics, control_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import AvatarShape, ButtonShape, ComponentSize
-from ..motion import should_animate
+from ..motion import should_animate_status
 
 _RATIO_MAX = 1.0
 _IMAGE_SIDE = 96.0
@@ -215,8 +215,10 @@ class _SkeletonScan:
     def _scan_attach(self) -> None:
         if self._scan_attached:
             return
-        if not should_animate():
-            # 动效关闭（reduced / off）：装饰循环直接不播放（静态占位）
+        if not should_animate_status():
+            # 动效完全关闭（off 档位）：装饰循环直接不播放（静态占位）。
+            # reduced 档位仍保留扫光：Skeleton 表示"内容正在加载"，属状态反馈
+            # （对齐 antd v6 Skeleton 未接入 genNoMotionStyle）。
             return
         window = self.get_root_window()
         am = getattr(window, "animation_manager", None) if window else None

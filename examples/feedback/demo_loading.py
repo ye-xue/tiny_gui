@@ -14,12 +14,14 @@ from tiny_gui.ui import (
     Container,
     DotLoading,
     ListView,
+    MotionTier,
     Row,
     SimpleLoading,
     SizedBox,
     Spin,
     Text,
     Window,
+    motion_tier,
 )
 
 
@@ -209,6 +211,20 @@ def create_demo_window():
             Text(text="5  响应式切换 loading 状态", font_size=18, strong=True),
             SizedBox(height=10),
             Text(text="点击按钮切换 loading，演示响应式数据绑定", color="info", font_size=12),
+            SizedBox(height=6),
+            Text(
+                text=create_memo(
+                    lambda: "动效档位：reduced（系统已关闭动画）——加载指示器仍旋转，装饰过渡关闭"
+                    if motion_tier() is MotionTier.REDUCED
+                    else (
+                        "动效档位：off —— 加载指示器静态（省电档）"
+                        if motion_tier() is MotionTier.OFF
+                        else "动效档位：full —— 全部动画播放"
+                    )
+                ),
+                color="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Row(
                 children=[
