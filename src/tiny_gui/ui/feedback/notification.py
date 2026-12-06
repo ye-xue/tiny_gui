@@ -604,7 +604,7 @@ class Notification(OverlayComponent):
 
         # focus-visible：关闭件聚焦时绘制统一焦点环（绘制期，不影响布局）
         close_button = self._close_buttons.get(item)
-        if close_button is not None and close_button.is_focused():
+        if close_button is not None and close_button.is_focused() and close_button.is_focus_visible():
             paint_focus_ring(
                 context,
                 Rect(close_cx - close_size / 2, close_cy - close_size / 2, close_size, close_size),

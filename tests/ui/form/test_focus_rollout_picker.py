@@ -4,7 +4,7 @@
 
 - **Select**（F-SEL-02 / F-SEL-03）：``on_mount`` 注册 FocusManager、``on_unmount``
   注销（Tab 焦点链）；点击触发器请求键盘焦点；聚焦 / 展开时绘制统一焦点环
-  （2px 10% 外环，``fill alpha == FOCUS_RING_ALPHA``），失焦且关闭时零绘制；
+  （外侧 2px 描边，alpha == ``FOCUS_RING_ALPHA``），失焦且关闭时零绘制；
   ``paint_bounds`` 合并焦点环外扩；聚焦 / 失焦不改变布局尺寸；disabled 不响应。
 - **Picker 家族**（F-PK-01 去重）：Picker 不再自绘焦点环，仅触发器 Input 的
   ``activeShadow`` 绘制一次（此前 Picker + Input 各画一次导致叠加 ≈19% 且
@@ -16,6 +16,7 @@
 
 import pytest
 
+from tests.ui._focus_ring_helpers import ring_calls, ring_visual_rect
 from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import DatePicker, Select, TimePicker, Window
@@ -56,8 +57,8 @@ def _semi_transparent_rects(ctx):
 
 
 def _ring_calls(ctx):
-    """焦点环外环：半透明填充 + 布局矩形外扩（局部坐标 x/y 为负）。"""
-    return [call for call in _semi_transparent_rects(ctx) if call["rect"].x < 0 or call["rect"].y < 0]
+    """焦点环：统一 helper 取 alpha == FOCUS_RING_ALPHA 的描边 / 填充通道。"""
+    return ring_calls(ctx.find_calls("draw_rectangle"))
 
 
 def _advance(window, seconds: float) -> None:
@@ -92,12 +93,16 @@ class TestSelectFocus:
         rings = _ring_calls(_render(select))
         assert len(rings) == 1
         ring = rings[0]
-        assert ring["fill"].a == FOCUS_RING_ALPHA
-        # 外环按 FOCUS_RING_SPREAD 外扩，尺寸取触发器（=组件）布局矩形
-        assert ring["rect"].x == -FOCUS_RING_SPREAD
-        assert ring["rect"].y == -FOCUS_RING_SPREAD
-        assert ring["rect"].width == select.width + FOCUS_RING_SPREAD * 2
-        assert ring["rect"].height == select.effective_height + FOCUS_RING_SPREAD * 2
+        if ring.get("fill") is not None:
+            assert ring["fill"].a == FOCUS_RING_ALPHA
+        else:
+            assert ring["border"].a == FOCUS_RING_ALPHA
+        # 外边界按 FOCUS_RING_SPREAD 外扩，尺寸取触发器（=组件）布局矩形
+        bounds = ring_visual_rect(ring)
+        assert bounds.x == -FOCUS_RING_SPREAD
+        assert bounds.y == -FOCUS_RING_SPREAD
+        assert bounds.width == select.width + FOCUS_RING_SPREAD * 2
+        assert bounds.height == select.effective_height + FOCUS_RING_SPREAD * 2
 
         window.focus_manager.clear_focus()
         assert _ring_calls(_render(select)) == []
@@ -187,9 +192,14 @@ class TestPickerFocusRingDedup:
         # 去重前：Picker 自绘环（alpha 25）+ Input activeShadow（alpha 26）= 2 个
         assert len(rings) == 1
         ring = rings[0]
-        assert ring["fill"].a == FOCUS_RING_ALPHA
-        assert ring["rect"].x == -2
-        assert ring["rect"].y == -2
+        if ring.get("fill") is not None:
+            assert ring["fill"].a == FOCUS_RING_ALPHA
+            bounds = ring["rect"]
+        else:
+            assert ring["border"].a == FOCUS_RING_ALPHA
+            bounds = ring_visual_rect(ring)
+        assert bounds.x == -2
+        assert bounds.y == -2
 
         window.focus_manager.clear_focus()
         _advance(window, 0.4)
@@ -208,8 +218,9 @@ class TestPickerFocusRingDedup:
         assert len(rings) == 1
         theme = theme_manager.current_theme
         expected = theme.error if status == "error" else theme.warning
-        assert rings[0]["fill"].a == FOCUS_RING_ALPHA
-        assert rings[0]["fill"].to_rgb() == expected.to_rgb()
+        color = rings[0].get("fill") or rings[0].get("border")
+        assert color.a == FOCUS_RING_ALPHA
+        assert color.to_rgb() == expected.to_rgb()
 
     def test_focus_does_not_change_layout(self, headless_runner):
         """聚焦 / 失焦只重绘：Picker 与触发器布局尺寸不变。"""

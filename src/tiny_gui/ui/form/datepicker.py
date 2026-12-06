@@ -15,7 +15,7 @@ from typing import Callable, Optional, Tuple, Union, cast
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
-from .._focus_ring import paint_focus_ring
+from .._focus_ring import FOCUS_RING_SPREAD, paint_focus_ring
 from .._metrics import date_panel_metrics
 from ..core import BoxConstraints, Component
 from ..display.icon import Icon
@@ -156,13 +156,25 @@ class _KeyboardCalendar(Calendar):
         return self._year_cells_ui[index]
 
     def paint_keyboard_focus_ring(self, context: IGraphicsContext) -> None:
-        """绘制键盘焦点环（绘制期属性；未布局 / 不可见时零绘制）。"""
+        """绘制键盘焦点环（绘制期属性；未布局 / 不可见时零绘制）。
+
+        环画在格子内缘（内缩 spread）：日期网格相邻单元格紧贴，外扩会压到
+        相邻日期 / 面板边缘；内缩后外侧描边落在格子最外 2px。
+        """
         cell = self._keyboard_cell()
         if cell is None or cell.width <= 0 or cell.height <= 0:
             return
+        spread = float(FOCUS_RING_SPREAD)
+        if cell.width <= spread * 2.0 or cell.height <= spread * 2.0:
+            return
         paint_focus_ring(
             context,
-            Rect(cell.offset_x, cell.offset_y, cell.width, cell.height),
+            Rect(
+                cell.offset_x + spread,
+                cell.offset_y + spread,
+                cell.width - spread * 2.0,
+                cell.height - spread * 2.0,
+            ),
             float(self._cell_radius),
             border_width=theme_manager.current_theme.line_width,
         )

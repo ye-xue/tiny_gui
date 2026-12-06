@@ -606,7 +606,7 @@ class Carousel(FocusableMixin, Component):
 
     def _render_focus_ring(self, context: IGraphicsContext) -> None:
         """绘制键盘焦点指示点的统一焦点环（F-C4-01 / F-DB-04 邻近项）。"""
-        if not self.is_focused():
+        if not self.is_focused() or not self.is_focus_visible():
             return
         self._sync_focus_dot_index()
         for index, rect in self._dot_visual_rects():

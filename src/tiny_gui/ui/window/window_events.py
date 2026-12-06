@@ -11,6 +11,7 @@ import time
 from typing import TYPE_CHECKING, Optional
 
 from ...core.events import EventType, MouseEvent, MouseInputEvent
+from ...core.focus_manager import FocusManager
 from ...core.logger import logger
 
 if TYPE_CHECKING:
@@ -59,6 +60,10 @@ class WindowEventRouter:
         if isinstance(event, MouseInputEvent):
             mouse_data = event.mouse
             if mouse_data:
+                # focus-visible：指针按下进入指针模态（焦点环隐藏）；移动 / 释放
+                # 不改变模态，避免拖拽过程反复切换。
+                if event.type == EventType.MOUSE_DOWN:
+                    window.focus_manager.note_input(FocusManager.MODALITY_POINTER)
                 target = None
 
                 # ✅ 检查是否有组件捕获了鼠标（所有鼠标事件类型均需检查）
@@ -240,6 +245,8 @@ class WindowEventRouter:
             return
 
         elif event.type in (EventType.KEY_DOWN, EventType.KEY_UP):
+            # focus-visible：键盘输入进入键盘模态（焦点环恢复可见）
+            window.focus_manager.note_input(FocusManager.MODALITY_KEYBOARD)
             self.dispatch_key_event(event)
             event.stop_propagation()
             return
@@ -337,6 +344,7 @@ class WindowEventRouter:
 
     def handle_keyboard_event(self, event) -> bool:
         """处理键盘事件（KEY_DOWN / KEY_UP 直呼入口）"""
+        self._window.focus_manager.note_input(FocusManager.MODALITY_KEYBOARD)
         self.dispatch_key_event(event)
         return bool(getattr(event, "is_stopped", False))
 

@@ -8,11 +8,11 @@ Space 切换勾选；左右穿梭按钮命中 ≥24；组件级 disabled 只禁�
 测试点击点取视觉矩形外 3–5px，落在命中区内但仍远离视觉矩形。
 """
 
+from tests.ui._focus_ring_helpers import ring_calls
 from tiny_gui.platform.window import CursorType
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Cascader, Padding, Transfer, TreeSelect, Window
 from tiny_gui.ui._component_tokens import surface_colors
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA
 from tiny_gui.ui._hit_area import HIT_MIN_SIZE
 from tiny_gui.ui.display.tree import TreeNode
 from tiny_gui.ui.form.transfer import TransferItem
@@ -101,14 +101,8 @@ def _button_point(transfer, index=0, dx=0.0):
 
 
 def _ring_rectangles(ctx):
-    """本帧统一焦点环外发光矩形（2px / 10% primary，fill alpha == FOCUS_RING_ALPHA）。"""
-    return [
-        call
-        for call in ctx.calls
-        if call["method"] == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """本帧统一焦点环的描边调用（2px / 10% primary，alpha == FOCUS_RING_ALPHA）。"""
+    return ring_calls(ctx.calls)
 
 
 # ==================== Cascader 清空命中 ====================
@@ -314,9 +308,13 @@ class TestTransferFocus:
 
         assert window.focus_manager.get_focused_component() is transfer
         assert transfer._left_checked == {"1"}
-        # 鼠标点击同步 roving 焦点：点击行即为焦点行并绘制焦点环
+        # 鼠标点击同步 roving 焦点；focus-visible 语义下指针模态不画焦点环
         assert transfer._focus_side == "left"
         assert transfer._focus_index == 0
+        assert _ring_rectangles(runner.pump_frame()) == []
+
+        # 任一键盘输入切回键盘模态后，焦点环恢复
+        runner.press_key(_SPACE)
         assert len(_ring_rectangles(runner.pump_frame())) == 1
 
     def test_click_right_item_focuses_right_side(self, headless_runner):

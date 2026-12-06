@@ -15,16 +15,47 @@ class FocusManager:
 
     管理所有可聚焦组件，当新组件获得焦点时自动清除其他组件的焦点。
     支持键盘事件分发到焦点组件。
+
+    focus-visible 输入模态：``note_input("keyboard" | "pointer")`` 由窗口事件
+    路由在键盘 / 鼠标按下时更新；``is_focus_visible()`` 为 False 表示当前焦点
+    来自指针操作，焦点环不应绘制（antd ``:focus-visible`` 语义）。程序化
+    ``request_focus`` 不改变模态，默认 keyboard（保持既有 API / 测试行为）。
     """
+
+    #: 键盘输入模态（焦点环可见）
+    MODALITY_KEYBOARD = "keyboard"
+    #: 指针输入模态（焦点环不可见）
+    MODALITY_POINTER = "pointer"
 
     def __init__(self, window=None, capture_hook=None):
         self._focused_component = None
         self._mouse_capture_component = None
         self._focusable_components = set()
         self._window = window
+        # focus-visible 输入模态：默认键盘（程序化聚焦 / 初始状态可见焦点环）
+        self._input_modality = self.MODALITY_KEYBOARD
         # 鼠标捕获生命周期钩子：request_mouse_capture 传 True，release 传 False。
         # 由 Window 注入，用于打通平台层 SetCapture/ReleaseCapture（拖拽出窗口仍能收到事件）。
         self._capture_hook = capture_hook
+
+    def note_input(self, modality: str) -> None:
+        """记录最近一次输入模态（keyboard / pointer），并让焦点组件立即重绘。
+
+        模态切换只影响绘制期焦点环，不触发布局；焦点组件通过
+        :meth:`FocusableMixin.is_focus_visible` 读取本状态。
+        """
+        if modality not in (self.MODALITY_KEYBOARD, self.MODALITY_POINTER):
+            raise ValueError(f"未知输入模态: {modality!r}")
+        if self._input_modality == modality:
+            return
+        self._input_modality = modality
+        focused = self._focused_component
+        if focused is not None and hasattr(focused, "request_repaint"):
+            focused.request_repaint()
+
+    def is_focus_visible(self) -> bool:
+        """当前焦点是否应显示 focus-visible 焦点环（最近输入为键盘）。"""
+        return self._input_modality == self.MODALITY_KEYBOARD
 
     def register(self, component):
         """

@@ -4,7 +4,7 @@
 （PerformanceOverlay 关闭件命中 20、无 hover）：
 
 - 关闭件注册 FocusManager（挂载注册 / 卸载注销），聚焦绘制统一焦点环
-  （外层扩散环 fill alpha == ``FOCUS_RING_ALPHA``），失焦零绘制；
+  （外侧 2px 描边，alpha == ``FOCUS_RING_ALPHA``），失焦零绘制；
 - 视觉矩形外 2–6px 点击仍命中关闭并触发既有 close 语义，远端不命中；
   焦点 / 命中改动不影响布局尺寸（视觉 / 命中分离，AGENTS §18）；
 - Enter / Space 关闭；禁用（disabled）不响应。
@@ -12,9 +12,10 @@
 
 import pytest
 
+from tests.ui._focus_ring_helpers import ring_calls, ring_visual_rect
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import Drawer, Modal, PerformanceOverlay, Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 
 _ENTER = 13
 _SPACE = 32
@@ -26,14 +27,8 @@ def _press(runner, key_code: int) -> None:
 
 
 def _ring_rects(ctx):
-    """焦点环外层扩散环的矩形（fill alpha == FOCUS_RING_ALPHA 的 draw_rectangle）。"""
-    return [
-        call["rect"]
-        for call in ctx.calls
-        if call["method"] == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """焦点环外层扩散环的外边界（统一 helper）。"""
+    return [ring_visual_rect(call) for call in ring_calls(ctx.calls)]
 
 
 # ==================== Modal ====================

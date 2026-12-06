@@ -486,6 +486,8 @@ class Transfer(FocusableMixin, Component):
         rect = self._focus_row_rect()
         if rect is None:
             return
+        # 环画在行内缘：面板列表有裁剪区，向外扩会压到表头 / 面板边框；
+        # 预先内缩 spread 后，外侧描边落在行的最外 2px。
         spread = float(FOCUS_RING_SPREAD)
         self.paint_focus_ring(
             context,

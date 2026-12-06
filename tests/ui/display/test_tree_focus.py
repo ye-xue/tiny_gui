@@ -2,16 +2,17 @@
 
 覆盖：
 - 挂载时注册 FocusManager（此前 Tree 键盘不可达）、卸载注销；
-- 聚焦行绘制统一焦点环（fill alpha == FOCUS_RING_ALPHA）；
+- 聚焦行绘制统一焦点环（外侧 2px 描边）；
 - 方向键上下移动、左右展开 / 收起、Enter / Space 选中（含多选切换）；
 - 禁用节点跳过 / 禁用树不可聚焦；
 - 箭头 / 勾选命中区外扩到 ≥24（视觉不变）且布局尺寸不变。
 """
 
+from tests.ui._focus_ring_helpers import ring_calls, ring_visual_rect
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import BoxConstraints, Tree, TreeNode, Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 
 _KEY_CODES = {
     "ArrowLeft": 37,
@@ -43,13 +44,8 @@ def _press(runner, name: str):
 
 
 def _ring_calls(ctx):
-    return [
-        call
-        for call in ctx.calls
-        if call.get("method") == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """本次绘制中的统一焦点环（统一 helper：alpha == FOCUS_RING_ALPHA 的描边）。"""
+    return ring_calls(ctx.calls)
 
 
 def _row_center_y(tree, row_index: int) -> float:
@@ -84,8 +80,8 @@ class TestTreeFocusRegistration:
             ctx = runner.pump_frame()
             rings = _ring_calls(ctx)
             assert len(rings) == 1
-            rect = rings[0]["rect"]
-            # 首行：局部 (2, 1, width-4, row_h-2) 外扩 2px
+            rect = ring_visual_rect(rings[0])
+            # 首行：外边界 = 行矩形外扩 2px（旧版填充环几何不变）
             assert rect.x == 0
             assert rect.y == 1 - FOCUS_RING_SPREAD
             assert rect.width == tree.width

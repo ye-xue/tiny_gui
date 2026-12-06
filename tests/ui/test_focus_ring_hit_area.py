@@ -36,19 +36,23 @@ def test_paint_focus_ring_outer_glow_uses_primary_token():
     paint_focus_ring(ctx, rect, radius=4, border_width=1)
 
     theme = theme_manager.current_theme
-    # 外环：2px 扩散、半径 +2、alpha 10%
+    # 外环：外侧 2px 描边、半径 +1（描边中心路径），alpha 10%
     glow_call = ctx.draw_rectangle.call_args_list[0]
     glow = glow_call.kwargs
-    assert glow["fill_color"].a == FOCUS_RING_ALPHA
-    assert glow["fill_color"].r == theme.primary.r
-    assert glow["fill_color"].g == theme.primary.g
-    assert glow["fill_color"].b == theme.primary.b
-    assert glow["radius"] == 4 + FOCUS_RING_SPREAD
-    assert glow_call.args[0] == Rect(-2, -2, 84, 36)
+    assert glow["fill_color"] is None
+    assert glow["border_color"].a == FOCUS_RING_ALPHA
+    assert glow["border_color"].r == theme.primary.r
+    assert glow["border_color"].g == theme.primary.g
+    assert glow["border_color"].b == theme.primary.b
+    assert glow["border_width"] == FOCUS_RING_SPREAD
+    assert glow["radius"] == 4 + FOCUS_RING_SPREAD / 2
+    # 路径外扩 spread/2；外边界仍是 -2..82（与旧版填充环一致）
+    assert glow_call.args[0] == Rect(-1, -1, 82, 34)
 
     # 1px 实色边框
     border_call = ctx.draw_rectangle.call_args_list[1]
     border = border_call.kwargs
+    assert border["fill_color"] is None
     assert border["border_color"] == theme.primary
     assert border["border_width"] == 1
     assert border_call.args[0] == rect
@@ -57,7 +61,7 @@ def test_paint_focus_ring_outer_glow_uses_primary_token():
 def test_paint_focus_ring_accepts_status_color():
     ctx = MagicMock()
     paint_focus_ring(ctx, Rect(0, 0, 10, 10), color=theme_manager.current_theme.error)
-    assert ctx.draw_rectangle.call_args.kwargs["fill_color"].r == theme_manager.current_theme.error.r
+    assert ctx.draw_rectangle.call_args.kwargs["border_color"].r == theme_manager.current_theme.error.r
 
 
 class _FocusBox(FocusableMixin, Component):

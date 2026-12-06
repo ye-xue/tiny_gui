@@ -579,7 +579,7 @@ class PerformanceOverlay(FocusableMixin, OverlayComponent, Animatable):
             1.2,
         )
         # 关闭件 focus-visible：统一焦点环（仅聚焦；绘制期属性，不触发布局）
-        if not self.disabled and self.is_focused():
+        if not self.disabled and self.is_focused() and self.is_focus_visible():
             paint_focus_ring(
                 context,
                 close_rect,

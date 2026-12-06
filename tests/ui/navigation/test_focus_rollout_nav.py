@@ -2,18 +2,20 @@
 
 覆盖：
 - 注册 / 注销 FocusManager（挂载后进入集合、卸载后移除）；
-- focus-visible 统一焦点环（fill alpha == FOCUS_RING_ALPHA，绘制期属性）；
+- focus-visible 统一焦点环（外侧 2px 描边，绘制期属性）；
 - 键盘行为：方向键移动焦点，Enter / Space 激活（Tab / Pagination / Steps /
   Breadcrumb / Menu），禁用不触发；
 - 命中外扩：Tabs 关闭按钮 12→24、Breadcrumb 链接命中 ≥24 高，且布局尺寸不变。
 """
 
+from tests.ui._focus_ring_helpers import ring_calls, ring_visual_rect
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.platform.window import CursorType
 from tiny_gui.ui import BoxConstraints, Breadcrumb, Menu, Pagination, Steps, Tabs, Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 from tiny_gui.ui._hit_area import HIT_MIN_SIZE
+from tiny_gui.ui._metrics import resolve_component_tokens
 from tiny_gui.ui.navigation.breadcrumb import BreadcrumbItem
 from tiny_gui.ui.navigation.menu import MenuItem
 from tiny_gui.ui.navigation.steps import StepItem
@@ -38,14 +40,8 @@ def _mount(*children, width=640, height=320):
 
 
 def _ring_calls(ctx):
-    """取出焦点环外环绘制调用（填充 alpha == FOCUS_RING_ALPHA）。"""
-    return [
-        call
-        for call in ctx.calls
-        if call.get("method") == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """取出焦点环外环绘制调用（统一 helper：alpha == FOCUS_RING_ALPHA 的描边）。"""
+    return ring_calls(ctx.calls)
 
 
 def _press(runner, name: str):
@@ -83,7 +79,7 @@ class TestTabsFocus:
             ctx = runner.pump_frame()
             rings = _ring_calls(ctx)
             assert len(rings) == 1
-            rect = rings[0]["rect"]
+            rect = ring_visual_rect(rings[0])
             x, y, w, h = tabs._title_rects[tabs._focus_index]
             assert rect.x == x - FOCUS_RING_SPREAD
             assert rect.y == y - FOCUS_RING_SPREAD
@@ -199,7 +195,7 @@ class TestPaginationFocus:
             ctx = runner.pump_frame()
             rings = _ring_calls(ctx)
             assert len(rings) == 1
-            rect = rings[0]["rect"]
+            rect = ring_visual_rect(rings[0])
             rects = pagination._get_pager_rects()
             key, rx, ry, rw, rh = rects[pagination._focus_pager_index]
             assert key == pagination.current
@@ -277,7 +273,7 @@ class TestStepsFocus:
             ctx = runner.pump_frame()
             rings = _ring_calls(ctx)
             assert len(rings) == 1
-            rect = rings[0]["rect"]
+            rect = ring_visual_rect(rings[0])
             cx, cy, cw, ch = steps._step_circle_rect(steps._focus_index)
             assert rect.x == cx - FOCUS_RING_SPREAD
             assert rect.y == cy - FOCUS_RING_SPREAD
@@ -375,7 +371,7 @@ class TestBreadcrumbFocus:
             ctx = runner.pump_frame()
             rings = _ring_calls(ctx)
             assert len(rings) == 1
-            rect = rings[0]["rect"]
+            rect = ring_visual_rect(rings[0])
             assert rect.x == -FOCUS_RING_SPREAD
             assert rect.y == -FOCUS_RING_SPREAD
             assert rect.width == first.width + FOCUS_RING_SPREAD * 2
@@ -456,15 +452,50 @@ class TestMenuFocus:
             ctx = runner.pump_frame()
             rings = _ring_calls(ctx)
             assert len(rings) == 1
-            rect = rings[0]["rect"]
+            rect = ring_visual_rect(rings[0])
             entries = menu._nav_focus_entries()
             _item, bx, by, bw, bh = entries[0]
-            assert rect.x == bx - FOCUS_RING_SPREAD
-            assert rect.y == by - FOCUS_RING_SPREAD
-            assert rect.width == bw + FOCUS_RING_SPREAD * 2
+            # 环贴合条目视觉面（hover_inset 内缩）后的外边界 = 条目矩形
+            assert rect.x == bx
+            assert rect.y == by
+            assert rect.width == bw
+            assert rect.height == bh
         finally:
             runner.teardown()
         assert menu not in window.focus_manager._focusable_components
+
+    def test_pointer_selection_suppresses_focus_ring(self):
+        """focus-visible：鼠标点选只显示平铺选中底色，不叠加焦点环（antd 语义）。
+
+        回归：指针点选后焦点环曾被绘制在选中行之上（10% primary 整面填充 +
+        2px 外扩），选中底色被二次叠色成“内阴影”，与 antd 的平铺色块差异明显。
+        现在由 ``FocusManager`` 的输入模态统一决定（鼠标 → 指针，键盘 → 可见）。
+        """
+        menu = self._menu(mode="inline")
+        window, runner = _mount(menu, width=240, height=240)
+        try:
+            _click_local(runner, menu, 120, 60)
+            ctx = runner.pump_frame()
+            assert menu.selected_keys == ["docs"]
+            assert window.focus_manager.is_focus_visible() is False
+            assert _ring_calls(ctx) == []
+
+            # 选中底色保持原 token（未被焦点环 10% primary 叠色）
+            fills = [
+                call["fill"]
+                for call in ctx.calls
+                if call.get("method") == "draw_rectangle" and call.get("fill") is not None
+            ]
+            selected_bg = resolve_component_tokens("Menu")["item_selected_bg"]
+            assert selected_bg in fills
+
+            # 键盘交互恢复键盘模态：方向键移动焦点时重新绘制焦点环
+            _press(runner, "ArrowDown")
+            ctx = runner.pump_frame()
+            assert window.focus_manager.is_focus_visible() is True
+            assert len(_ring_calls(ctx)) == 1
+        finally:
+            runner.teardown()
 
     def test_horizontal_arrows_and_enter_select(self):
         selected = []

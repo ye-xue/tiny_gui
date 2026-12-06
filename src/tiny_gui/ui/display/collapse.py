@@ -468,7 +468,7 @@ class Collapse(FocusableMixin, Component):
 
     def _render_focus_ring(self, context: IGraphicsContext) -> None:
         """绘制键盘焦点表头的统一焦点环（F-DB-01）。"""
-        if not self._items or not self.is_focused():
+        if not self._items or not self.is_focused() or not self.is_focus_visible():
             return
         self._clamp_focus_index()
         if self._focus_item_index < 0:

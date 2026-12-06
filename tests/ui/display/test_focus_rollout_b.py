@@ -8,16 +8,17 @@
 
 验证口径（与 tests/ui/navigation/test_focus_rollout_nav.py 一致）：
 - 挂载注册 / 卸载注销 FocusManager；
-- focus-visible 统一焦点环（fill alpha == FOCUS_RING_ALPHA），未聚焦零绘制；
+- focus-visible 统一焦点环（外侧 2px 描边），未聚焦零绘制；
 - Enter / Space 触发删除 / 切换 / 展开，禁用不响应；
 - 视觉外 2–6px 点击仍命中（24 命中区），布局尺寸不变。
 """
 
+from tests.ui._focus_ring_helpers import ring_calls
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Carousel, Collapse, Text, Upload, UploadFile, Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 from tiny_gui.ui._hit_area import HIT_MIN_SIZE
 from tiny_gui.ui.display.collapse import CollapseItem
 
@@ -43,14 +44,8 @@ def _mount(*children, width=640, height=420):
 
 
 def _ring_calls(ctx):
-    """取出焦点环外环绘制调用（填充 alpha == FOCUS_RING_ALPHA）。"""
-    return [
-        call
-        for call in ctx.calls
-        if call.get("method") == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """取出焦点环外环绘制调用（统一 helper：alpha == FOCUS_RING_ALPHA 的描边）。"""
+    return ring_calls(ctx.calls)
 
 
 def _press(runner, name: str):

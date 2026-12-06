@@ -13,7 +13,7 @@ from ...._empty_state import (
     EmptyGraphicSpec,
     draw_empty_graphic,
 )
-from ...._focus_ring import focus_ring_bounds, paint_focus_ring
+from ...._focus_ring import FOCUS_RING_SPREAD, focus_ring_bounds, paint_focus_ring
 from ...._metrics import empty_metrics, resolve_component_tokens, table_metrics
 from ....attributes import color_attr, reactive_attr
 from ....core import BoxConstraints, Component
@@ -1586,10 +1586,19 @@ class VirtualTableRenderMixin:
         """渲染焦点单元格（列坐标统一走 _col_x_start，VT5）。
 
         F-TB-05：原「2px 实心 primary 边框」改为全仓统一 focus-visible 焦点环
-        （2px 10% primary 扩散环 + 1px primary 边框，见 ``ui/_focus_ring.py``），
+        （2px 10% primary 扩散外环 + 1px primary 边框，见 ``ui/_focus_ring.py``），
         与 Button / Input 等组件的焦点视觉一致；只重绘、不触发布局。
+
+        焦点环画在单元格**内缘**：表格 body / 冻结列都有 clip，外扩会被相邻
+        单元格与 body 边界裁掉；内缩 ``spread`` 后外侧描边正好落在单元格最外
+        2px，视觉与 antd 的单元格 focus outline 一致。
         """
         if self._focused_cell is None or self._editing_cell is not None:
+            return
+        # focus-visible：指针点选（如点行选中）后不画环，键盘导航 / Tab 才画
+        focus_manager = getattr(self.get_root_window(), "focus_manager", None)
+        checker = getattr(focus_manager, "is_focus_visible", None)
+        if checker is not None and not checker():
             return
         row_idx, col_idx = self._focused_cell
         if col_idx < 0 or col_idx >= len(col_widths):
@@ -1602,9 +1611,13 @@ class VirtualTableRenderMixin:
         row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
+        cell_w = col_widths[col_idx]
+        spread = float(FOCUS_RING_SPREAD)
+        if cell_w <= spread * 2.0 or row_h <= spread * 2.0:
+            return
         paint_focus_ring(
             context,
-            Rect(cx, row_y, col_widths[col_idx], row_h),
+            Rect(cx + spread, row_y + spread, cell_w - spread * 2.0, row_h - spread * 2.0),
             radius=float(resolve_component_tokens("Table", self._size)["focus_ring_radius"]),
             border_width=theme_manager.current_theme.line_width,
         )

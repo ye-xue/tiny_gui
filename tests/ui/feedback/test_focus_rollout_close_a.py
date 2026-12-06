@@ -10,8 +10,8 @@
 
 import pytest
 
+from tests.ui._focus_ring_helpers import ring_calls, ring_visual_rect
 from tiny_gui.ui import Alert, BoxConstraints, Notification, NotificationItem, Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA
 
 _ENTER = 13
 _SPACE = 32
@@ -21,14 +21,8 @@ _SPACE = 32
 
 
 def _ring_rectangles(ctx):
-    """本帧中统一焦点环的外发光矩形（2px / 10% primary，fill alpha==FOCUS_RING_ALPHA）。"""
-    return [
-        call
-        for call in ctx.calls
-        if call["method"] == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """本帧中统一焦点环的外环绘制（2px / 10% primary，alpha==FOCUS_RING_ALPHA 的描边）。"""
+    return ring_calls(ctx.calls)
 
 
 def _advance(window, runner, frames: int = 30):
@@ -70,8 +64,9 @@ def test_alert_close_paints_focus_ring_only_when_focused(headless_runner):
     contexts = [runner.pump_frame()]
     rings = _ring_rectangles(contexts[0])
     assert len(rings) == 1
-    assert rings[0]["rect"].width == close.width + 2 * 2  # 外扩 2px（FOCUS_RING_SPREAD）
-    assert rings[0]["rect"].height == close.height + 2 * 2
+    bounds = ring_visual_rect(rings[0])
+    assert bounds.width == close.width + 2 * 2  # 外边界外扩 2px（FOCUS_RING_SPREAD）
+    assert bounds.height == close.height + 2 * 2
 
     window.focus_manager.clear_focus()
     assert _ring_rectangles(runner.pump_frame()) == []

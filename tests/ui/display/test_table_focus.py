@@ -7,10 +7,11 @@
 - ``paint_bounds`` 为焦点环外扩。
 """
 
+from tests.ui._focus_ring_helpers import ring_calls
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 from tiny_gui.ui.display.virtual_table import Table, TableColumn
 
 _KEY_CODES = {"ArrowDown": 40, "ArrowUp": 38, "ArrowRight": 39, "ArrowLeft": 37}
@@ -42,13 +43,8 @@ def _mount(width=520, height=320):
 
 
 def _ring_calls(ctx):
-    return [
-        call
-        for call in ctx.calls
-        if call.get("method") == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """本次绘制中的统一焦点环（统一 helper：alpha == FOCUS_RING_ALPHA 的描边）。"""
+    return ring_calls(ctx.calls)
 
 
 class TestTableFocusRegistration:

@@ -3,14 +3,15 @@
 覆盖：
 - 焦点注册从 ``__init__``（``get_root_window()`` 恒 None 的死代码）迁移到
   ``on_mount`` / ``on_unmount``：挂载后在 FocusManager 注册集合中，卸载后移除；
-- 聚焦时绘制统一焦点环（fill alpha == FOCUS_RING_ALPHA）；
+- 聚焦时绘制统一焦点环（外侧 2px 描边）；
 - 鼠标按下请求焦点（选中文本路径），焦点环随焦点态出现。
 """
 
+from tests.ui._focus_ring_helpers import ring_calls
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 from tiny_gui.ui.feedback.console import Console
 
 
@@ -24,13 +25,8 @@ def _mount(width=420, height=240):
 
 
 def _ring_calls(ctx):
-    return [
-        call
-        for call in ctx.calls
-        if call.get("method") == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """本次绘制中的统一焦点环（统一 helper：alpha == FOCUS_RING_ALPHA 的描边）。"""
+    return ring_calls(ctx.calls)
 
 
 class TestConsoleFocusRegistration:
@@ -71,10 +67,11 @@ class TestConsoleFocusRing:
             rings = _ring_calls(ctx)
             assert len(rings) == 1
             rect = rings[0]["rect"]
-            assert rect.x == -FOCUS_RING_SPREAD
-            assert rect.y == -FOCUS_RING_SPREAD
-            assert rect.width == console.width + FOCUS_RING_SPREAD * 2
-            assert rect.height == console.height + FOCUS_RING_SPREAD * 2
+            # 描边路径外扩 spread/2；外边界仍是 -spread
+            assert rect.x == -FOCUS_RING_SPREAD / 2
+            assert rect.y == -FOCUS_RING_SPREAD / 2
+            assert rect.width == console.width + FOCUS_RING_SPREAD
+            assert rect.height == console.height + FOCUS_RING_SPREAD
 
             theme = theme_manager.current_theme
             assert any(

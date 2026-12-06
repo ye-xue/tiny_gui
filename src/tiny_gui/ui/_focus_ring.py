@@ -20,7 +20,7 @@
         self.request_repaint()            # 只重绘
 
     def render(self, context):
-        ...                               # 先画主体
+        ...                               # 主体
         paint_focus_ring(context, Rect(0, 0, self.width, self.height), radius)
 
     def paint_bounds(self):
@@ -68,33 +68,51 @@ def paint_focus_ring(
     spread: float = FOCUS_RING_SPREAD,
     ring_alpha: int = FOCUS_RING_ALPHA,
     border_width: float = 0.0,
+    focus_visible: bool = True,
 ) -> None:
     """绘制 focus-visible 焦点环（绘制期属性，调用方保证仅在聚焦时调用）。
 
-    外环是**扩散环**而非模糊阴影：用外扩圆角矩形填充实现（等价 antd
-    ``box-shadow: 0 0 0 2px rgba(primary, 0.1)``）。可选 ``border_width > 0``
-    时在同一 ``rect`` 上叠 1px ``primary`` 实色边框。
+    外环是**扩散环**而非模糊阴影，等价 antd
+    ``box-shadow: 0 0 0 2px rgba(primary, 0.1)``：在 ``rect`` **外侧**画一圈
+    ``spread`` 宽的半透明圆角描边，主体内部不着色（与 antd 的 spread shadow
+    只在外侧一致）。
 
-    说明：填充层覆盖整个外扩矩形（含主体内部 10% 淡染），与 antd 的
-    「阴影只在外侧」略有差异；对 Button/Tag 等小件观感一致，对 Console /
-    Table 单元格等大表面会呈现整面 10% 焦点底色。tint 仅为绘制期焦点提示，
-    不影响命中与布局（AGENTS §18）。
+    实现说明：图形上下文的描边以路径为中心向两侧各展开 ``width / 2``，因此
+    路径矩形取 ``rect`` 外扩 ``spread / 2``、描边宽 ``spread``，得到的色带
+    正好覆盖 ``rect`` 到 ``rect + spread`` 的区间；圆角同步取
+    ``radius + spread / 2``，外缘半径即 ``radius + spread``。可选
+    ``border_width > 0`` 时在 ``rect`` 上再叠 1px ``primary`` 实色边框
+    （antd focus-visible 的边框通道）。
+
+    Args:
+        focus_visible: focus-visible 输入模态（键盘为 True）。为 False 时整环
+            （含 1px 边框）不绘制——指针点选后组件仍持有焦点，但不应出现焦点环。
+            直接用模块函数绘制环的组件（非 ``FocusableMixin``）应把
+            ``FocusManager.is_focus_visible()`` 传进来。
+
+    tint 仅为绘制期焦点提示，不影响命中与布局（AGENTS §18）。
     """
+    if not focus_visible:
+        return
     from ..theme import theme_manager
 
     theme = theme_manager.current_theme
     ring_color = (color if color is not None else theme.primary).with_alpha(int(ring_alpha))
     grow = float(spread)
-    context.draw_rectangle(
-        Rect(
-            rect.x - grow,
-            rect.y - grow,
-            rect.width + grow * 2.0,
-            rect.height + grow * 2.0,
-        ),
-        fill_color=ring_color,
-        radius=float(radius) + grow,
-    )
+    if grow > 0 and ring_color.a > 0:
+        half = grow / 2.0
+        context.draw_rectangle(
+            Rect(
+                rect.x - half,
+                rect.y - half,
+                rect.width + grow,
+                rect.height + grow,
+            ),
+            fill_color=None,
+            border_color=ring_color,
+            border_width=grow,
+            radius=float(radius) + half,
+        )
     if border_width > 0:
         context.draw_rectangle(
             rect,
@@ -172,9 +190,23 @@ class FocusableMixin(_MixinBase):
         manager = getattr(window, "focus_manager", None) if window is not None else None
         return bool(manager is not None and manager.has_focus(self))
 
+    def is_focus_visible(self) -> bool:
+        """当前焦点是否应显示焦点环（focus-visible：最近输入为键盘）。
+
+        由窗口事件路由在鼠标按下 / 键盘输入时记录到 ``FocusManager``；
+        程序化 ``request_focus`` 保持默认 keyboard，因此既有测试与
+        ``request_focus`` 驱动的场景仍绘制焦点环。
+        """
+        window = self.get_root_window()
+        manager = getattr(window, "focus_manager", None) if window is not None else None
+        if manager is None:
+            return True
+        checker = getattr(manager, "is_focus_visible", None)
+        return True if checker is None else bool(checker())
+
     def paint_focus_ring(self, context, rect, radius: float = 0.0, *, border_width: float = 0.0) -> None:
-        """聚焦时绘制统一焦点环（未聚焦直接返回，调用方可无条件调用）。"""
-        if not self.is_focused():
+        """聚焦且 focus-visible 时绘制统一焦点环（未聚焦 / 指针模态直接返回）。"""
+        if not self.is_focused() or not self.is_focus_visible():
             return
         paint_focus_ring(context, rect, radius, border_width=border_width)
 

@@ -11,10 +11,10 @@
 
 import pytest
 
+from tests.ui._focus_ring_helpers import ring_calls
 from tiny_gui.core.events import EventType
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA
 from tiny_gui.ui._hit_area import HIT_MIN_SIZE
 from tiny_gui.ui.feedback.console import Console
 
@@ -273,12 +273,7 @@ def test_jump_button_keyboard_activation(headless_runner):
     window.focus_manager.request_focus(button)
     assert window.focus_manager.get_focused() is button
     ctx = runner.pump_frame()
-    assert any(
-        call["method"] == "draw_rectangle"
-        and call["fill"] is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-        for call in ctx.calls
-    )
+    assert ring_calls(ctx.calls)
 
     runner.press_key(13)  # Enter
     assert console.scroll_offset == console.max_scroll

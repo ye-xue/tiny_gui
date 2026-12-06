@@ -3,8 +3,8 @@
 覆盖审计 F-DA-09（可交互组件无焦点/键盘）、F-DA-12（Tag 关闭件命中 10 < 24）、
 F-DA-07/08（Icon ``_pressed`` 死状态 / disabled 未拦截）在展示小件上的接入：
 
-- Tag：closable / checkable 才注册 FocusManager；聚焦绘制统一焦点环（fill alpha==
-  ``FOCUS_RING_ALPHA``），未聚焦零绘制；Enter / Space 关闭或切换选中（复用
+- Tag：closable / checkable 才注册 FocusManager；聚焦绘制统一焦点环（外侧 2px
+  描边，``FOCUS_RING_ALPHA``），未聚焦零绘制；Enter / Space 关闭或切换选中（复用
   ``on_close`` / ``on_change``）；关闭件视觉 10×10，命中外扩到 ≥24（视觉 / 布局不变）；
   disabled 不响应。
 - Icon：只有 clickable 图标注册 / 可聚焦；Enter / Space 与点击等价；命中矩形外扩到
@@ -14,11 +14,12 @@ F-DA-07/08（Icon ``_pressed`` 死状态 / disabled 未拦截）在展示小件�
 
 import pytest
 
+from tests.ui._focus_ring_helpers import ring_calls, ring_visual_rect
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.window import CursorType
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import CheckableTag, Icon, Tag, Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 from tiny_gui.ui._hit_area import HIT_MIN_SIZE
 
 _KEY_CODES = {"enter": 13, "space": 32}
@@ -41,14 +42,8 @@ def _press(runner, key_name: str) -> None:
 
 
 def _ring_calls(ctx):
-    """本次绘制中的统一焦点环（2px 10% 外环）调用。"""
-    return [
-        call
-        for call in ctx.calls
-        if call.get("method") == "draw_rectangle"
-        and call.get("fill") is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """本次绘制中的统一焦点环（统一 helper：alpha == FOCUS_RING_ALPHA 的描边）。"""
+    return ring_calls(ctx.calls)
 
 
 def _close_point(tag):
@@ -98,8 +93,9 @@ class TestTagFocus:
         ctx = runner.pump_frame()
         rings = _ring_calls(ctx)
         assert len(rings) == 1
-        assert rings[0]["rect"].x == -FOCUS_RING_SPREAD
-        assert rings[0]["rect"].y == -FOCUS_RING_SPREAD
+        bounds = ring_visual_rect(rings[0])
+        assert bounds.x == -FOCUS_RING_SPREAD
+        assert bounds.y == -FOCUS_RING_SPREAD
 
     def test_runtime_interactivity_toggle_syncs_focus_registration(self, headless_runner):
         tag = Tag(text="标签")
@@ -253,7 +249,7 @@ class TestIconFocus:
         ctx = runner.pump_frame()
         rings = _ring_calls(ctx)
         assert len(rings) == 1
-        assert rings[0]["rect"].x == -FOCUS_RING_SPREAD
+        assert ring_visual_rect(rings[0]).x == -FOCUS_RING_SPREAD
 
     def test_icon_keyboard_enter_space_dispatch_click(self, headless_runner):
         clicks = []

@@ -6,7 +6,7 @@
   键盘焦点（内部游标；真实 FocusManager 焦点仍在触发器 Input，保证 ESC /
   键入语义不变）；
 - 日期面板的键盘焦点格绘制统一焦点环（``ui/_focus_ring.py``：fill alpha ==
-  ``FOCUS_RING_ALPHA``，按 ``FOCUS_RING_SPREAD`` 外扩）并随方向键移动；
+  ``FOCUS_RING_ALPHA``，按 ``FOCUS_RING_SPREAD`` 画在格子内缘）并随方向键移动；
 - Enter 选中并关闭（DatePicker / DatePicker(showTime) / TimePicker）；ESC 关闭
   面板且焦点回到触发器；
 - 键入态（``_edit_dirty``）下 Enter / 方向键仍归输入框（既有提交语义不回归）。
@@ -20,10 +20,10 @@ from datetime import time as dt_time
 
 import pytest
 
+from tests.ui._focus_ring_helpers import ring_calls, ring_visual_rect
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.ui import DatePicker, TimePicker, Window
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
 from tiny_gui.ui.form.datepicker import _KeyboardCalendar
 
 _LEFT, _UP, _RIGHT, _DOWN, _ENTER, _ESCAPE = 37, 38, 39, 40, 13, 27
@@ -68,13 +68,11 @@ def _render(component):
 
 
 def _focus_ring_rects(ctx):
-    """键盘焦点环外层扩散环（半透明填充 + 格子尺寸外扩，局部坐标）。"""
+    """键盘焦点环的外边界（外侧描边，局部坐标）。"""
     return [
-        call["rect"]
-        for call in ctx.find_calls("draw_rectangle")
-        if call["fill"] is not None
-        and call["fill"].a == FOCUS_RING_ALPHA
-        and call["rect"].width < 60
+        ring_visual_rect(call)
+        for call in ring_calls(ctx.find_calls("draw_rectangle"))
+        if ring_visual_rect(call).width < 60
     ]
 
 
@@ -127,9 +125,10 @@ class TestDatePickerKeyboardNavigation:
         assert len(rings) == 1
         first = rings[0]
         focus_cell = calendar._cells[calendar._cell_index[calendar.keyboard_focus_date]]
-        assert first.x == pytest.approx(focus_cell.offset_x - FOCUS_RING_SPREAD)
-        assert first.y == pytest.approx(focus_cell.offset_y - FOCUS_RING_SPREAD)
-        assert first.width == pytest.approx(focus_cell.width + FOCUS_RING_SPREAD * 2)
+        # 环画在格子内缘：外边界就是格子本身
+        assert first.x == pytest.approx(focus_cell.offset_x)
+        assert first.y == pytest.approx(focus_cell.offset_y)
+        assert first.width == pytest.approx(focus_cell.width)
 
         _press(runner, _RIGHT)
         runner.pump_frame()

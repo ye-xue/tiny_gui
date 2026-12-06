@@ -285,3 +285,49 @@ class TestFocusVisibility:
         child.parent = parent
         fm.request_focus(child)
         assert fm.get_focused() is child
+
+
+class TestFocusVisibleModality:
+    """focus-visible 输入模态：键盘可见、指针隐藏（antd ``:focus-visible`` 语义）。"""
+
+    def test_default_is_keyboard(self):
+        fm = FocusManager()
+        assert fm.is_focus_visible() is True
+
+    def test_pointer_hides_and_keyboard_restores(self):
+        fm = FocusManager()
+        comp = _MockComponent("c")
+        fm.register(comp)
+        fm.request_focus(comp)
+
+        fm.note_input(FocusManager.MODALITY_POINTER)
+        assert fm.is_focus_visible() is False
+
+        fm.note_input(FocusManager.MODALITY_KEYBOARD)
+        assert fm.is_focus_visible() is True
+
+    def test_programmatic_focus_keeps_current_modality(self):
+        """程序化 request_focus 不重置模态（测试 / 键盘进入组件的既有行为）。"""
+        fm = FocusManager()
+        comp = _MockComponent("c")
+        fm.register(comp)
+        fm.note_input(FocusManager.MODALITY_POINTER)
+        fm.request_focus(comp)
+        assert fm.is_focus_visible() is False
+
+    def test_modality_change_repaints_focused_component(self):
+        fm = FocusManager()
+        comp = _MockComponent("c")
+        comp.request_repaint = lambda: setattr(comp, "_repainted", True)
+        fm.register(comp)
+        fm.request_focus(comp)
+
+        fm.note_input(FocusManager.MODALITY_POINTER)
+        assert getattr(comp, "_repainted", False) is True
+
+    def test_unknown_modality_raises(self):
+        fm = FocusManager()
+        import pytest
+
+        with pytest.raises(ValueError):
+            fm.note_input("touch")

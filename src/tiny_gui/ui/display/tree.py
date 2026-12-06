@@ -567,6 +567,8 @@ class Tree(FocusableMixin, Component):
         search_h = self._search_bar_height()
         if row_y + row_h <= search_h or row_y >= self.height:
             return
+        # 环画在行内缘：Tree 的 body 有裁剪区，向外扩会被裁掉左右/上边；
+        # 预先内缩 spread 后，外侧描边正好落在行的最外 2px，且不压相邻行。
         spread = float(FOCUS_RING_SPREAD)
         self.paint_focus_ring(
             context,

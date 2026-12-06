@@ -42,10 +42,13 @@ def test_button_registers_and_unregisters_focus(headless_runner):
 
 
 def _ring_calls(ctx):
+    """本次绘制中的统一焦点环（alpha == FOCUS_RING_ALPHA 的描边）。"""
     return [
         call
         for call in ctx.draw_rectangle.call_args_list
-        if call.kwargs.get("fill_color") is not None and call.kwargs["fill_color"].a == FOCUS_RING_ALPHA
+        if call.kwargs.get("fill_color") is None
+        and call.kwargs.get("border_color") is not None
+        and call.kwargs["border_color"].a == FOCUS_RING_ALPHA
     ]
 
 
@@ -63,7 +66,9 @@ def test_button_paints_focus_ring_only_when_focused(headless_runner):
     rings = _ring_calls(ctx)
     assert len(rings) == 1
     glow = rings[0]
-    assert glow.args[0].x == -FOCUS_RING_SPREAD
+    # 外侧描边路径外扩 spread/2，外边界仍是 -spread
+    assert glow.args[0].x == -FOCUS_RING_SPREAD / 2
+    assert glow.kwargs["border_width"] == FOCUS_RING_SPREAD
     # 1px 实色边框通道
     assert any(call.kwargs.get("border_color") is not None for call in ctx.draw_rectangle.call_args_list)
 

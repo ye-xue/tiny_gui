@@ -10,6 +10,7 @@ Checkbox / Radio / Switch / Slider / Rate / Segmented 六类选择控件上的�
 - ``paint_bounds`` 覆盖焦点环外扩（视口剔除不截断，AGENTS §18）。
 """
 
+from tests.ui._focus_ring_helpers import ring_calls
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.ui import (
@@ -23,7 +24,7 @@ from tiny_gui.ui import (
     Switch,
     Window,
 )
-from tiny_gui.ui._focus_ring import FOCUS_RING_ALPHA, FOCUS_RING_SPREAD
+from tiny_gui.ui._focus_ring import FOCUS_RING_SPREAD
 from tiny_gui.ui._hit_area import HIT_MIN_SIZE
 
 # ==================== 公共辅助 ====================
@@ -54,12 +55,8 @@ def _render(component):
 
 
 def _ring_calls(ctx):
-    """焦点环外环：fill alpha == FOCUS_RING_ALPHA 的圆角矩形。"""
-    return [
-        call
-        for call in ctx.find_calls("draw_rectangle")
-        if call["fill"] is not None and call["fill"].a == FOCUS_RING_ALPHA
-    ]
+    """焦点环外环：alpha == FOCUS_RING_ALPHA 的圆角描边。"""
+    return ring_calls(ctx.find_calls("draw_rectangle"))
 
 
 def _border_calls(ctx):
@@ -78,10 +75,11 @@ def _assert_focus_ring(component, window):
     window.focus_manager.request_focus(component)
     ctx = _render(component)
     rings = _ring_calls(ctx)
-    # P1-A 焦点环 = 单个 2px 外环填充 + 1px 实色边框
+    # P1-A 焦点环 = 单个外侧 2px 描边 + 1px 实色边框
     assert len(rings) == 1
-    assert rings[0]["rect"].x == -FOCUS_RING_SPREAD
-    assert rings[0]["rect"].y == -FOCUS_RING_SPREAD
+    # 描边路径外扩 spread/2；外边界仍是 -spread
+    assert rings[0]["rect"].x == -FOCUS_RING_SPREAD / 2
+    assert rings[0]["rect"].y == -FOCUS_RING_SPREAD / 2
     assert _border_calls(ctx)
 
     window.focus_manager.clear_focus()

@@ -688,16 +688,34 @@ class Menu(FocusableMixin, Component):
             event.stop_propagation()
 
     def _paint_focus_ring(self, context: IGraphicsContext) -> None:
-        """焦点菜单项绘制统一焦点环（绘制期属性，仅聚焦时）。"""
-        if self.disabled or not self.is_focused():
+        """焦点菜单项绘制统一焦点环（绘制期属性，仅聚焦且 focus-visible 时）。
+
+        focus-visible 输入模态由 ``FocusManager`` 统一记录（鼠标按下 → 指针模态，
+        键盘输入 → 键盘模态）：antd 的选中态只有平铺背景，指针点选时不应再叠
+        焦点环；键盘导航 / Tab 聚焦仍然绘制。
+        """
+        if self.disabled or not self.is_focused() or not self.is_focus_visible():
             return
         entry = self._focus_entry()
         if entry is None:
             return
         _item, x, y, w, h = entry
+        # 环贴合条目的视觉面（与选中 / 悬停圆角背景同源），而不是整行：
+        # 垂直行内缩 hover_inset / 上下 2px，水平栏内缩 hover_inset / 2。
+        metrics = menu_metrics()
+        hover_inset = float(metrics["hover_inset"])
+        if self.mode == MenuMode.HORIZONTAL:
+            dx = dy = hover_inset / 2.0
+            dw = max(0.0, w - hover_inset)
+            dh = max(0.0, h - hover_inset)
+        else:
+            dx = hover_inset
+            dy = 2.0
+            dw = max(0.0, w - hover_inset * 2.0)
+            dh = max(0.0, h - 4.0)
         self.paint_focus_ring(
             context,
-            Rect(x, y, w, h),
+            Rect(x + dx, y + dy, dw, dh),
             radius=float(resolve_component_tokens("Menu")["item_border_radius"]),
         )
 
