@@ -38,6 +38,9 @@ _SERIES_SYMBOLS: Tuple[str, ...] = ("circle", "square", "triangle", "diamond")
 # 形状标记适用的点类图表：折线 / 雷达 / 散点（柱状 / 饼图 / 气泡保留各自既有编码）。
 _SYMBOL_CHART_TYPES = (ChartType.LINE, ChartType.RADAR, ChartType.SCATTER)
 
+#: 数值标签碰撞抽稀的包围盒外扩（光学微调：让相邻标签留出呼吸空间，不参与布局）。
+_VALUE_LABEL_PADDING = 2.0
+
 
 class Chart(Component):
     """统一图表组件（参考 Chart.js 接口设计）。
@@ -51,6 +54,11 @@ class Chart(Component):
 
     DEFAULT_WIDTH = 400
     DEFAULT_HEIGHT = 250
+    #: 响应式降级阈值（GUIDE_design §3.6 / §4.1 P1）：设计上的最小可读尺寸。
+    #: 可用空间低于该阈值时隐藏图例并进一步抽稀轴标签；布局仍严格服从父约束
+    #: （约束是唯一出口，AGENTS §5 / §19），空间更小时继续缩但保持内容可辨。
+    MIN_WIDTH = 280
+    MIN_HEIGHT = 200
 
     # 三态种类（内部状态视图标识；公开面只有 empty / show_empty / loading / error）
     _STATE_LOADING = "loading"
@@ -479,6 +487,9 @@ class Chart(Component):
         self._cached_radar_points: Dict[Tuple[int, int], Tuple[float, float]] = {}
         self._cached_scatter_points: Dict[Tuple[int, int], Tuple[float, float]] = {}
         self._cached_bubble_points: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
+
+        #: 本帧已绘制的数值标签矩形（``show_values`` 碰撞抽稀，绘制期状态）。
+        self._value_label_rects: List[Tuple[float, float, float, float]] = []
 
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
@@ -955,9 +966,17 @@ class Chart(Component):
     # ==================== 布局 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        """首选画布尺寸：标准图 400×250，饼 / 环 / 雷达 280×280。
+
+        最小可读尺寸见 :attr:`MIN_WIDTH` / :attr:`MIN_HEIGHT`（280×200）：
+        首选取值恒不小于最小尺寸，实际布局仍由父约束 ``constrain`` 决定
+        （AGENTS §5 / §19），空间不足时按响应式规则降级（隐藏图例 / 抽稀轴标签）。
+        """
+        min_w = float(self.MIN_WIDTH)
+        min_h = float(self.MIN_HEIGHT)
         if self.type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA):
-            return (280, 280)
-        return (self.DEFAULT_WIDTH, self.DEFAULT_HEIGHT)
+            return (max(280.0, min_w), max(280.0, min_h))
+        return (max(float(self.DEFAULT_WIDTH), min_w), max(float(self.DEFAULT_HEIGHT), min_h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 先同步三态视图（幂等）：状态激活时它参与本次布局
@@ -987,6 +1006,7 @@ class Chart(Component):
         self._cached_radar_points.clear()
         self._cached_scatter_points.clear()
         self._cached_bubble_points.clear()
+        self._value_label_rects.clear()
 
         # 绘制背景色
         if self.background_color is not None:
@@ -1039,23 +1059,89 @@ class Chart(Component):
 
     # ==================== 图例 ====================
 
-    def _render_legend(self, context):
+    def _legend_items(self) -> List[Tuple[str, Color, str]]:
+        """图例条目 (label, color, symbol)：定义在单一出口，布局与绘制共用。
+
+        系列图表使用数据集顺序；饼 / 环形 / 极地图的条目是切片。symbol 与数据点
+        标记同步（F-CHART-18：颜色不是唯一系列通道）。
+        """
         if not self._datasets:
-            return
-        # 每项 = (label, color, symbol)：symbol 为图例色块形状（系列图表与标记同步，
-        # 饼 / 环形 / 极地为切片，统一 circle = 既有圆角色块）。
-        items: List[Tuple[str, Color, str]] = []
+            return []
         if self.type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.POLAR_AREA):
             data = self._datasets[0].get("data", []) if self._datasets else []
-            items = [
+            return [
                 (self._labels[i] if i < len(self._labels) else f"#{i + 1}", self._get_slice_color(i), "circle")
                 for i in range(len(data))
             ]
-        else:
-            items = [
-                (ds.get("label", f"系列{si + 1}"), self._get_series_color(si), self._series_symbol(si))
-                for si, ds in enumerate(self._datasets)
-            ]
+        return [
+            (ds.get("label", f"系列{si + 1}"), self._get_series_color(si), self._series_symbol(si))
+            for si, ds in enumerate(self._datasets)
+        ]
+
+    def _legend_is_visible(self) -> bool:
+        """图例是否参与布局 / 绘制（响应式降级：窄画布或条目放不下时隐藏）。
+
+        判定使用估算宽度（与 ``_max_label_text_width`` 同口径），供 ``layout``
+        阶段没有渲染上下文时也能决定是否预留图例行高；绘制阶段再用精确测量
+        截断文本，二者不会向容器外溢。
+        """
+        if not self.legend or not self._datasets:
+            return False
+        if self.width < float(self.MIN_WIDTH) or self.height < float(self.MIN_HEIGHT):
+            return False
+        items = self._legend_items()
+        if not items:
+            return False
+        metrics = chart_metrics()
+        box_size = float(metrics["legend_swatch_size"])
+        gap = float(metrics["legend_gap"])
+        item_gap = float(metrics["legend_item_gap"])
+        font_size = float(resolve_component_tokens("Chart")["legend_font_size"])
+        widths = [
+            box_size + gap + estimate_text_width(label, font_size) + item_gap
+            for label, _color, _symbol in items
+        ]
+        available = max(0.0, self.width)
+        if sum(widths) <= available:
+            return True
+        # 放不下时允许逐项省略；每个条目至少要有「色块 + 间距 + 省略号」的预算，
+        # 否则图例只剩色块、没有可读信息，直接隐藏。
+        per_item = available / len(items)
+        min_item = (
+            box_size
+            + gap
+            + estimate_text_width("…", font_size)
+            + item_gap
+        )
+        return per_item >= min_item
+
+    @staticmethod
+    def _ellipsize_text(context, text: str, font: Font, max_width: float) -> str:
+        """按精确测量把文本截断到 ``max_width`` 内并追加省略号（放不下返回空串）。"""
+        if max_width <= 0:
+            return ""
+        width, _ = context.measure_text(text, font)
+        if width <= max_width:
+            return text
+        ellipsis = "…"
+        ellipsis_w, _ = context.measure_text(ellipsis, font)
+        if ellipsis_w > max_width:
+            return ""
+        low, high = 0, len(text)
+        while low < high:
+            mid = (low + high + 1) // 2
+            candidate = text[:mid] + ellipsis
+            candidate_w, _ = context.measure_text(candidate, font)
+            if candidate_w <= max_width:
+                low = mid
+            else:
+                high = mid - 1
+        return text[:low] + ellipsis
+
+    def _render_legend(self, context):
+        if not self._legend_is_visible():
+            return
+        items = self._legend_items()
         if not items:
             return
         font = self._theme_font(
@@ -1066,18 +1152,36 @@ class Chart(Component):
         box_size = float(legend_metrics["legend_swatch_size"])
         gap = float(legend_metrics["legend_gap"])
         item_gap = float(legend_metrics["legend_item_gap"])
-        total_w = 0
-        item_widths = []
+        available = max(0.0, self.width)
+        natural_widths = []
         for label, _color, _symbol in items:
             tw, _ = context.measure_text(label, font)
-            w = box_size + gap + tw + item_gap
-            item_widths.append(w)
-            total_w += w
-        start_x = (self.width - total_w) / 2
+            natural_widths.append(box_size + gap + tw + item_gap)
+        total_w = sum(natural_widths)
+        if total_w <= available:
+            display_labels = [label for label, _color, _symbol in items]
+            item_widths = natural_widths
+        else:
+            # 溢出：给每个条目均分宽度并省略标签（比 start_x 为负 / 压出容器安全）。
+            per_item = available / len(items)
+            text_budget = max(0.0, per_item - box_size - gap - item_gap)
+            display_labels = [
+                self._ellipsize_text(context, label, font, text_budget)
+                for label, _color, _symbol in items
+            ]
+            item_widths = []
+            for display in display_labels:
+                tw, _ = context.measure_text(display, font)
+                item_widths.append(box_size + gap + tw + item_gap)
+            total_w = sum(item_widths)
+        # 绘制期再钳一次：浮点测量误差也不得把 start_x 推成负数。
+        start_x = max(0.0, (available - total_w) / 2.0)
         y = self.height - self._legend_offset() + float(legend_metrics["legend_padding_y"])
         text_color = resolve_component_tokens("Chart")["legend_text"]
         x = start_x
-        for i, (label, color, symbol) in enumerate(items):
+        for index, (label, color, symbol) in enumerate(items):
+            if x + item_widths[index] > available + 0.01:
+                break
             # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
             self._draw_legend_swatch(
                 context,
@@ -1089,9 +1193,10 @@ class Chart(Component):
                 # 图例色块圆角独立于柱圆角（F-CHART P2：bar_radius=0 时图例不应变方）
                 float(legend_metrics["legend_swatch_radius"]),
             )
-            tw, th = context.measure_text(label, font)
-            context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
-            x += item_widths[i]
+            display = display_labels[index]
+            tw, th = context.measure_text(display, font)
+            context.draw_text(display, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
+            x += item_widths[index]
 
     # ==================== 副标题 ====================
 
@@ -1118,6 +1223,31 @@ class Chart(Component):
         )
         title_y = float(chart_metrics()["title_padding_y"])
         context.draw_text(self._title, Rect((self.width - tw) / 2, title_y, tw, th), font, text_color)
+
+    # ==================== 数值标签（碰撞抽稀） ====================
+
+    def _paint_value_label(self, context, text: str, rect: Rect, font: Font, color: Color) -> bool:
+        """绘制数值标签；与已绘制标签包围盒相交时跳过（``show_values`` 抽稀）。
+
+        轴 / 图例 / 数据点本身不参与该碰撞集合：只抽稀数值标签，保证坐标轴与
+        系列信息完整。抽稀是绘制期决策，不改变布局 / 数据缓存。
+        """
+        pad = _VALUE_LABEL_PADDING
+        candidate = (
+            float(rect.x) - pad,
+            float(rect.y) - pad,
+            float(rect.width) + pad * 2.0,
+            float(rect.height) + pad * 2.0,
+        )
+        left, top, right, bottom = candidate[0], candidate[1], candidate[0] + candidate[2], candidate[1] + candidate[3]
+        for other in self._value_label_rects:
+            other_left, other_top = other[0], other[1]
+            other_right, other_bottom = other_left + other[2], other_top + other[3]
+            if left < other_right and other_left < right and top < other_bottom and other_top < bottom:
+                return False
+        self._value_label_rects.append(candidate)
+        context.draw_text(text, rect, font, color)
+        return True
 
     # ==================== 折线图 ====================
 
@@ -1191,8 +1321,12 @@ class Chart(Component):
                 for pi, (px, py) in enumerate(points):
                     val_text = self._format_value(series[pi])
                     tw, th = context.measure_text(val_text, val_font)
-                    context.draw_text(
-                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
+                    self._paint_value_label(
+                        context,
+                        val_text,
+                        Rect(px - tw / 2, py - th - 4, tw, th),
+                        val_font,
+                        axis_text_color,
                     )
             if self.show_dots:
                 dot_r = max(2, self.line_width + 1)
@@ -1474,7 +1608,7 @@ class Chart(Component):
         else:
             val_y = bar_rect.y - th - 2 if val >= 0 else bar_rect.y + bar_rect.height + 2
             val_rect = Rect(bar_rect.x + bar_rect.width / 2 - tw / 2, val_y, tw, th)
-        context.draw_text(val_text, val_rect, val_font, axis_text_color)
+        self._paint_value_label(context, val_text, val_rect, val_font, axis_text_color)
 
     # ==================== 饼图 ====================
 
@@ -1916,7 +2050,8 @@ class Chart(Component):
         return float(chart_metrics()["subtitle_height"]) if self._subtitle else 0.0
 
     def _legend_offset(self) -> float:
-        return float(chart_metrics()["legend_height"]) if (self.legend and self._datasets) else 0.0
+        """图例占用的底部高度（响应式：窄画布 / 放不下时返回 0，绘图区回收空间）。"""
+        return float(chart_metrics()["legend_height"]) if self._legend_is_visible() else 0.0
 
     @staticmethod
     def _format_number(value: Any, precision: Optional[int] = None, unit: str = "") -> str:
@@ -2053,6 +2188,40 @@ class Chart(Component):
             points.append((x, y))
         return points
 
+    @staticmethod
+    def _non_overlapping_x_indices(
+        positions: List[float], widths: List[float], min_gap: float
+    ) -> List[int]:
+        """按中心对齐标签的包围盒做贪心抽稀（保留互不重叠的标签下标）。
+
+        轴标签数量超过可用宽度时，图例 / 刻度仍逐项绘制会让文字互相覆盖；
+        这里以「上一个保留标签的右边界 + 间距」为门槛，跳过会碰撞的标签。
+        """
+        kept: List[int] = []
+        last_right: Optional[float] = None
+        for index, (position, width) in enumerate(zip(positions, widths)):
+            left = position - width / 2.0
+            right = position + width / 2.0
+            if last_right is None or left >= last_right + min_gap:
+                kept.append(index)
+                last_right = right
+        return kept
+
+    @staticmethod
+    def _non_overlapping_y_indices(
+        positions: List[float], heights: List[float], min_gap: float
+    ) -> List[int]:
+        """按垂直中心对齐标签的包围盒做贪心抽稀（保留互不重叠的标签下标）。"""
+        kept: List[int] = []
+        last_bottom: Optional[float] = None
+        for index, (position, height) in enumerate(zip(positions, heights)):
+            top = position - height / 2.0
+            bottom = position + height / 2.0
+            if last_bottom is None or top >= last_bottom + min_gap:
+                kept.append(index)
+                last_bottom = bottom
+        return kept
+
     def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points):
         # ✅ self.grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self.effective_grid_color
@@ -2063,6 +2232,7 @@ class Chart(Component):
         y_gap = float(axis_metrics["y_label_gap"])
         x_gap = float(axis_metrics["x_label_gap"])
         val_range = max_val - min_val if max_val != min_val else 1
+        y_entries: List[Tuple[str, float, float, float]] = []
         for tick in ticks:
             ratio = (tick - min_val) / val_range
             y_pos = plot_y + plot_h - ratio * plot_h
@@ -2077,14 +2247,27 @@ class Chart(Component):
                 )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
+            y_entries.append((tick_text, tw, th, y_pos))
+        # 窄高画布：值轴标签按可用高度抽稀，网格线仍全量绘制。
+        kept_y = self._non_overlapping_y_indices(
+            [entry[3] for entry in y_entries], [entry[2] for entry in y_entries], y_gap
+        )
+        for index in kept_y:
+            tick_text, tw, th, y_pos = y_entries[index]
             context.draw_text(
                 tick_text, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color
             )
+        x_entries: List[Tuple[str, float, float, float]] = []
         for i, label in enumerate(self._labels[:num_points]):
             x_pos = plot_x + plot_w / 2 if num_points <= 1 else plot_x + (i / (num_points - 1)) * plot_w
-            tw, th = (
-                context.measure_text(label, axis_font)
-            )
+            tw, th = context.measure_text(label, axis_font)
+            x_entries.append((label, tw, th, x_pos))
+        # 窄宽 / 多分类：类别标签按可用宽度抽稀，避免压到相邻标签。
+        kept_x = self._non_overlapping_x_indices(
+            [entry[3] for entry in x_entries], [entry[1] for entry in x_entries], x_gap
+        )
+        for index in kept_x:
+            label, tw, th, x_pos = x_entries[index]
             context.draw_text(
                 label, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
             )
@@ -2098,7 +2281,8 @@ class Chart(Component):
         y_gap = float(axis_metrics["y_label_gap"])
         x_gap = float(axis_metrics["x_label_gap"])
         val_range = max_val - min_val if max_val != min_val else 1
-        # X轴刻度（值轴）
+        # X轴刻度（值轴）：网格全量、标签按宽度抽稀。
+        x_entries: List[Tuple[str, float, float, float]] = []
         for tick in ticks:
             ratio = (tick - min_val) / val_range
             x_pos = plot_x + ratio * plot_w
@@ -2113,16 +2297,27 @@ class Chart(Component):
                 )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
+            x_entries.append((tick_text, tw, th, x_pos))
+        kept_x = self._non_overlapping_x_indices(
+            [entry[3] for entry in x_entries], [entry[1] for entry in x_entries], x_gap
+        )
+        for index in kept_x:
+            tick_text, tw, th, x_pos = x_entries[index]
             context.draw_text(
                 tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
             )
-        # Y轴标签
+        # Y轴标签：分组高度不足时按高度抽稀。
         group_height = plot_h / num_groups if num_groups > 0 else plot_h
+        y_entries: List[Tuple[str, float, float, float]] = []
         for i, label in enumerate(self._labels[:num_groups]):
             y_pos = plot_y + i * group_height + group_height / 2
-            tw, th = (
-                context.measure_text(label, axis_font)
-            )
+            tw, th = context.measure_text(label, axis_font)
+            y_entries.append((label, tw, th, y_pos))
+        kept_y = self._non_overlapping_y_indices(
+            [entry[3] for entry in y_entries], [entry[2] for entry in y_entries], y_gap
+        )
+        for index in kept_y:
+            label, tw, th, y_pos = y_entries[index]
             context.draw_text(
                 label, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color
             )
@@ -2137,7 +2332,8 @@ class Chart(Component):
         x_gap = float(axis_metrics["x_label_gap"])
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1
-        # X轴刻度
+        # X轴刻度：网格全量、标签按宽度抽稀。
+        x_entries: List[Tuple[str, float, float, float]] = []
         for tick in x_ticks:
             ratio = (tick - x_min) / x_range
             x_pos = plot_x + ratio * plot_w
@@ -2152,10 +2348,17 @@ class Chart(Component):
                 )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
+            x_entries.append((tick_text, tw, th, x_pos))
+        kept_x = self._non_overlapping_x_indices(
+            [entry[3] for entry in x_entries], [entry[1] for entry in x_entries], x_gap
+        )
+        for index in kept_x:
+            tick_text, tw, th, x_pos = x_entries[index]
             context.draw_text(
                 tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + x_gap, tw, th), axis_font, axis_text_color
             )
-        # Y轴刻度
+        # Y轴刻度：网格全量、标签按高度抽稀。
+        y_entries: List[Tuple[str, float, float, float]] = []
         for tick in y_ticks:
             ratio = (tick - y_min) / y_range
             y_pos = plot_y + plot_h - ratio * plot_h
@@ -2170,6 +2373,12 @@ class Chart(Component):
                 )
             tick_text = self._format_value(tick)
             tw, th = context.measure_text(tick_text, axis_font)
+            y_entries.append((tick_text, tw, th, y_pos))
+        kept_y = self._non_overlapping_y_indices(
+            [entry[3] for entry in y_entries], [entry[2] for entry in y_entries], y_gap
+        )
+        for index in kept_y:
+            tick_text, tw, th, y_pos = y_entries[index]
             context.draw_text(
                 tick_text, Rect(plot_x - tw - y_gap, y_pos - th / 2, tw, th), axis_font, axis_text_color
             )

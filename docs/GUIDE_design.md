@@ -497,9 +497,12 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 **现状锚点**
 
 - 标题 `14/600`、副标题 `12/400 text_secondary`、图例 `12`、轴 `12 text_secondary`；
-  网格 `border_secondary`（`_metrics.py` chart 表的 `title_font_weight` 等）。
+  网格 `border_secondary`（`_metrics.py` chart 表的 `title_font_weight` 等）。轴标签当前
+  实现为 10，P2 收口到 12（见 §7）。
 - 默认系列色 = `primary/success/warning/error/info` + 各自 `palette[5]`。
-- 画布默认 400×250；饼/环/雷达 280×280。
+- 画布默认 400×250；饼/环/雷达 280×280；设计最小可读尺寸 280×200（`Chart.MIN_WIDTH` /
+  `MIN_HEIGHT`）。可用空间更小时按响应式规则降级：窄 / 矮画布隐藏图例、图例总宽溢出时
+  逐项省略 `…`、轴标签按可用宽高抽稀、`show_values` 数值标签碰撞抽稀（2026-12-06 P1-2）。
 - 背景默认透明；设置背景色时圆角取 `chart_metrics()["background_radius"]` = `border_radius_lg` 8
   （2026-12-02 已按「表面」角色统一）。
 - **空 / 加载 / 错误三态已接入**（`chart.py`，2026-12-01，F-CHART-01）：`empty` / `show_empty` /
@@ -508,8 +511,8 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 - 悬停取主题 `X_hover` / `palette[5]` 档位（`_hover_tint`），不再按 RGB `+30` 提亮；
   圆环/环形图中心与数据点描边用 `bg_container`，放在
   `bg_layout` / `bg_elevated` 表面上会出现色块。
-- `disabled` 未参与悬停/命中（`chart.py:366-398` 只判 tooltip）；图表没有 compact
-  度量表（`_metrics.py:1247-1296` 未覆盖 Chart）。
+- `disabled` 已接入悬停 / 命中闸门（关闭 tooltip / hover 高亮，保留静态图）；Chart 已有
+  compact 度量表（`_metrics.py` chart 表 compact 分支）。
 
 **建议**
 
@@ -518,12 +521,12 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | P0 ✅ | 补空/加载/错误三态 | **已落地（2026-12-01）**：空态用 `Empty` + 「暂无数据」；加载用 Spin；错误用 Alert + 重试 |
 | P1 ✅ | 标题 700 → 600 | **已修复**：`title_font_weight` = `font_weight_strong`（600） |
 | P1 | 分类色与语义色分离 | 至少 `error` 红只给阈值/告警；普通系列用非状态色；图例说明颜色不代表状态 |
-| P1 | 响应式尺寸 | 最小 280×200；窄宽隐藏图例/减少刻度；不要固定 400×250 溢出容器 |
+| P1 ✅ | 响应式尺寸 | **已修复（2026-12-06 P1-2）**：最小 280×200；窄宽隐藏图例、图例溢出逐项省略；轴标签按可用宽高抽稀，`show_values` 碰撞抽稀 |
 | P1 ✅ | 悬停走色板 | **已修复**：`_hover_tint` 取 `X_hover` / `palette[5]`，暗色不过曝 |
 | P2 ✅ | 背景圆角 4 → 8 | **已修复**：`background_radius` = `border_radius_lg` |
-| P2 | 数值标签默认关闭 | `show_values=False` 正确；多系列时开启会互相遮挡，需自动抽稀 |
-| P2 | 暗色表面跟随 | 圆环中心/描边改为所在表面 token（`bg_container` / `bg_elevated`） |
-| P2 | disabled 行为 | disabled 时关闭 tooltip/悬停高亮，保留静态图 |
+| P2 ✅ | 数值标签默认关闭 | `show_values=False` 正确；多系列时开启会互相遮挡，**已补碰撞抽稀**（绘制期跳过相交标签） |
+| P2 ✅ | 暗色表面跟随 | **已修复（2026-12-02 用户确认）**：圆环中心/描边改为所在表面 token（`bg_container` / `bg_elevated`） |
+| P2 ✅ | disabled 行为 | **已修复**：disabled 时关闭 tooltip/悬停高亮，保留静态图 |
 
 ### 4.2 Console
 
@@ -543,22 +546,23 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 
 **现状锚点**
 
-- 默认表面 `bg_container`、边框 `border`、圆角 `border_radius` 6、字号 `font_size_sm` 12、
-  行间距 2、padding 6/4、滚动条 thumb-only（`console.py:508-544`、`_metrics.py:955`）。
-- 级别色走 `resolve_type_color`，默认 `text`；`bold` 用 700（`console.py:63-77`）。
-- 有文本选择 + `text_selection_bg`；有自动滚动暂停/恢复；无空态文案（全文件无 empty）。
-- 已注册焦点（`console.py:489-491`）但不绘制焦点提示；鼠标选择/键盘复制未判
-  `disabled`（`console.py:804-807`）。
+- 默认表面 `bg_container`、边框 `border`、圆角 `border_radius_lg` 8、字号 `font_size_sm` 12、
+  行间距 2、padding 8/4、滚动条 thumb-only（`console.py`、`_metrics.py` console 表）。
+- 级别色走 `resolve_type_color`，默认 `text`；用户显式 `bold` 用 700（`console.py`）。
+- 有文本选择 + `text_selection_bg`；有自动滚动暂停/恢复；空日志居中显示统一空态
+  「暂无日志 + 日志输出会显示在这里」（`draw_empty_state`，2026-12-06 P1-1）。
+- 已注册焦点并绘制统一焦点环（2px 10% 外环 + 1px primary 边框）；`disabled` 下选择 /
+  复制 / 滚轮停止，保留只读展示。
 
 **建议**
 
 | 优先级 | 建议 | 说明 |
 |:---|:---|:---|
-| P1 | 补空态 | 「暂无日志」+ 一句说明；不要留纯空白面板 |
-| P1 | 行高校齐 20 | 用 `line_height_sm`，避免 12 字号配 18 行高显得拥挤 |
-| P1 | 焦点提示 | 已注册焦点但不画提示；用 `primary.with_alpha(25)` 2px 外环（参考 `_picker_base.py:1023-1040`） |
-| P2 | disabled 闸门 | 鼠标选择/键盘复制在 disabled 下应停止，保留只读展示 |
-| P2 | padding 6 → 8 | 水平内边距回到 4px 网格（6 是历史值） |
+| P1 ✅ | 补空态 | **已修复（2026-12-06 P1-1）**：「暂无日志」+「日志输出会显示在这里」；无日志时不再留纯空白面板，有日志时零额外绘制 |
+| P1 ✅ | 行高校齐 20 | **已修复**：`line_height_sm` 20 |
+| P1 ✅ | 焦点提示 | **已修复**：统一焦点环（2px 10% 外环 + 1px primary 边框） |
+| P2 ✅ | disabled 闸门 | **已修复**：鼠标选择 / 键盘复制在 disabled 下停止，保留只读展示 |
+| P2 ✅ | padding 6 → 8 | **已修复**：水平内边距 8（4px 网格） |
 | P2 | 等宽字体开关 | 代码/终端语义提供 mono family；普通日志保持系统字体 |
 | P2 | bold 700 → 600 | 与 antd 强调字重一致；用户显式 bold 可保留 700 |
 | P2 | 复制反馈 | 复制成功用 Message（轻量、不打断） |
@@ -908,11 +912,15 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 | 优先级 | 组件 | 差距 | 建议 | 视觉变化 |
 |:---|:---|:---|:---|:---|
 | P0 ✅ | Chart | ~~无空/加载/错误态~~ **已修复 2026-12-01**（F-CHART-01；同批 Table/Transfer/Select/TreeSelect 空态） | 补 `Empty` / Spin / Alert + 重试 | 新增状态 |
-| P1 ⚠️ | Chart | 标题/饼图标签 700 → **已修复 600**；悬停 `+30` → **已修复 `X_hover` 色板**；语义色当分类色未改 | 600；分类色；走 `X_hover`/色板档 | 是 |
-| P1 | Chart | 固定 400×250，无响应式降级 | 最小尺寸 + 隐藏图例/刻度 | 是 |
-| P1 | Chart | 暗色表面耦合：圆环中心/描边用 `bg_container` | 按所在表面取 `bg_layout`/`bg_elevated` | 是 |
-| P1 | Console | 无空态 | 「暂无日志」+ 说明 | 新增 |
+| P1 ✅ | Chart | 标题/饼图标签 700 → **已修复 600**；悬停 `+30` → **已修复 `X_hover` 色板**；分类色 → **已修复（`chart_colors` 分类色板，语义色只给阈值/告警；2026-12-02 用户确认）** | 600；分类色；走 `X_hover`/色板档 | 是 |
+| P1 ✅ | Chart | 固定 400×250，无响应式降级 —— **已修复 2026-12-06**（最小 280×200；窄宽隐藏图例、图例溢出省略、轴标签 / 数值标签抽稀） | 最小尺寸 + 隐藏图例/刻度 | 是 |
+| P1 ✅ | Chart | 暗色表面耦合：圆环中心/描边用 `bg_container` —— **已修复（2026-12-02 用户确认）** | 按所在表面取 `bg_layout`/`bg_elevated` | 是 |
+| P1 ✅ | Console | 无空态 —— **已修复 2026-12-06**（统一 `draw_empty_state`：「暂无日志 + 日志输出会显示在这里」） | 「暂无日志」+ 说明 | 新增 |
 | P1 ✅ | Console | 注册焦点但无视觉；disabled 未闸门选择/复制 —— **已修复**（焦点环 + disabled 交互闸门） | 焦点外环；disabled 停交互 | 是 |
+| P1 ✅ | Tabs | 窄宽等分兜底后标题仍按自然宽绘制、压到相邻标签 —— **已修复 2026-12-06**（按可用宽度截断 + 省略号，绘制宽度不越界） | 截断 + `…` | 是（窄宽） |
+| P1 ✅ | Button | `text` / `link` 变体命中高 18 < 24 —— **已修复 2026-12-06**（`expand_hit_rect` 命中 ≥24×24，视觉 / 布局不变） | 命中 ≥24 | 是（热区） |
+| P1 ✅ | Select | clear 命中 18、chip 关闭命中 16 —— **已修复 2026-12-06**（clear ≥24；chip 关闭 ≥24 并钳制在本 chip 内） | 命中 ≥24 | 是（热区） |
+| P1 ✅ | Cascader / TreeSelect / RangePicker | 键盘焦点不可见；RangePicker 未注册 FocusManager（Tab 不可达） —— **已修复 2026-12-06**（统一焦点环；RangePicker 注册 + Enter/Space/↓ 打开、Esc 关闭） | 焦点环；Tab 可达 | 是（焦点） |
 | P1 ✅ | PerformanceOverlay | 关闭命中 20 < 24；阴影 offset/blur 未走主题 —— **已修复**（命中 ≥24 + secondary 成组阴影） | slack 6 或视觉 16；用 `shadow_secondary_*` | 是（热区） |
 | P1 ✅ | Loading | 2s 阈值/降级 —— **已口径化**：`reduced` 仍旋转（状态反馈）、`off` 静态零注册；文档与测试同步 | 文档 + 示例；`off` 验收 | 否 |
 | P1 ✅ | Fullscreen | 无可见退出 affordance —— **已修复**（角落退出按钮 + ESC + 焦点归还） | 角落退出按钮 + ESC | 是 |

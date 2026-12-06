@@ -10,7 +10,7 @@ import asyncio
 import inspect
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Sequence, Tuple, Union, cast
 
-from ...core import Rect
+from ...core import Color, Rect
 from ...core.background import run_in_background
 from ...core.events import EventType
 from ...core.logger import logger
@@ -18,6 +18,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import focus_ring_bounds, paint_focus_ring
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import cascader_metrics
 from ..core import BoxConstraints, Component
@@ -650,6 +651,9 @@ class Cascader(ThemeListenerMixin):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_CLICK, self._handle_trigger_click, capture=True)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
+        # 焦点变化：只重绘焦点环（绘制期属性，不触发布局；P1-6）
+        self.on(EventType.FOCUS_IN, self._on_focus_repaint)
+        self.on(EventType.FOCUS_OUT, self._on_focus_repaint)
         self._sync_trigger()
         if open is not None:
             self.open = open
@@ -1536,6 +1540,21 @@ class Cascader(ThemeListenerMixin):
         self._arrow_icon.paint(context)
         if self._clear_icon.visible:
             self._clear_icon.paint(context)
+        # focus-visible：统一焦点环（1px 语义色边框 + 2px 10% 外环，绘制期属性）。
+        # 最后绘制，不改变子内容布局；颜色保留 error / warning 语义（P1-6）。
+        if self._focus_visible():
+            t = theme_manager.current_theme
+            paint_focus_ring(
+                context,
+                Rect(0, 0, self.width, self.height),
+                radius=t.border_radius,
+                color=self._focus_ring_color(),
+                border_width=t.line_width,
+            )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（视觉外扩不扩大命中，AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
 
     def _clear_hit_rect(self) -> Tuple[float, float, float, float]:
         """清空件命中矩形：视觉 12 以中心为基准外扩到 ≥24×24（视觉 / 布局不变）。
@@ -1560,6 +1579,29 @@ class Cascader(ThemeListenerMixin):
         ):
             return icon
         return super().find_component_at(x, y)
+
+    # ==================== 焦点（FocusManager / focus-visible） ====================
+
+    def _on_focus_repaint(self, event) -> None:
+        """焦点变化：只重绘（焦点环是绘制期属性，不触发布局）。"""
+        self.request_repaint()
+
+    def _focus_visible(self) -> bool:
+        """聚焦且 focus-visible 时返回 True；无 FocusManager 时安全返回 False。"""
+        window = self.get_root_window()
+        manager = getattr(window, "focus_manager", None) if window is not None else None
+        if manager is None:
+            return False
+        return bool(manager.has_focus(self) and manager.is_focus_visible())
+
+    def _focus_ring_color(self) -> Color:
+        """焦点环颜色：error / warning 保留语义色，其余用 primary。"""
+        t = theme_manager.current_theme
+        if self._status == ValidateStatus.ERROR:
+            return t.error
+        if self._status == ValidateStatus.WARNING:
+            return t.warning
+        return t.primary
 
     # ==================== 主题 / 生命周期 ====================
 

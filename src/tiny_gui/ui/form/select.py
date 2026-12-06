@@ -15,6 +15,7 @@ from ...theme import theme_manager
 from .._color import ColorLike, coerce_color
 from .._empty_state import create_empty_view
 from .._focus_ring import focus_ring_bounds, paint_focus_ring, register_focusable, unregister_focusable
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import select_metrics, select_tokens
 from .._semantic_colors import resolve_color
 from ..core import BoxConstraints, Component
@@ -116,11 +117,31 @@ class _MultiValueView(Component):
         size = self._CLOSE_ICON
         return (x + w - self._chip_metrics()["chip_padding_x"] - size, y + (h - size) / 2, float(size))
 
+    def close_hit_rect(self, index: int) -> Tuple[float, float, float, float]:
+        """第 index 个标签关闭按钮的命中矩形（视觉 10，外扩到 ≥24×24）。
+
+        水平方向保持命中宽度整体平移进该 chip 的矩形，避免扩到相邻 chip；
+        垂直方向钳制到 ``[0, self.height]``，避免超出触发器。
+        """
+        cx, cy, size = self.close_rect(index)
+        hit_x, hit_y, hit_w, hit_h = expand_hit_rect(cx, cy, size, size)
+        _, chip_x, _chip_y, chip_w, _chip_h = self._chips[index]
+        if chip_w < hit_w:
+            # 极窄 chip（理论上不可达）：退化为整个 chip 宽，绝不越界
+            hit_x, hit_w = chip_x, chip_w
+        else:
+            hit_x = min(max(hit_x, chip_x), chip_x + chip_w - hit_w)
+        limit = float(self.height)
+        if limit < hit_h:
+            hit_y, hit_h = 0.0, max(0.0, limit)
+        else:
+            hit_y = min(max(hit_y, 0.0), limit - hit_h)
+        return (hit_x, hit_y, hit_w, hit_h)
+
     def hit_close(self, lx: float, ly: float) -> int:
         """命中关闭按钮的标签下标（无命中返回 -1）。"""
         for index in range(len(self._chips)):
-            x, y, size = self.close_rect(index)
-            if x - 3 <= lx <= x + size + 3 and y - 3 <= ly <= y + size + 3:
+            if contains_hit(self.close_hit_rect(index), lx, ly):
                 return index
         return -1
 
@@ -1936,11 +1957,15 @@ class Select(ThemeListenerMixin):
         y = (self.effective_height - size) / 2
         return (x, y, float(size))
 
+    def _clear_hit_rect(self) -> Tuple[float, float, float, float]:
+        """clear 图标命中矩形：视觉 14 以中心外扩到 24×24（GUIDE_design §3.3）。"""
+        x, y, size = self._clear_icon_rect()
+        return expand_hit_rect(x, y, size, size)
+
     def _hit_clear_icon(self, lx: float, ly: float) -> bool:
         if not self._clear_icon_visible():
             return False
-        x, y, size = self._clear_icon_rect()
-        return x - 2 <= lx <= x + size + 2 and y - 2 <= ly <= y + size + 2
+        return contains_hit(self._clear_hit_rect(), lx, ly)
 
     def _hit_chip_close(self, lx: float, ly: float) -> int:
         """命中多选标签关闭按钮（Select 局部坐标 → 标签局部坐标）。"""

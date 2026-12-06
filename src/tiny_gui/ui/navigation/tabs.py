@@ -6,7 +6,7 @@ Tabs 选项卡组件
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple, Union, cast
 
-from ...core import Color, Rect
+from ...core import Color, Font, Rect
 from ...core.animation import AnimationController, CurvedAnimation, Curves, Tween
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
@@ -213,6 +213,52 @@ class _TabTitle(Component):
         inner = max(0.0, self.width - self._close_slot() - 2 * self._padding_x)
         return self._padding_x + max(0.0, (inner - self._content_width()) / 2)
 
+    def _label_available_width(self) -> float:
+        """标签文字实际可用宽度（扣除关闭槽 / 内边距 / 图标与图标间距）。"""
+        icon_w = self._icon_size()[0]
+        icon_gap = float(tabs_metrics(self._tabs_ref.size)["icon_gap"]) if self._icon is not None else 0.0
+        available = self.width - self._close_slot() - 2 * self._padding_x - icon_w - icon_gap
+        return max(0.0, available)
+
+    @staticmethod
+    def _fit_label(
+        context: IGraphicsContext, label: str, font: Font, max_width: float
+    ) -> Tuple[str, float]:
+        """把标签截断到 ``max_width`` 内，溢出时追加省略号（GUIDE_design §3.4）。
+
+        Returns:
+            ``(display_text, measured_width)``；放不下任何文本（含省略号）时返回
+            空串与宽度 0，调用方不绘制标签。
+        """
+        if not label or max_width <= 0:
+            return ("", 0.0)
+        full_w = float(context.measure_text(label, font)[0])
+        if full_w <= max_width:
+            return (label, full_w)
+
+        ellipsis = "…"
+        ellipsis_w = float(context.measure_text(ellipsis, font)[0])
+        if ellipsis_w > max_width:
+            return ("", 0.0)
+
+        # 二分最大可保留前缀长度（宽度随前缀单调不减）
+        best = 0
+        best_w = 0.0
+        low, high = 0, len(label)
+        while low <= high:
+            mid = (low + high) // 2
+            candidate = label[:mid] + ellipsis
+            width = float(context.measure_text(candidate, font)[0])
+            if width <= max_width:
+                best, best_w = mid, width
+                low = mid + 1
+            else:
+                high = mid - 1
+        if best <= 0:
+            # 至少省略号本身放得下（上面已确认），保留一个可读的溢出提示。
+            return (ellipsis, ellipsis_w)
+        return (label[:best] + ellipsis, best_w)
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         preferred_w, preferred_h = self.get_preferred_size()
         self.width = constraints.max_width if constraints.max_width != float("inf") else preferred_w
@@ -261,7 +307,6 @@ class _TabTitle(Component):
         if not self._disabled and hover_progress > 0.0:
             color = lerp_color(color, self._tabs_ref.effective_hover_color, hover_progress)
 
-        text_w = self._label_width()
         _, text_h = self.get_preferred_size()
         icon_w = 0.0
         if self._icon is not None:
@@ -272,18 +317,27 @@ class _TabTitle(Component):
         text_x = self._content_start() + (icon_w + icon_gap if icon_w else 0)
         text_y = (content_height - text_h) / 2
 
-        from ...core import Font
-
         font = Font(
             size=self._font_size,
             weight=int(tokens["selected_font_weight"] if self._is_active else tokens["font_weight"]),
         )
-        context.draw_text(
-            self._label,
-            Rect(text_x, text_y, text_w, text_h),
-            font,
-            color,
-        )
+        # 等分溢出兜底时标题矩形可能窄于自然文本宽：按实际可用宽度截断 + 省略号，
+        # 绘制宽度取截断后测量宽，绝不压到相邻标签（AGENTS §18 / GUIDE_design §3.4）。
+        available = self._label_available_width()
+        natural_w = self._label_width()
+        if natural_w <= available:
+            # 快路径：宽度充足时沿用估算宽度（与改动前一致，render 不做平台测量）
+            label, text_w = self._label, natural_w
+        else:
+            # 等分溢出兜底：按精确可用宽度截断 + 省略号，绝不压到相邻标签
+            label, text_w = self._fit_label(context, self._label, font, available)
+        if label:
+            context.draw_text(
+                label,
+                Rect(text_x, text_y, text_w, text_h),
+                font,
+                color,
+            )
 
         # 关闭图标：AntD tab-remove 无底色，默认 colorTextDescription，悬停 colorText（0.3s 过渡）
         rect = self._close_icon_rect()

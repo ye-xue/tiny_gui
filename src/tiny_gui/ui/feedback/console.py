@@ -24,6 +24,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._color import ColorLike, coerce_color
 from .._component_tokens import console_colors
+from .._empty_state import draw_empty_state
 from .._focus_ring import FocusableMixin, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import console_metrics, control_metrics
@@ -45,6 +46,10 @@ _SCROLLBAR_HIT_MIN_SIZE = 12.0
 
 #: 复制成功轻提示的 Message key：连续复制复用同一条提示，避免消息堆叠。
 _COPY_FEEDBACK_MESSAGE_KEY = "console-copy"
+
+#: 无日志时的统一空态文案（GUIDE_design §3.4：说明原因 + 下一步）。
+_EMPTY_DESCRIPTION = "暂无日志"
+_EMPTY_DETAILS = "日志输出会显示在这里"
 
 
 class ConsoleLine:
@@ -1970,6 +1975,16 @@ class Console(FocusableMixin, Component):
 
         if not self._layout_lines:
             self._build_layout_lines()
+
+        # 空态（F-CON-01 / GUIDE_design §3.4）：无日志行时在内容区居中绘制
+        # 统一空态（图形 + 说明），不覆盖滚动条 / 边框；有行时零绘制。
+        if not self._lines:
+            draw_empty_state(
+                context,
+                Rect(0, 0, content_w, viewport_h),
+                description=_EMPTY_DESCRIPTION,
+                details=_EMPTY_DETAILS,
+            )
 
         if self.has_selection() and self.selectable and not self.disabled:
             self._render_selection(context)

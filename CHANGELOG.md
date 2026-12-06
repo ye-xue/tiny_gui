@@ -1,5 +1,29 @@
 # Changelog
 
+## 未发布 — 设计审计 P1 修复：空态 / 响应式 / 命中区 / 焦点（2026-12-06）
+
+对应 `docs/AUDIT_design_2026-12-06.md` §二 的 7 条 P1；默认视觉不变（除窄宽降级与空态），
+无破坏性 API 变化。
+
+- Console：无日志时在内容区居中绘制统一空态（`draw_empty_state`：「暂无日志」+
+  「日志输出会显示在这里」），有日志时零额外绘制。
+- Chart：新增 `MIN_WIDTH/MIN_HEIGHT` = 280×200；窄 / 矮画布隐藏图例并回收行高，
+  图例总宽溢出时逐项省略 `…`（`start_x` 不为负），轴标签按可用宽高抽稀，
+  `show_values` 数值标签碰撞抽稀。
+- Tabs：标题按实际可用宽度（扣除关闭槽 / 内边距 / 图标）截断 + `…`，不再压到相邻标签；
+  宽松宽度仍走估算自然宽快路径。
+- Button：全变体命中矩形经 `expand_hit_rect` 扩到 ≥24×24；`text` / `link` 视觉高 18、
+  布局不变，solid 命中恒等。
+- Select：clear 命中 14→≥24；多选 chip 关闭命中 10→≥24，并钳制在本 chip / 触发器内。
+- Cascader / TreeSelect：补 FOCUS_IN/OUT 重绘与统一焦点环（1px 语义色边框 + 2px 10% 外环），
+  `paint_bounds` 外扩；error / warning 保留语义色。
+- RangePicker：`on_mount` 注册 FocusManager（Tab 可达）+ 焦点环；补 Enter/Space/↑/↓
+  打开面板、Esc 关闭；鼠标按下请求焦点。
+- 测试：新增 8 个回归文件（Chart 响应式 / Console 空态 / Tabs 溢出 / Button 与 Select
+  命中区 / Cascader / TreeSelect / RangePicker 焦点）。
+- 文档：GUIDE_design §4.1 / §4.2 现状锚点与建议表、§7 差距表同步；
+  `docs/AUDIT_design_2026-12-06.md` 追加 §八 执行记录。
+
 ## 未发布 — 修复：ListView 行 hover 误染整页（2026-12-05）
 
 - `ListView.hoverable` 默认 `True` → `None`（跟随行模式），新增 `effective_hoverable`：

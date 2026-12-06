@@ -15,6 +15,7 @@ from ...theme import theme_manager
 from .._color import coerce_color, is_color_literal
 from .._component_tokens import button_colors
 from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
+from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import button_metrics, button_tokens, control_metrics
 from .._semantic_colors import resolve_color
 from .._wave import WaveController
@@ -262,11 +263,27 @@ class Button(FocusableMixin, Component):
     def _is_interaction_blocked(self) -> bool:
         return self._disabled or self._loading
 
+    def _hit_rect(self) -> Tuple[float, float, float, float]:
+        """命中矩形（局部坐标）：视觉矩形以中心外扩到至少 24×24（GUIDE_design §3.3）。
+
+        视觉与布局不变，仅命中外扩；solid 高度 ≥24 时 ``expand_hit_rect`` 恒等。
+        """
+        return expand_hit_rect(0.0, 0.0, float(self.width), float(self.height))
+
     def find_component_at(self, x: float, y: float):
         """按钮整体命中（loading 指示器不拦截点击）。"""
-        if not self.visible or not self.contains_point(x, y):
+        if not self.visible or self.width <= 0 or self.height <= 0:
+            return None
+        if not contains_hit(self._hit_rect(), x, y):
             return None
         return self
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        """窗口绝对坐标命中：换算到局部后按扩大的命中矩形判定。"""
+        if self.width <= 0 or self.height <= 0:
+            return False
+        abs_x, abs_y = self.get_absolute_position()
+        return contains_hit(self._hit_rect(), window_mouse_x - abs_x, window_mouse_y - abs_y)
 
     @property
     def effective_padding_x(self) -> int:

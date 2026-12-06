@@ -9,13 +9,14 @@ from datetime import date as dt_date
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-from ...core import Font, Rect
+from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from .._component_tokens import surface_colors
+from .._focus_ring import focus_ring_bounds, paint_focus_ring
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import picker_metrics
 from ..core import BoxConstraints, Component
@@ -331,6 +332,9 @@ class RangePicker(ThemeListenerMixin):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.FOCUS_OUT, lambda e: self._hide_panel())
+        # 焦点变化：只重绘焦点环（绘制期属性，不触发布局；P1-7）
+        self.on(EventType.FOCUS_IN, self._on_focus_repaint)
+        self.on(EventType.FOCUS_OUT, self._on_focus_repaint)
 
     # ==================== 尺寸 / 样式 ====================
 
@@ -647,14 +651,26 @@ class RangePicker(ThemeListenerMixin):
             event.stop_propagation()
             return
         # antd：点击输入框始终保持面板打开（关闭走外点 / Esc / 选完区间）
+        self.request_focus()
         self._open_panel()
         self.request_repaint()
 
     def _handle_key_down(self, event):
+        if not self.enabled:
+            return
         if not hasattr(event, "key") or not event.key:
             return
-        if event.key.key_name in ("Escape", "Esc") and self._panel_visible:
-            self._hide_panel()
+        key_name = event.key.key_name
+        if key_name in ("Escape", "Esc"):
+            if self._panel_visible:
+                self._hide_panel()
+                event.stop_propagation()
+            return
+        # 面板已打开时不重复打开（Tab / 方向键留给面板内部控件）
+        if self._panel_visible:
+            return
+        if key_name in ("Enter", "Return", "Space", " ", "ArrowDown", "ArrowUp"):
+            self._open_panel()
             event.stop_propagation()
 
     # ==================== 面板 ====================
@@ -853,6 +869,12 @@ class RangePicker(ThemeListenerMixin):
 
     # ==================== 主题 / 布局 / 命中 ====================
 
+    def on_mount(self):
+        super().on_mount()
+        window = self.get_root_window()
+        if window is not None:
+            window.focus_manager.register(self)
+
     def _on_theme_changed(self, theme_name: str):
         if self._panel_visible and self._overlay is not None:
             self._panel = self._build_panel()
@@ -865,6 +887,9 @@ class RangePicker(ThemeListenerMixin):
             self._overlay.dispose_panel()
             self._overlay = None
         self._panel_visible = False
+        window = self.get_root_window()
+        if window is not None:
+            window.focus_manager.unregister(self)
         super().on_unmount()
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -880,6 +905,44 @@ class RangePicker(ThemeListenerMixin):
 
     def render(self, context: IGraphicsContext):
         self._trigger.paint(context)
+        # focus-visible：统一焦点环（1px 语义色边框 + 2px 10% 外环，绘制期属性）。
+        # 触发器之后绘制；颜色保留 error / warning 语义（P1-7）。
+        if self._focus_visible():
+            t = theme_manager.current_theme
+            paint_focus_ring(
+                context,
+                Rect(0, 0, self.width, self.effective_height),
+                radius=t.border_radius,
+                color=self._focus_ring_color(),
+                border_width=t.line_width,
+            )
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：焦点环在布局矩形外绘制，保守外扩（视觉外扩不扩大命中，AGENTS §18）。"""
+        return focus_ring_bounds(self.width, self.height)
+
+    # ==================== 焦点（FocusManager / focus-visible） ====================
+
+    def _on_focus_repaint(self, event) -> None:
+        """焦点变化：只重绘（焦点环是绘制期属性，不触发布局）。"""
+        self.request_repaint()
+
+    def _focus_visible(self) -> bool:
+        """聚焦且 focus-visible 时返回 True；无 FocusManager 时安全返回 False。"""
+        window = self.get_root_window()
+        manager = getattr(window, "focus_manager", None) if window is not None else None
+        if manager is None:
+            return False
+        return bool(manager.has_focus(self) and manager.is_focus_visible())
+
+    def _focus_ring_color(self) -> Color:
+        """焦点环颜色：error / warning 保留语义色，其余用 primary。"""
+        t = theme_manager.current_theme
+        if self._status == ValidateStatus.ERROR:
+            return t.error
+        if self._status == ValidateStatus.WARNING:
+            return t.warning
+        return t.primary
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
