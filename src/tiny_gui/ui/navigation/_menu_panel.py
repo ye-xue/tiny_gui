@@ -227,6 +227,11 @@ class MenuPanel(OverlayComponent):
             return None
         return super().find_component_at(x, y)
 
+    def on_mount(self):
+        """挂载时接回显隐动效（复用同一实例再挂载：父容器换 root / 主题重建）。"""
+        self._presence.revive()
+        super().on_mount()
+
     def on_unmount(self):
         self._presence.dispose()
         super().on_unmount()

@@ -565,6 +565,8 @@ class Alert(Component):
         """挂载时注册主题监听：主题切换时重建（_rebuild 烘焙主题色/尺寸进子树）。"""
         super().on_mount()
         theme_manager.add_listener(self._on_theme_changed)
+        # 复用同一实例再挂载（_rebuild 换 root 时子组件被 unmount → mount）：接回离场动效
+        self._close_motion.revive()
 
     def on_unmount(self):
         theme_manager.remove_listener(self._on_theme_changed)

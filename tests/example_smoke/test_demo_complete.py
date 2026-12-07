@@ -14,7 +14,7 @@ import pytest
 from examples import demo_complete
 from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessRunner
-from tiny_gui.ui import Button, ListView, RouterView, Select, Timeline
+from tiny_gui.ui import Button, ListView, RouterView, Select, Switch, Timeline
 
 PAGES = [
     ("/", demo_complete.HomePage),
@@ -200,3 +200,45 @@ def test_bottom_buttons_dispatch_event(path, label, demo, caplog):
     runner.pump_frame()
 
     assert _warnings(caplog) == [], f"{label} 点击后出现异常日志"
+
+
+def test_settings_switch_animates_after_theme_change(demo):
+    """切主题重建子树后 Switch 仍必须滑动（历史 bug：只变色不滑动）。
+
+    Card 在 ``_on_theme_changed`` 里 ``replace_child`` 换 root：页内 Switch 会
+    走 unmount → mount 复用同一实例。若过渡基元在 unmount 时摘掉 listener 且
+    复挂载不接回，controller 仍逐帧推进、进度却冻结在旧值——用户看到"点了没
+    反应"，而 on_change 日志照常输出（图一/图二现象差异的根因）。
+    """
+    import time
+
+    _, runner, navigate = demo
+    page = navigate("/settings")
+
+    switches = _find(page, Switch)
+    assert len(switches) >= 3
+    theme_switch = switches[0]
+
+    def settle(frames: int = 12) -> None:
+        for _ in range(frames):
+            time.sleep(0.03)  # pump_frame 的 delta 依赖墙钟，单帧推不满 0.2s
+            runner.pump_frame()
+
+    def toggle_and_measure(switch) -> float:
+        before = switch._position.value
+        switch._toggle()
+        settle()
+        return abs(switch._position.value - before)
+
+    # 1. 首次点击「暗色主题」：切主题 → Card 重建子树
+    moved = toggle_and_measure(theme_switch)
+    assert moved > 0.9, f"切主题后开关滑块未移动（位移 {moved:.3f}）"
+
+    # 2. 重建后再次点击同一切换件：仍必须滑动
+    moved = toggle_and_measure(theme_switch)
+    assert moved > 0.9, f"主题重建后开关滑块未移动（位移 {moved:.3f}）"
+
+    # 3. 同页其余开关（未触发重建）同样不受影响
+    for switch in switches[1:]:
+        moved = toggle_and_measure(switch)
+        assert moved > 0.9, f"{type(switch).__name__} 滑块未移动（位移 {moved:.3f}）"

@@ -257,6 +257,10 @@ class Presence:
 
         丢弃未完成的退场回调：owner 正在卸载，清理由卸载路径负责（避免回调
         在已卸载组件上执行 dispose / 摘层导致二次卸载或幽灵引用）。
+
+        ``_disposed`` 期间所有驱动调用都是 no-op；owner 被复用（``Show`` 等
+        控制流组件 unmount → mount）时必须调用 :meth:`revive` 解除，否则
+        过渡静默退化为瞬时跳变（in / out 都不再有动画帧）。
         """
         if self._disposed:
             return
@@ -266,3 +270,17 @@ class Presence:
         self._exit_done = None
         self._on_exit_done = None
         self._motion.dispose()
+
+    def revive(self) -> None:
+        """重新挂载后接回过渡（owner ``on_mount`` 调用；幂等）。
+
+        与 :meth:`dispose` 对称：解除 ``_disposed`` 冻结，并让 ``OverlayMotion``
+        重新接回 controller listener。``_on_exit_done`` 是构造期回调、不随
+        dispose 丢弃，此处无需恢复。
+        """
+        if not self._disposed:
+            self._motion.revive()
+            return
+        self._disposed = False
+        self._leaving = False
+        self._motion.revive()

@@ -445,6 +445,8 @@ def on_mount(self):
     super().on_mount()
     self.on(EventType.MOUSE_ENTER, lambda _e: self._hover.set_target(1.0))
     self.on(EventType.MOUSE_LEAVE, lambda _e: self._hover.set_target(0.0))
+    # 复用同一实例再挂载（Card / Alert 主题重建换 root）：接回过渡基元
+    self._hover.revive()
 
 def on_unmount(self):
     self._hover.dispose()
@@ -456,7 +458,19 @@ def render(self, ctx):
 ```
 
 语义：`set_target()` 从当前值中断续播；`snap_to()` 直接跳变；动效关闭 / 时长 0 /
-未挂载 / 无 `animation_manager` 时自动跳终值；`dispose()` 必须由 `on_unmount` 调用。
+未挂载 / 无 `animation_manager` 时自动跳终值。
+
+**生命周期必须成对**：`dispose()`（`on_unmount`，停表 + 注销 controller，**保留**
+listener）与 `revive()`（`on_mount`，重新接回）。多实例批量走
+`dispose_motion_values(owner)` / `revive_motion_values(owner)`（读 `_motion_values`）。
+
+> 为什么不能只在 unmount 里 `dispose()`：`CurvedAnimation` 在父 controller 上注册了
+> `_on_parent_changed`。若 `dispose()` 顺手把它摘掉，controller 仍逐帧推进
+> （`is_animation_active()` 为真、帧循环空转），但进度永不更新。Card / Alert 在
+> 主题切换时 `replace_child` 换 root 会 **unmount → mount 复用同一子组件实例**，
+> 于是开关「点了没反应、日志却正常」（历史 bug：demo_complete 切暗色后 Switch 只
+> 变色不滑动）。`OverlayMotion` / `Presence`（`Show`）同理：漏掉 `revive()` 会让
+> 退场动画永不收尾，或让过渡静默退化为瞬时跳变。
 
 ### 8.4 浮层统一 pose 基座：OverlayMotion
 
@@ -492,7 +506,9 @@ def render(self, ctx):
 - `visible` 代理：退场动画期间仍为 True（收尾帧渲染 + 事件拦截）；
 - 可中断：显示中途隐藏从当前进度续播；
 - 无窗口 / 动效关闭：同步跳终值并触发 `on_settled`；
-- 退场动画**不得**实现 `is_animation_paused()`（依赖完成回调清理）。
+- 退场动画**不得**实现 `is_animation_paused()`（依赖完成回调清理）；
+- `dispose()` / `revive()` 同样成对（`on_unmount` / `on_mount`）：`dispose` 会摘掉
+  `on_settled`，`revive` 从构造期快照恢复，保证复挂载后退场仍能收尾。
 
 ### 8.5 降级路径矩阵（新增动画必须自测）
 

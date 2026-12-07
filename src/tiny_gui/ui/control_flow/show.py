@@ -434,6 +434,8 @@ class Show(_SingleChildControlFlow):
         self.request_layout()
 
     def mount(self):
+        # 复用同一实例再挂载（父容器换 root / 主题重建）：解除 unmount 的过渡冻结
+        self._presence.revive()
         super().mount()
         # mount 时首次构建（此时 _is_mounted 已为 True）
         self._sync_visibility()

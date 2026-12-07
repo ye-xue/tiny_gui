@@ -20,7 +20,7 @@ from .._semantic_colors import make_variants
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ButtonColor, ComponentSize, TagVariant
-from ..motion import MotionValue, lerp_color
+from ..motion import MotionValue, lerp_color, revive_motion_values
 from ..overlay._motion import OverlayMotion, OverlayPose
 from .icon import Icon
 from .icons import Close
@@ -231,6 +231,8 @@ class Tag(FocusableMixin, Component):
         self._checked_motion = MotionValue(self, duration="base", curve="default")
         self._hover_motion = MotionValue(self, duration="base", curve="default")
         self._close_motion = MotionValue(self, duration="base", curve="default")
+        # 批量生命周期钩子（revive_motion_values）需要登记表
+        self._motion_values = [self._checked_motion, self._hover_motion, self._close_motion]
         # 动效（批次 3，绘制期）：关闭离场 fade + 纵向 clip；settled 后再 visible=False。
         # 没有可配合的离场容器：只做绘制期收场，最后一次性隐藏（不逐帧布局）。
         self._exit_motion = OverlayMotion(
@@ -489,6 +491,12 @@ class Tag(FocusableMixin, Component):
             )
             return make_variants(solid.bg, theme=theme).hover
         return theme.fill_secondary
+
+    def on_mount(self):
+        """挂载时接回动效基元（复用同一实例再挂载：Card / Alert 主题重建）。"""
+        super().on_mount()
+        revive_motion_values(self)
+        self._exit_motion.revive()
 
     def on_unmount(self):
         # 卸载时立即落位并注销 controller（保留 MotionValue / OverlayMotion 以便复挂载复用）

@@ -18,7 +18,7 @@ from .._metrics import input_number_metrics
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputVariant, ValidateStatus
 from ..layouts import Row, SizedBox
-from ..motion import MotionValue, dispose_motion_values
+from ..motion import MotionValue, dispose_motion_values, revive_motion_values
 from .input import Input
 
 __all__ = ["InputNumber"]
@@ -649,6 +649,11 @@ class InputNumber(Component):
         finally:
             if faded:
                 context.restore()
+
+    def on_mount(self):
+        """挂载时接回步进按钮淡入动画（复用同一实例再挂载：Card / Alert 主题重建）。"""
+        super().on_mount()
+        revive_motion_values(self)
 
     def on_unmount(self):
         dispose_motion_values(self)

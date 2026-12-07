@@ -18,7 +18,7 @@ from .._metrics import resolve_component_tokens, slider_metrics
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
-from ..motion import MotionValue, dispose_motion_values, lerp_color
+from ..motion import MotionValue, dispose_motion_values, lerp_color, revive_motion_values
 
 #: 悬停 / 拖拽光圈最大外扩（逻辑像素；antd ``sliderHandleLineWidthHover`` 量级）
 _RING_SPREAD = 4.0
@@ -598,6 +598,11 @@ class Slider(FocusableMixin, Component):
             radius=theme.border_radius_sm,
             border_width=theme_manager.current_theme.line_width,
         )
+
+    def on_mount(self):
+        """挂载时接回 hover 过渡动画（复用同一实例再挂载：Card / Alert 主题重建）。"""
+        super().on_mount()
+        revive_motion_values(self)
 
     def on_unmount(self):
         dispose_motion_values(self)

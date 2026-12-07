@@ -95,6 +95,7 @@ class OverlayMotion:
         "_enter_curve_spec",
         "_leave_curve_spec",
         "_on_settled",
+        "_settled_spec",
         "_ctrl",
         "_curved",
         "_progress",
@@ -121,6 +122,9 @@ class OverlayMotion:
         self._enter_curve_spec = enter_curve if enter_curve is not None else Curves.ease_out_circ
         self._leave_curve_spec = leave_curve if leave_curve is not None else Curves.ease_in_out_circ
         self._on_settled = on_settled
+        # 构造期回调快照：dispose 会摘掉 _on_settled（卸载后不得再回调），
+        # revive 用它恢复，保证复挂载后收尾语义（退场完成再隐藏）继续生效。
+        self._settled_spec = on_settled
         self._ctrl = AnimationController(0.0)
         self._ctrl.add_listener(self._on_frame)
         self._curved: Optional[CurvedAnimation] = None
@@ -232,13 +236,34 @@ class OverlayMotion:
             callback(bool(is_open))
 
     def dispose(self) -> None:
-        """停止动画并注销（组件 ``on_unmount`` 调用；幂等）。"""
+        """停止动画并注销（组件 ``on_unmount`` 调用；幂等）。
+
+        **保留** ``_on_frame`` listener 与 ``CurvedAnimation``：owner 卸载后可能
+        被复用（Tag / Alert 在主题切换重建子树时复用同一实例），再次挂载由
+        :meth:`revive` 接回。任一处 ``CurvedAnimation.dispose()`` 会摘掉它在
+        controller 上的 listener——controller 仍逐帧推进但 pose 冻结，
+        退场动画永不收尾（owner 停在半透明态或 ``visible`` 永不转 False）。
+        """
         self._on_settled = None
         self._ctrl.stop()
-        self._ctrl.remove_listener(self._on_frame)
         manager = animation_manager_of(self._owner)
         if manager is not None:
             manager.unregister(self._ctrl)
-        if self._curved is not None:
-            self._curved.dispose()
-            self._curved = None
+
+    def revive(self) -> None:
+        """重新挂载后接回 pose 过渡（owner ``on_mount`` 调用；幂等）。
+
+        与 :meth:`dispose` 对称：确认 ``_on_frame`` 与 ``CurvedAnimation`` 的
+        listener 仍在 controller 上，恢复构造期的收尾回调，并把进度对齐到当前
+        目标态（unmount 打断的过渡在重建后没有调用方会再次 ``set_open``，
+        必须由此落位）。
+        """
+        self._ctrl.add_listener(self._on_frame)
+        curved = self._curved
+        if curved is not None:
+            curved._parent = self._ctrl
+            self._ctrl.add_listener(curved._on_parent_changed)
+        self._on_settled = self._settled_spec
+        self._progress = 1.0 if self._target_open else 0.0
+        self._from_progress = self._progress
+        self._finish_controller()

@@ -26,7 +26,7 @@ from ..enums import (
     RadioOptionType,
 )
 from ..layouts import Column
-from ..motion import MotionValue, dispose_motion_values, lerp_color
+from ..motion import MotionValue, dispose_motion_values, lerp_color, revive_motion_values
 
 # antd v6 Radio 规格：dot ``scale(0→1)`` 0.3s ease-in-out-circ；
 # 圆环边框 0.2s（motionDurationMid）。时长读主题 token（slow / base）。
@@ -731,6 +731,11 @@ class Radio(FocusableMixin, Component):
             radius=float(tokens["border_radius"]),
             border_width=float(tokens["border_width"]),
         )
+
+    def on_mount(self):
+        """挂载时接回圆点 / 边框过渡动画（复用同一实例再挂载：Card / Alert 主题重建）。"""
+        super().on_mount()
+        revive_motion_values(self)
 
     def on_unmount(self):
         """卸载时停止圆点 / 边框过渡动画。"""

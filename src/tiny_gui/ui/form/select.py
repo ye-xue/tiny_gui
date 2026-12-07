@@ -344,16 +344,12 @@ class _RotatingArrow(Component):
         return (center_x - radius, center_y - radius, 2 * radius, 2 * radius)
 
     def on_mount(self):
+        """挂载时接回旋转过渡（复用同一实例再挂载：主题重建换面板子树）。"""
         super().on_mount()
-        if self._motion_disposed():
-            self._motion = MotionValue(self, initial=1.0 if self._open else 0.0, duration="base")
-
-    def _motion_disposed(self) -> bool:
-        return bool(getattr(self, "_motion_removed", False))
+        self._motion.revive()
 
     def on_unmount(self):
         self._motion.dispose()
-        self._motion_removed = True
         super().on_unmount()
 
 
@@ -406,6 +402,11 @@ class _OptionRow(Container):
             context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=color)
         for child in self._children:
             child.paint(context)
+
+    def on_mount(self):
+        """挂载时接回 hover 过渡（复用同一实例再挂载：主题重建换面板子树）。"""
+        super().on_mount()
+        self._motion.revive()
 
     def on_unmount(self):
         self._motion.dispose()

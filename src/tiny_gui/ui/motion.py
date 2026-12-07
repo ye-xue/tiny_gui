@@ -382,8 +382,18 @@ class MotionValue:
     - 时长 / 曲线在**启动期**解析（token 动态读取，主题切换即时生效）；
     - 每帧仅 ``request_repaint()``，绝不 ``request_layout()``。
 
-    生命周期：组件 ``on_unmount`` 必须调用 ``dispose()``（停止动画并注销）；
-    也可用 ``dispose_motion_values(owner)`` 批量收尾。
+    生命周期（绑定可重建，AGENTS §3）：组件 ``on_unmount`` 必须调用 ``dispose()``
+    （停止动画并注销 controller，**保留** listener 与 ``CurvedAnimation``）；
+    组件再次 ``on_mount`` 时必须调用 ``revive()`` 重新接回 controller。也可用
+    ``dispose_motion_values(owner)`` / ``revive_motion_values(owner)`` 批量处理。
+
+    **为什么必须 revive**：``CurvedAnimation`` 在父 controller 上注册了
+    ``_on_parent_changed`` listener，``dispose()`` 若把它摘掉，controller 仍会逐帧
+    推进（``is_animation_active()`` 为真、帧循环空转），但 ``_on_frame`` 永远不再
+    被调用 → 进度冻结在旧值。Card / Alert 等组件在主题切换时 ``replace_child``
+    重建子树，复用同一批子组件实例（unmount → mount），此时未 revive 的
+    ``Switch`` / ``Checkbox`` 等开关"点了没反应、日志却正常"（历史 bug：
+    demo_complete 切暗色主题后所有 Switch 只变色不滑动）。
     """
 
     __slots__ = (
@@ -466,6 +476,9 @@ class MotionValue:
             self._curved = CurvedAnimation(self._ctrl, curve)
         else:
             self._curved._curve = curve
+        # 自愈（幂等）：listener 曾因 dispose 被摘除时在此重新接回，避免
+        # "controller 在推进、进度却冻结"的僵尸过渡（见类文档 revive 段）。
+        self._ctrl.add_listener(self._on_frame)
         self._ctrl.reset()
         self._ctrl.forward()
         manager.register(self._ctrl)
@@ -494,15 +507,42 @@ class MotionValue:
         return animation_manager_of(self._owner)
 
     def dispose(self) -> None:
-        """停止过渡并注销 controller（``on_unmount`` 调用；幂等）。"""
+        """停止过渡并注销 controller（``on_unmount`` 调用；幂等）。
+
+        **保留** ``_on_frame`` listener 与 ``CurvedAnimation``：组件 unmount 后可能
+        被复用（Card / Alert 主题重建走 ``replace_child``，复用同一子组件实例），
+        再次 mount 时由 :meth:`revive` 重新接回。此处只做「停表 + 注销」，
+        不产生不可逆状态——``CurvedAnimation`` 一旦 ``dispose()`` 就摘掉了它
+        在 controller 上的 listener，controller 仍逐帧推进但进度永不更新。
+        """
         self._ctrl.stop()
-        self._ctrl.remove_listener(self._on_frame)
         manager = self._manager()
         if manager is not None:
             manager.unregister(self._ctrl)
-        if self._curved is not None:
-            self._curved.dispose()
-            self._curved = None
+
+    def revive(self) -> None:
+        """重新挂载后接回过渡基元（组件 ``on_mount`` 调用；幂等）。
+
+        与 :meth:`dispose` 对称：确认 ``_on_frame`` 与 ``CurvedAnimation`` 的
+        listener 都还在 controller 上；**若上次过渡被 unmount 打断**（目标 ≠
+        当前值），从当前进度续播到目标——否则「点了开关 → 立刻切主题重建子树」
+        会让过渡永久停在起点（controller 已 stop，且 target 未变、不会再有
+        ``set_target`` 触发新动画）。
+
+        ``value == target``（静止态）时只做接回，不启动动画，保证首次挂载 /
+        重建后不会凭空播放入场。
+        """
+        self._ctrl.add_listener(self._on_frame)
+        curved = self._curved
+        if curved is not None:
+            curved._parent = self._ctrl
+            self._ctrl.add_listener(curved._on_parent_changed)
+        self._from = self._value
+        if self._value != self._target:
+            # 被 unmount 打断的过渡：从当前进度续播到原目标
+            self._start()
+            return
+        self._finish_controller()
 
 
 def dispose_motion_values(owner: Any) -> None:
@@ -510,6 +550,19 @@ def dispose_motion_values(owner: Any) -> None:
     for motion in list(getattr(owner, "_motion_values", ()) or ()):
         try:
             motion.dispose()
+        except Exception:
+            pass
+
+
+def revive_motion_values(owner: Any) -> None:
+    """重新挂载后接回 ``owner`` 上登记的全部 ``MotionValue``（``on_mount`` 调用）。
+
+    与 :func:`dispose_motion_values` 成对使用：组件 ``on_unmount`` 走 dispose、
+    ``on_mount`` 走 revive，才能在被复用（Card / Alert 主题重建）后继续动画。
+    """
+    for motion in list(getattr(owner, "_motion_values", ()) or ()):
+        try:
+            motion.revive()
         except Exception:
             pass
 
@@ -531,6 +584,7 @@ __all__ = [
     "root_window_of",
     "animation_manager_of",
     "dispose_motion_values",
+    "revive_motion_values",
 ]
 
 

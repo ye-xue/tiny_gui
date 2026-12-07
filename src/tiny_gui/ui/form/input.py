@@ -19,7 +19,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType, InputVariant, ValidateStatus
 from ..layouts.scrollbar import compute_thumb_extent
-from ..motion import MotionValue, dispose_motion_values, lerp_color
+from ..motion import MotionValue, dispose_motion_values, lerp_color, revive_motion_values
 from .input_history import InputHistory
 from .input_ime import InputImeController
 
@@ -734,6 +734,8 @@ class Input(Component):
     def on_mount(self):
         """挂载时注册到焦点管理器（注销由基类 Component.unmount 统一处理）"""
         super().on_mount()
+        # 复用同一实例再挂载（Card / Alert 主题重建换 root）：接回状态过渡动画
+        revive_motion_values(self)
         window = self.get_root_window()
         if window is not None:
             window.focus_manager.register(self)

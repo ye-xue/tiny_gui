@@ -357,6 +357,9 @@ class AnimatedProps(SingleChildPropertyMixin, Component):
 
     def mount(self):
         super().mount()
+        # 复用同一实例再挂载（父容器换 root / 主题重建）：接回帧回调，
+        # 否则 unmount 摘掉的 listener 让后续 update() 只推进 controller 不写值。
+        self._controller.add_listener(self._on_animation_changed)
         self._ensure_animation_registered()
         if self._animate_on_mount and self._mount_begins and not self._anim_map:
             # 挂载动画：从构造时记录的初值动画到目标值（多属性共享 controller）

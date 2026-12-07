@@ -429,6 +429,8 @@ class Fullscreen(SingleChildPropertyMixin, OverlayComponent):
 
     def on_mount(self):
         super().on_mount()
+        # 复用同一实例再挂载：接回显隐动效
+        self._screen_motion.revive()
         # 声明式 active=True（构造 / 挂载时已激活）：挂载后补同步焦点陷阱进入
         if self._active:
             self._sync_overlay_focus_trap()

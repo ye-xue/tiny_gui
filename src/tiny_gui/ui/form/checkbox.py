@@ -25,7 +25,7 @@ from ..enums import (
     MainAxisSize,
 )
 from ..layouts import Column
-from ..motion import MotionValue, dispose_motion_values, lerp_color
+from ..motion import MotionValue, dispose_motion_values, lerp_color, revive_motion_values
 
 # antd v6 Checkbox 规格：
 # - 勾选 mark ``scale(0→1)``：0.1s ease-in-back + 0.1s transition-delay；
@@ -739,6 +739,11 @@ class Checkbox(FocusableMixin, Component):
         context.scale(scale, scale)
         context.draw_line(-s, 0.0, s, 0.0, color, 2)
         context.restore()
+
+    def on_mount(self):
+        """挂载时接回勾选过渡动画（复用同一实例再挂载：Card / Alert 主题重建）。"""
+        super().on_mount()
+        revive_motion_values(self)
 
     def on_unmount(self):
         """卸载时停止勾选过渡动画。"""

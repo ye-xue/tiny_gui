@@ -19,7 +19,7 @@ from .._semantic_colors import make_variants
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize
-from ..motion import MotionValue, dispose_motion_values, lerp_color
+from ..motion import MotionValue, dispose_motion_values, lerp_color, revive_motion_values
 
 # antd v6 Switch 规格常量（seed token）：
 # - 轨道 / 滑块过渡 ``transition: all motionDurationMid`` = 0.2s ease-in-out，
@@ -499,6 +499,11 @@ class Switch(FocusableMixin, Component):
             radius=float(tokens["border_radius"]),
             border_width=float(tokens["border_width"]),
         )
+
+    def on_mount(self):
+        """挂载时接回状态过渡动画（复用同一实例再挂载：Card / Alert 主题重建）。"""
+        super().on_mount()
+        revive_motion_values(self)
 
     def on_unmount(self):
         """卸载时停止状态过渡动画（loading 指示器由基类递归卸载并停表）。"""

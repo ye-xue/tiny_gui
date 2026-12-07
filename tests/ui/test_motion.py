@@ -12,6 +12,7 @@ from tiny_gui.ui import Text
 from tiny_gui.ui.motion import (
     MotionTier,
     MotionValue,
+    dispose_motion_values,
     lerp_color,
     motion_curve,
     motion_duration,
@@ -19,6 +20,7 @@ from tiny_gui.ui.motion import (
     refresh_system_motion_preference,
     reset_motion_state,
     resolve_curve,
+    revive_motion_values,
     set_motion_tier,
     should_animate,
     should_register_animations,
@@ -311,3 +313,81 @@ class TestMotionValue:
         mv.dispose()
         assert mv.is_animating is False
         root.animation_manager.unregister.assert_called_with(mv._ctrl)
+
+    # ── 复挂载（AGENTS §3 绑定可重建）：dispose 不得产生不可逆状态 ──
+
+    def test_dispose_keeps_listeners_for_remount(self):
+        """dispose 只停表注销，不摘 listener（摘了则复挂载后进度永久冻结）。"""
+        root = _MockRoot()
+        owner = Text("x")
+        owner.parent = root
+        mv = MotionValue(owner)
+        mv.set_target(1.0)
+        listener_count = len(mv._ctrl._listeners)
+        mv.dispose()
+        assert len(mv._ctrl._listeners) == listener_count
+        assert mv._curved is not None
+
+    def test_revive_resumes_progress_after_remount(self):
+        """复挂载后的 set_target 必须真正推进进度（历史 bug：Switch 只变色不滑动）。"""
+        root = _MockRoot()
+        owner = Text("x")
+        owner.parent = root
+        mv = MotionValue(owner)
+        mv.set_target(1.0)
+        root.animation_manager.register.reset_mock()
+        mv.dispose()
+        mv.revive()
+        mv.set_target(0.0)
+        assert mv.is_animating is True
+        root.animation_manager.register.assert_called_with(mv._ctrl)
+        mv._ctrl.on_animation_frame(AnimationFrame(timestamp=0.0, delta_time=0.2))
+        assert mv.value == pytest.approx(0.0)
+
+    def test_revive_resumes_interrupted_transition(self):
+        """unmount 打断的过渡在复挂载后续播到原目标（不永久停在起点）。"""
+        root = _MockRoot()
+        owner = Text("x")
+        owner.parent = root
+        mv = MotionValue(owner)
+        mv.set_target(1.0)
+        mv._ctrl.on_animation_frame(AnimationFrame(timestamp=0.0, delta_time=0.05))
+        interrupted = mv.value
+        assert 0.0 < interrupted < 1.0
+        mv.dispose()
+        mv.revive()
+        # 复挂载即续播：从当前进度继续，不回到 0，也不瞬间跳 1
+        assert mv.is_animating is True
+        assert mv.value == pytest.approx(interrupted)
+        mv._ctrl.on_animation_frame(AnimationFrame(timestamp=0.0, delta_time=0.3))
+        assert mv.value == pytest.approx(1.0)
+
+    def test_revive_at_rest_does_not_animate(self):
+        """静止态复挂载不凭空播放入场（value == target）。"""
+        root = _MockRoot()
+        owner = Text("x")
+        owner.parent = root
+        mv = MotionValue(owner, initial=1.0)
+        mv.dispose()
+        mv.revive()
+        assert mv.is_animating is False
+        assert mv.value == pytest.approx(1.0)
+
+    def test_dispose_motion_values_then_revive_all(self):
+        """批量钩子对称：dispose_motion_values → revive_motion_values。"""
+        root = _MockRoot()
+        owner = Text("x")
+        owner.parent = root
+        first = MotionValue(owner)
+        second = MotionValue(owner)
+        owner._motion_values = [first, second]
+
+        first.set_target(1.0)
+        second.set_target(1.0)
+        dispose_motion_values(owner)
+        assert first.is_animating is False and second.is_animating is False
+
+        revive_motion_values(owner)
+        first.set_target(0.0)
+        second.set_target(0.0)
+        assert first.is_animating is True and second.is_animating is True

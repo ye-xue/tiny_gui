@@ -212,6 +212,11 @@ class _AnchoredBubbleBase(OverlayComponent):
         # 纯展示浮层不参与命中（触发组件的动作由 Tooltip / Popover 自身处理）
         return None
 
+    def on_mount(self):
+        """挂载时接回显隐动效（复用同一实例再挂载：宿主重建子树）。"""
+        self._motion.revive()
+        super().on_mount()
+
     def on_unmount(self):
         # 退场动画可能仍在播放：停止 controller / 注销并丢弃回调，避免 owner
         # 卸载后回调仍访问旧宿主。
