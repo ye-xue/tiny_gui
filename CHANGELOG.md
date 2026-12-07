@@ -1,11 +1,22 @@
 # Changelog
 
-## 未发布 — 修复：三个"界面停止"类调度缺陷（与 GIL 无关）
+## 0.21.0 - 2026-12-07
+
+> 组件级设计令牌（ComponentToken）从试点铺到全量：全部 metrics / 颜色 schema 可经
+> `components` 覆盖，raw style 颜色接受主题 token 名，antd parity 量化到 6.6.8；
+> 同时新增实例颜色统一入口（`ColorLike`）与子树主题 `ThemeScope`。
+> 后台任务新增进程载体 `executor="process"`，并修复三个"界面停止"类调度缺陷。
+> 视觉审计 2026-12-01 / 12-06 全批次落地（空态 / 焦点环 / 命中区 / 字重 / 键盘协议），
+> 并按 `https://ant.design/design.md` 对账修正一批默认值与 `motionEaseInOut`。
+> 0.20.x → 0.21.0 **无破坏性 API 变化**，行为 / 默认外观变化见
+> [docs/MIGRATION_0.21.md](docs/MIGRATION_0.21.md)。
+
+### 修复：三个"界面停止"类调度缺陷（与 GIL 无关）
 
 三条都是纯调度逻辑缺陷，共同症状是界面卡住不动，积压场景下可退化到秒级。
 默认视觉与公开 API 不变；`BackgroundTask` 新增 `wait()`。
 
-### 1. EventLoop 排空无时间预算、不查 `_running`
+#### 1. EventLoop 排空无时间预算、不查 `_running`
 
 `run()` 的内层循环为 `while True: process_events()`，生产者比消费快时永不返回：
 `pump()` 拿不到控制权（`WM_PAINT` / 输入停止），且 `stop()` / `App.quit()` 退不出去。
@@ -16,7 +27,7 @@
 - 每轮重查 `_running`：`stop()` 最多延迟一个预算即可退出（回归：
   `tests/core/test_event_loop_fairness.py::test_stop_exits_promptly_under_backlog`）。
 
-### 2. 帧交付排在 `NORMAL` 队尾
+#### 2. 帧交付排在 `NORMAL` 队尾
 
 `Window.post_frame_callback` 用默认优先级投递，队列积压上万条普通回调时本帧排在
 其后，表现为"界面卡住"而不是掉帧。
@@ -24,7 +35,7 @@
 - 改用 `TaskPriority.HIGH`（与用户输入同级）；同优先级仍是 FIFO，输入与帧的相对
   顺序不变。验收：60Hz 帧 + 后台 5k/50k/200k 事件每秒，三档均 **60/60 帧送达**。
 
-### 3. 每任务一线程 / 每定时器一线程
+#### 3. 每任务一线程 / 每定时器一线程
 
 - `run_in_background`（`daemon=True`）改为**共享有界线程池**
   （`min(8, max(4, cpu_count))`，`TINY_GUI_BACKGROUND_THREADS` 可覆盖）：
@@ -38,7 +49,7 @@
   回调改为**先入队再进终态**，`wait()` 返回时回调必已可见。
 - 新增 `shutdown_thread_pool()`：测试与进程退出前关闭共享池（幂等，惰性重建）。
 
-### 测试
+#### 测试
 
 - 新增 `tests/core/test_event_loop_fairness.py`（8 例：pump 不被饿死、`stop()`
   及时退出、帧优先级、优先级序不变、轮次上限）；
@@ -49,12 +60,12 @@
   契约 6 例；
 - `tests/core/test_background.py` 的 `_join` 改用 `task.wait()`。
 
-### 文档
+#### 文档
 
 `docs/GUIDE_implementation_patterns.md` 新增 §29.7（线程池契约）与 §30（三个缺陷的
 成因、实测数据与修复）。
 
-## 未发布 — 新增：run_in_background 支持 executor="process"
+### 新增：run_in_background 支持 executor="process"
 
 同一入口、同一套参数、同一个 `BackgroundTask` 句柄与状态机，新增进程执行载体，
 用于绕开 GIL 执行 CPU 密集任务（线程载体在 4 个纯计算 worker 下把 UI 帧延迟
@@ -80,7 +91,27 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   与取消 / 终止 / 超时分工；`examples/core/demo_background.py` 示例 5 改为
   线程 vs 进程对照（含 `freeze_support()`）。
 
-## 未发布 — 设计审计 P1 修复：空态 / 响应式 / 命中区 / 焦点（2026-12-06）
+### 设计审计 P2 修复：字号 / 数字 / 状态 / compact / 焦点环（2026-12-06）
+
+对应 `docs/AUDIT_design_2026-12-06.md` §三（审计时 9 条快照，已全部修复，见 §九）。
+
+- 字号收口：Chart 轴 / Timeline 时间戳 / Table 辅助文本 12px；Progress 环内字号夹到字阶；
+  Spin 的 tip 12 / 20；LoadingService spinner 24（compact 20）。
+- 数字排版：`Font(tabular=True)` 接入 DWrite `tnum` 并用于 Chart / Table / Console /
+  PerfOverlay；`TableColumn` 新增千分位 / 精度 formatter。
+- 状态通道：Select 增加 loading 与空态详情；Empty 默认补「下一步」；Steps 新增 error 态；
+  Pagination 激活页码补 primary 边框。
+- 表面 / 网格 / compact：Table 默认表面 8px 圆角；Notification 内边距回到 4px 网格；
+  Steps / Alert gap 回归网格；`Wrap.run_spacing` 跟随 `spacing`；
+  Table / ListView / Upload / Timeline / Notification / Picker 补 compact 档位。
+- 焦点 / 命中：7 个组件焦点环补 1px 边框；Button `text` 变体 hover 用 `fill_secondary`；
+  ScrollView 补 disabled 闸门；Scrollbar / Console 命中扩到 ≥24；Tag / Card 键盘可达。
+- 其他：PerfOverlay 无样本显示 `--`；Chart 新增 `surface_color`；ModalMask 补安全边距；
+  Fullscreen 新增 `content_max_width`。
+- 测试：新增 `tests/ui/test_p2_typography.py` 与 `tests/ui/test_p2_state_and_surface.py`
+  （合计 500+ 断言），既有期望值按新值同步。
+
+### 设计审计 P1 修复：空态 / 响应式 / 命中区 / 焦点（2026-12-06）
 
 对应 `docs/AUDIT_design_2026-12-06.md` §二 的 7 条 P1；默认视觉不变（除窄宽降级与空态），
 无破坏性 API 变化。
@@ -104,7 +135,56 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 文档：GUIDE_design §4.1 / §4.2 现状锚点与建议表、§7 差距表同步；
   `docs/AUDIT_design_2026-12-06.md` 追加 §八 执行记录。
 
-## 未发布 — 修复：ListView 行 hover 误染整页（2026-12-05）
+### 与 `ant.design/design.md` 对账：默认值改为 antd 真值
+
+按 `https://ant.design/design.md` 与 antd 发布包源码逐条对账，消除"文档写的是 antd 值、
+代码却不是"的漂移。**API 无变化，只有默认外观变化**（逐项旧 → 新见
+[MIGRATION_0.21.md §6](docs/MIGRATION_0.21.md)）。
+
+- 动效：`theme.easing_default` 由 fastOutSlowIn `(0.4,0,0.2,1)` → `motionEaseInOut`
+  `(0.645,0.045,0.355,1)`。
+- 圆角：Input / Select 触发器 4 → 6（控件档）；Alert 4 → 8（表面档）。
+- 内边距：Button `padding_x` 12 → 15（SM 8 → 7 / LG 16 → 15）；Input / Select 触发器
+  12 → 11；Tag `padding_x` 12 → 7 且字号 14 → 12（随 `fontSizeSM`，不再随 size 档）；
+  Card `padding` / `header_padding` 16 → 24、`actions_padding` 8 → 12；
+  Table 单元格 / 表头 / 汇总内边距 12 → 16。
+- Modal 内边距拆为 `padding_v` 20 / `padding_h` 24（对齐 `contentPadding: 20px 24px`）；
+  `components={"Modal": {"padding": ...}}` 保留为 `padding_v` 的**兼容别名**。
+- 测试：同步 22 个文件的期望值。
+
+### 修复：动效档位不确定与 reduced 下的加载指示器
+
+`demo_loading` 第 5 节点击切换加载后指示器不转，成因是两处叠加：
+
+- **档位解析不确定**：系统「减少动态效果」偏好是惰性读取的，platform system 初始化前读到
+  `False`（full）、之后读到 `True`（reduced），于是挂载早的 loading 按 full 注册了循环、
+  点击后才启动的那个按 reduced 拒绝注册——同一窗口内「其它在转、这一个不转」。
+  `Window.open()` 现在在挂载组件树之前调用 `refresh_system_motion_preference()` 固化偏好，
+  保证整棵树看到同一档位。
+- **降级不回滚**：full → reduced / off 时已注册的循环没有收尾，新旧状态并存。新增
+  `_LoadingBase.stop()` 并纳入 `AnimationManager.finish_all()` 契约，降级时立即注销帧循环
+  并重绘一次。
+- **状态型循环不再被 reduced 抑制**：新增 `should_animate_status()`。装饰动效仍判
+  `should_animate()`（reduced 即停）；loading 三件套 / Progress indeterminate /
+  Skeleton 扫光只在 `off` 停——停转会让用户分不清「加载中」与「卡死」。基线依据：
+  antd v6 的 `genNoMotionStyle` 只接入 Button / Switch / Checkbox，Flutter 的
+  `AnimationBehavior.preserve` 是重复动画默认值。
+- 测试：新增 `tests/ui/test_motion_tier_determinism.py`；`test_loading_reduced` /
+  `test_progress_reduced` 按新分档语义更新。
+
+### 焦点环改为外侧描边 + 全局 focus-visible 输入模态
+
+- 统一焦点环不再往主体内部填充：路径外扩 `spread/2`、`border_width=spread`，色带只落在
+  表面外侧，选中底色不再被 10% primary 二次叠色（Menu / Tree / Transfer / Console /
+  Button 等）。
+- `FocusManager` 新增 keyboard / pointer 输入模态（`Window` 事件路由在鼠标按下 / 键盘输入
+  时记录）；`FocusableMixin` 与直接调用方统一按模态决定是否绘制焦点环，Menu 删除局部
+  `_pointer_focus`。
+- Table / DatePicker 焦点环内缩到单元格内缘，避免被 clip 裁切或压到相邻格。
+- 测试：新增 `tests/ui/_focus_ring_helpers.py` 与 FocusManager 模态单测，迁移 15 个焦点环
+  测试文件的断言。
+
+### 修复：ListView 行 hover 误染整页（2026-12-05）
 
 - `ListView.hoverable` 默认 `True` → `None`（跟随行模式），新增 `effective_hoverable`：
   只有显式 `size` / `row_height`（行模式）或显式 `hoverable=True` 时才绘制
@@ -121,12 +201,12 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 文档：GUIDE_design §4.9 明确行视觉（行高 / 分割线 / hover）属于行模式；
   CHECKLIST §2 新增陷阱、§4 登记本次回归。
 
-## 未发布 — ComponentToken Phase 3（全量铺开与治理，2026-12-05）
+### ComponentToken Phase 3（全量铺开与治理，2026-12-05）
 
 对应 `docs/PLAN_component_token_system.md` Phase 3；默认视觉不变（零视觉迁移），
 无破坏性 API 变化。
 
-### 3.1 剩余组件迁移（全组件覆盖）
+#### 3.1 剩余组件迁移（全组件覆盖）
 
 - `TOKEN_META` 覆盖**全部** metrics / 颜色 schema 组件：新增
   `_fill_missing_meta()` 自动补缺（`*_font_size` → font、`*_weight` → internal
@@ -143,7 +223,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   （派生字号 / 焦点环 / 圆角几何），由 `test_direct_alias_reads_within_budget`
   锁定，新增直读会失败。
 
-### 3.2 raw style 语义色
+#### 3.2 raw style 语义色
 
 - 新增 `ui/_color.py::resolve_style_color()`：`TableColumn.cell_style` /
   `Table.row_classes` / `RowSeriesNumber.style` / `header_style` 的颜色字段
@@ -152,7 +232,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   不再中断整帧绘制。Descriptions 的 `label_style` / `content_style` 继续经
   `Text` 的语义名通道。
 
-### 3.3 antd parity（锁定 6.6.8）
+#### 3.3 antd parity（锁定 6.6.8）
 
 - 新增 `tests/theme/antd_component_token_map.py`：21 个组件 / 183 个代表
   antd 组件 token → 本仓 key 的映射与分类（covered / renamed / derived /
@@ -163,7 +243,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   `antd_reference_data.ANTD_VERSION` 一致）；视觉规范仍以 GUIDE_design
   （6.7.2）为准。分工见 GUIDE §6.4.4。
 
-### 3.4 文档 / 3.6 门禁
+#### 3.4 文档 / 3.6 门禁
 
 - AGENTS §6 补充 ComponentToken 全覆盖 / raw style / antd parity 契约；
   GUIDE §6.4.3 / §6.4.4 增加 Phase 3 逐组件 token 表与 parity 量化；
@@ -171,7 +251,28 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 质量门禁：ruff 0 / mypy 0 / pytest 全绿。另做一次性新旧树绘制调用差分
   （22 组件 × light / dark / compact，0 差异），确认默认视觉零迁移。
 
-## 未发布 — ComponentToken Phase 0（正确性收口，2026-12-05）
+### ComponentToken Phase 1–2（基础层与高价值组件，2026-12-05）
+
+对应 `docs/PLAN_component_token_system.md` Phase 1 / Phase 2；默认视觉不变。
+
+- Phase 1：新增 `ui/_token_meta.py`（`TokenMeta` / `TOKEN_META`，试点全量登记 + public
+  标注）；`_build(theme)` 补齐试点圆角 / 字号派生，`prepare_component_colors()` 派生静态
+  颜色；拆出 `build_component_tokens()` / `apply_component_overrides()`，新增
+  `resolve_component_tokens()` 与 5 个 token 访问器；Button / Input / Card / Table / Select
+  改为读组件 token（默认值零视觉迁移）；Table 的 ComponentToken 按主题 identity 缓存
+  （支持 `ThemeScope`）。
+- Phase 2：新增 `line_width` / `line_width_bold` / `font_weight_*` 全局 token，替换
+  1 / 2 / 400 / 600 / 700 字面量；扩展 16 个组件颜色 schema（Menu / Tabs / Modal / Drawer /
+  Message / Notification / Steps / Timeline / Pagination / Tree / Upload / Transfer /
+  Chart / Image / PreviewGroup / Fullscreen），Table 补字号 / 圆角 / 行高 token；
+  Form / FormItem / FormList / Image / PreviewGroup / Fullscreen 补 metrics schema
+  （移出 `COMPONENT_METRICS_PENDING`）；`resolve_component_tokens()` 按主题 identity 缓存。
+- 规划调整：实例级 `tokens=`（`TokenRef` / typed `Style`）移出 Phase 3，单实例差异仍用
+  typed 参数；原 Phase 4 顺延为 Phase 3。
+- 测试：新增 `tests/theme/test_component_tokens_phase1.py`（103 例）与
+  `tests/theme/test_component_tokens_phase2.py` 回归矩阵。
+
+### ComponentToken Phase 0（正确性收口，2026-12-05）
 
 - `SeedTokens(components=...)` 校验改为按**组件实际消费的 schema 并集**
   （`COMPONENT_METRICS_SCHEMAS`）：Button 现在可覆盖 `loading_gap` /
@@ -192,9 +293,9 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   `button`）；`test_token_discipline.py` 新增 `control_metrics` 必须传
   `component=` 的源码守卫。文档：GUIDE §6.4 组件覆盖名 / 别名对照表。
 
-## 未发布 — 实例颜色与子树主题（P0 / P1，2026-12-04）
+### 实例颜色与子树主题（P0 / P1，2026-12-04）
 
-### P0 颜色输入统一（ColorLike）
+#### P0 颜色输入统一（ColorLike）
 
 - 新增 `ui/_color.py`：`ColorLike` / `coerce_color` / `coerce_color_list` /
   `is_color_literal`，颜色参数在**赋值时**归一化为 `Color`，非法值立即
@@ -211,7 +312,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 测试：`tests/ui/test_color_inputs.py`（覆盖 40+ 颜色参数与 Signal 绑定），
   更新 `tests/ui/test_color_params.py` 的字符串契约。
 
-### P1 子树主题 ThemeScope
+#### P1 子树主题 ThemeScope
 
 - 新增 `ThemeScope(theme=Theme | 注册名, child=builder)`（控制流组件，
   布局透传）；子树内挂载 / 布局 / 绘制 / 事件回调读
@@ -225,7 +326,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   嵌套 / 全局切换 / 动态子组件 / 浮层继承 / 注册名 / 非法主题）。
 - 文档：README「实例级颜色」「子树主题」、GUIDE §6.8、AGENTS §6。
 
-## 未发布 — 视觉审计修复（2026-12-01 起）
+### 视觉审计修复（2026-12-01 起）
 
 > 依据 [`docs/AUDIT_design_2026-11-30.md`](docs/AUDIT_design_2026-11-30.md) §10 批次与 §12.4 DoD
 > 逐步落地。批次顺序：**P0 空态 → P1-A 字重/焦点/命中/浮层阴影 → P1-B disabled/键盘/错误双通道 → P2 一致性**。
@@ -233,7 +334,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 > （700→600、焦点 P1、命中严格 ≥24、浮层统一阴影、Drawer 圆角 8、disabled 保色降透明度、
 > compact 按 antd size map、表面圆角 8）。
 
-### P0 空 / 加载 / 错误三态（2026-12-01）
+#### P0 空 / 加载 / 错误三态（2026-12-01）
 
 - 新增 `ui/_empty_state.py` 共享三态基础设施（唯一实现）：`create_empty_view`（`Empty` 统一构造，
   支持 description / details / extra）、`create_loading_view`（`Spin` 居中、保持尺寸）、
@@ -257,7 +358,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   `tests/ui/chart/test_chart_state.py`、`tests/ui/display/test_table_state.py`、
   `tests/ui/form/test_{select,tree_select,transfer}_state*.py` 等），全量 9300+ 全绿。
 
-### P1-A 字重 / 浮层阴影 / 表面圆角 / 焦点·命中基础设施（2026-12-01）
+#### P1-A 字重 / 浮层阴影 / 表面圆角 / 焦点·命中基础设施（2026-12-01）
 
 - **字重体系**（审计 §4.2）：`Text.strong` 语义改为 **600**（内部强调），新增
   `Text.bold`（用户显式 700，优先于 strong）；Avatar / Badge / Progress / Tabs /
@@ -283,7 +384,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 说明：焦点环与命中外扩的**逐组件接入**（Button/Tag/表单控件/导航/浮层关闭件等）
   与键盘协议留待后续批次。
 
-### P1-A 逐组件焦点 / 键盘 / 命中接入（2026-12-01，第二批）
+#### P1-A 逐组件焦点 / 键盘 / 命中接入（2026-12-01，第二批）
 
 - **焦点基础设施修复**：`FocusableMixin` 的 FOCUS_IN/OUT 订阅改为目标阶段
   （F-FOCUS-01：FocusManager 以 AT_TARGET 派发，捕获阶段永不触发）；新增
@@ -306,7 +407,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 测试：新增 10 个测试文件 180+ 用例；更新受焦点/命中/字重变化影响的既有断言
   （modal 焦点陷阱允许弹层内部新增焦点停靠点、Slider paint_bounds 含焦点环外扩）。
 
-### P1-A 逐组件焦点 / 键盘 / 命中接入（2026-12-01，第三批：表单与剩余展示件）
+#### P1-A 逐组件焦点 / 键盘 / 命中接入（2026-12-01，第三批：表单与剩余展示件）
 
 - **选择控件补齐**：Rate（焦点环 + ←/→ 步进 + 16/20→24 命中 + paint_bounds union）、
   Segmented（FocusableMixin + 焦点环 + 方向键/Enter·Space 选中）。
@@ -327,7 +428,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 说明：Image 预览控制件的焦点接入（依赖真实文件/预览浮层）留待后续；Modal/Drawer
   的 ESC 与初始焦点归还属 P1-B 键盘协议批次。
 
-### P1-B disabled 闸门 / 键盘协议 / 错误双通道（2026-12-01）
+#### P1-B disabled 闸门 / 键盘协议 / 错误双通道（2026-12-01）
 
 - **disabled 只禁交互、不灰化语义色**（AGENTS §6，审计 §4.9 disabled 清单）：
   - Chart：`disabled` 时禁用 hover/tooltip/命中，清理残留 hover 状态与光标；静态图颜色不变。
@@ -359,7 +460,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   非 barrier trap，属 P2 基础设施）；Chart error 重试按钮不随 Chart.disabled；Table
   disabled 时 hover 高亮未收口（P2）。
 
-### P2 一致性 / compact / 动效收口（2026-12-01，收尾批次）
+#### P2 一致性 / compact / 动效收口（2026-12-01，收尾批次）
 
 - **动效 token 收口**（F-PRIM-11 / F-PRIM-14 / F-PK-04）：
   `AnimatedProps` 构造期 `0.3 + EaseOutCurve` 快照改为启动期 `motion_duration("slow")` /
@@ -389,7 +490,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   （最后校验日期更新为 2026-12-01）。
 - 测试：新增 7 个测试文件 80+ 用例；Console/GridView/AnimatedProps 等冲突断言按新值最小更新。
 
-### P2 收尾（2026-12-01，遗留项清理批次）
+#### P2 收尾（2026-12-01，遗留项清理批次）
 
 - **Chart 圆角**：背景作为「表面」改用 `border_radius_lg`（4→8）；图例色块圆角独立为
   `legend_swatch_radius`（`bar_radius=0` 时不再变方）。
@@ -412,7 +513,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 测试：新增 6 个测试文件 100+ 用例；按新值最小更新既有断言（Pagination small 字号、
   Table 树缩进/箭头间距、Chart 背景圆角）。
 
-### P2 残余项（2026-12-01，收尾第二批）
+#### P2 残余项（2026-12-01，收尾第二批）
 
 - **Picker 面板 Tab 焦点作用域**（关联 F-INFRA-03 / F-PK-02）：`OverlayHost` 新增
   `set_focus_scope / clear_focus_scope / focus_scope_root / is_in_focus_scope` 非 barrier
@@ -431,7 +532,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   「边框 vs 阴影」与「透明度可访问性」边界（阴影只表达抬升、不作状态通道）。
 - 测试：新增 4 个测试文件 50+ 用例（含 Tab 作用域、modal 优先级、metrics 快照）。
 
-### 用户确认的视觉/行为修复（2026-12-02）
+#### 用户确认的视觉/行为修复（2026-12-02）
 
 > 决策来源：用户在 2026-12-02 明确确认执行以下 4 项（CHANGELOG/提交信息留痕）。
 
@@ -463,7 +564,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 测试：新增 6 个测试文件 80+ 用例；既有断言按新语义最小更新（Steps 点击、Container
   半径、ListView/GridView 几何）。
 
-### 收尾细节（2026-12-02）
+#### 收尾细节（2026-12-02）
 
 - **Steps 键盘一致性**：与点击闸门一致——无 `on_change` 时方向键/Enter/Home/End 只移动
   焦点环、不切换 `current`（显示型 Steps 键盘导航不改状态）；有回调且未禁用时行为不变。
@@ -472,7 +573,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   Color = 圆角表面/挖空表面色）；`Path.add_rect` 接口文档注明后端圆角钳制契约；
   AGENTS §13.2 增补 `set_focus_scope` 焦点作用域 API 与 §13.3 焦点归属补充。
 
-### P2/P3 残余（2026-12-02，第三批：Table / 展示组件 / Console / 导航 / Chart 可访问性）
+#### P2/P3 残余（2026-12-02，第三批：Table / 展示组件 / Console / 导航 / Chart 可访问性）
 
 - **Table**（F-TB-11/12/13/14/16）：汇总行/进度轨道改 `fill_secondary`、图片占位
   `bg_container`；新增 `background_color` + `border_radius`（圆角表面，默认不绘制）；
@@ -500,7 +601,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 测试：新增 10 个测试文件 150+ 用例；按新语义最小更新既有断言（Card loading、
   Steps 圆点 32、Breadcrumb 分隔符 token）。
 
-### 基础设施 P2/P3 收尾（2026-12-02）
+#### 基础设施 P2/P3 收尾（2026-12-02）
 
 - **Loading 服务**（F-INFRA-05/06）：非阻塞遮罩移除 0.7 自造系数，默认直接用
   `theme.bg_mask` 自带 alpha；新增 `overlay_opacity: Optional[float]`（None=不覆盖，
@@ -517,7 +618,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   偏好（程序化 `set_motion_tier` 仍优先）。
 - 测试：新增 3 个测试文件 26 用例；Loading 服务非阻塞遮罩断言按新语义最小更新。
 
-### 展示组件 compact 补档（2026-12-02）
+#### 展示组件 compact 补档（2026-12-02）
 
 - 审计 F-DA-28：Avatar / Card / Progress / Badge / Empty / Divider 增加 compact 收缩档
   （`_apply_compact_tables` + schema 登记）：
@@ -533,7 +634,7 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
 - 测试：新增 `tests/theme/test_display_compact.py` 28 用例；3 处精确 dict/key 集合断言
   按新 schema 最小补键（不改行为）。
 
-### 审计决策收尾（2026-12-03）
+#### 审计决策收尾（2026-12-03）
 
 - 用户确认决策 ④（hover 底色）：按 antd 分型——表格行 / 菜单项 / 下拉选项 / Tabs 项等
   控制项用 `fill_tertiary`（antd `controlItemBgHover`），其他可点击件用 `fill_secondary`
@@ -554,6 +655,21 @@ P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
   `text_disabled`；只改语义档，不改变 base `disabled` 的交互闸门）。
 - 示例缺口收口：Table demo 空表加 loading/error 按钮；Select/Input demo 加
   focus / Tab 示例；Console/PerfOverlay 标注初始空态与样本状态。
+
+### 兼容性提示
+
+- **无破坏性 API 变化**：0.20.x → 0.21.0 不需要改代码；`Modal` 的 `padding` 覆盖名继续
+  生效（`padding_v` 的别名）。
+- 需要留意的变化：`components` 覆盖名全量可用、raw style 颜色接受主题 token 名、
+  以及 antd 对账后的默认内边距 / 圆角 / 缓动曲线。逐项说明与「覆盖回旧值」写法见
+  [docs/MIGRATION_0.21.md](docs/MIGRATION_0.21.md)。
+
+### 其他
+
+- 文档：新增 `docs/MIGRATION_0.21.md`、`docs/AUDIT_token_coverage_2026-12-04.md`、
+  `docs/AUDIT_design_2026-12-06.md`、`docs/PLAN_component_token_system.md`；
+  GUIDE §6.4.1–§6.4.4 / §29 / §30 与 GUIDE_design §2 / §3 同步。
+- 质量门禁：ruff 0 / mypy 0 / pytest 全绿。
 
 ## 0.20.0 - 2026-11-30
 
