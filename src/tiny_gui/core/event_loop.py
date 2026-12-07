@@ -8,11 +8,25 @@
 """
 
 import heapq
+import time
 from enum import IntEnum
 from threading import Lock
 from typing import Callable, Dict, Optional, Protocol
 
 from .logger import logger
+
+#: 单次 ``pump`` 之后连续排空 UI 回调的时间预算（秒）。
+#:
+#: 早于本预算的版本用 ``while True`` 一直排空队列：只要生产者（后台任务高频
+#: ``post_event``）比消费（每批 64 个）快，内层循环就永不返回，``pump()``
+#: 再也拿不到控制权——``WM_PAINT`` 不被处理、输入不再被读取，界面冻结；
+#: 而且内层循环不检查 ``_running``，``App.quit()`` 也退不出去。
+#: 取 8ms（60Hz 一帧 16.6ms 的一半）：留出绘制与输入的时间，同时保证
+#: 单帧内仍能消化上千个轻量回调。
+_DRAIN_BUDGET_S = 0.008
+
+#: 每轮最多连续排空的批次数（``_DRAIN_BUDGET_S`` 之外的硬上限，避免空转）
+_MAX_DRAIN_ROUNDS = 32
 
 
 class TaskPriority(IntEnum):
@@ -239,14 +253,24 @@ class EventLoop:
         架构设计：
         - 主循环在核心层，控制整体节奏
         - 平台消息循环可以阻塞，不会影响定时器回调
-        - 每次平台消息处理后，都会执行 process_events()
+        - 每轮都必须回到 ``pump()``：平台消息（``WM_PAINT`` / 输入）与 UI 回调
+          交替推进，任何一方都不能无限独占线程
 
         执行顺序：
         1. 调用平台消息循环 ``pump()``（处理平台消息 + 提交事件到队列）
-        2. 执行 process_events()（处理所有待处理的UI回调）
-        3. 仍有 UI 回调时用 ``drain()`` 非阻塞排空平台消息
+        2. 在 **固定时间预算** 内排空 UI 回调（``_drain_budget_s``），期间用
+           ``drain()`` 非阻塞排空平台消息，让"UI 回调触发的平台消息"及时呈现
+        3. 预算或批次用尽后立刻回到第 1 步（不会无限占住线程）
 
-        这样确保：平台消息优先处理，UI回调在下一轮执行
+        **公平性契约**（回归用例见 ``tests/core/test_event_loop_fairness.py``）：
+
+        - 队列积压再多，``pump()`` 的调用间隔也不超过
+          ``_drain_budget_s + 一批回调耗时``——否则后台高频投递会让
+          ``WM_PAINT`` 永远排不上，界面表现为冻结；
+        - 每轮排空前重查 ``_running``，``stop()`` / ``App.quit()`` 最多延迟
+          一个预算即可退出；
+        - 预算只影响"什么时候回到平台消息"，不改变回调的相对顺序（同优先级
+          FIFO、高优先级先执行）。
         """
         if self._platform_message_loop is None:
             raise RuntimeError("Platform message loop not set. Call set_platform_message_loop() first.")
@@ -261,18 +285,34 @@ class EventLoop:
                 if not should_continue:
                     break
 
-                # 第2步：分批处理UI回调，防止长时间阻塞消息循环
-                while True:
-                    self.process_events()
-                    # 如果还有待处理事件，非阻塞排空平台消息后继续下一批
-                    with self._lock:
-                        has_pending = bool(self._task_queue)
-                    if not has_pending:
-                        break
-                    try:
-                        self._platform_message_loop.drain()
-                    except Exception as e:
-                        logger.error("[EVENT LOOP] Drain function error: %s", e)
+                # 第2步：预算内排空 UI 回调（有限轮次 + 有限时长）
+                self._drain_ui_queue()
         finally:
             with self._lock:
                 self._running = False
+
+    def _drain_ui_queue(self) -> int:
+        """在时间预算内排空 UI 回调队列，返回本轮执行的回调数量。
+
+        每次 ``drain()`` 前都重查 ``_running``：``stop()`` 可能来自其他线程或
+        某个回调内部（``App.quit()``），此时必须尽快把控制权交回主循环，
+        而不是把一个已经积压数十万条的队列排完。
+        """
+        started = time.monotonic()
+        processed = 0
+        platform_loop = self._platform_message_loop
+        for _ in range(_MAX_DRAIN_ROUNDS):
+            processed += self.process_events()
+            with self._lock:
+                has_pending = bool(self._task_queue)
+            if not has_pending or not self._running:
+                break
+            if time.monotonic() - started >= _DRAIN_BUDGET_S:
+                break
+            if platform_loop is None:  # pragma: no cover - run() 已保证非 None
+                break
+            try:
+                platform_loop.drain()
+            except Exception as e:
+                logger.error("[EVENT LOOP] Drain function error: %s", e)
+        return processed

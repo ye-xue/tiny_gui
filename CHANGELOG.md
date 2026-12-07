@@ -1,5 +1,85 @@
 # Changelog
 
+## 未发布 — 修复：三个"界面停止"类调度缺陷（与 GIL 无关）
+
+三条都是纯调度逻辑缺陷，共同症状是界面卡住不动，积压场景下可退化到秒级。
+默认视觉与公开 API 不变；`BackgroundTask` 新增 `wait()`。
+
+### 1. EventLoop 排空无时间预算、不查 `_running`
+
+`run()` 的内层循环为 `while True: process_events()`，生产者比消费快时永不返回：
+`pump()` 拿不到控制权（`WM_PAINT` / 输入停止），且 `stop()` / `App.quit()` 退不出去。
+实测持续投递时 3 秒内 `pump()` 只发生 **1 次**。
+
+- 新增 `_drain_ui_queue()`：`_DRAIN_BUDGET_S = 0.008`（60Hz 半帧）+
+  `_MAX_DRAIN_ROUNDS = 32` 双上限，每轮结束都回到 `pump()`（实测 50 次/3s）。
+- 每轮重查 `_running`：`stop()` 最多延迟一个预算即可退出（回归：
+  `tests/core/test_event_loop_fairness.py::test_stop_exits_promptly_under_backlog`）。
+
+### 2. 帧交付排在 `NORMAL` 队尾
+
+`Window.post_frame_callback` 用默认优先级投递，队列积压上万条普通回调时本帧排在
+其后，表现为"界面卡住"而不是掉帧。
+
+- 改用 `TaskPriority.HIGH`（与用户输入同级）；同优先级仍是 FIFO，输入与帧的相对
+  顺序不变。验收：60Hz 帧 + 后台 5k/50k/200k 事件每秒，三档均 **60/60 帧送达**。
+
+### 3. 每任务一线程 / 每定时器一线程
+
+- `run_in_background`（`daemon=True`）改为**共享有界线程池**
+  （`min(8, max(4, cpu_count))`，`TINY_GUI_BACKGROUND_THREADS` 可覆盖）：
+  200 个并发任务线程数 **+6**（原 +200）。`daemon=False` 仍用专属线程
+  （池 worker 全为守护线程，无法满足"不阻塞退出"）。
+- `TimerManager` 改为**单调度线程 + 最小堆**：100 个 100ms 间隔定时器
+  **+1 线程、0 新线程/秒**（原 +100 线程、804 新线程/秒）。线程空闲时自行退出，
+  再次 `set_timer` 按需重建；周期重排用 `now + interval`（避免被拖慢后连续补发）；
+  `set_interval(..., 0)` 钳制到 1ms 并告警（周期 0 会空转占满一核）。
+- 新增 `BackgroundTask.wait(timeout)`：池任务没有专属 `_thread`，等待统一用它；
+  回调改为**先入队再进终态**，`wait()` 返回时回调必已可见。
+- 新增 `shutdown_thread_pool()`：测试与进程退出前关闭共享池（幂等，惰性重建）。
+
+### 测试
+
+- 新增 `tests/core/test_event_loop_fairness.py`（8 例：pump 不被饿死、`stop()`
+  及时退出、帧优先级、优先级序不变、轮次上限）；
+- 新增 `tests/core/test_background_pool.py`（9 例：线程数有界、池满排队、
+  线程复用、排队中取消、`wait()` 超时、池重建、`daemon=False` 专属线程、容量覆盖）；
+- `tests/core/test_timer_manager.py` 按新内部模型重写（去掉对
+  `threading.Timer.fire()` / `args` 的依赖，保留全部行为断言），新增单调度线程
+  契约 6 例；
+- `tests/core/test_background.py` 的 `_join` 改用 `task.wait()`。
+
+### 文档
+
+`docs/GUIDE_implementation_patterns.md` 新增 §29.7（线程池契约）与 §30（三个缺陷的
+成因、实测数据与修复）。
+
+## 未发布 — 新增：run_in_background 支持 executor="process"
+
+同一入口、同一套参数、同一个 `BackgroundTask` 句柄与状态机，新增进程执行载体，
+用于绕开 GIL 执行 CPU 密集任务（线程载体在 4 个纯计算 worker 下把 UI 帧延迟
+P95 从 1.7ms 拖到 84ms，进程载体保持 1.8ms）。
+
+- **新增参数** `executor=`（`"thread"` 默认 / `"process"`）、`timeout=`
+  （仅 process，秒；超时强杀子进程并走 `on_error(TimeoutError)`）。
+- **新增能力** `BackgroundTask.terminate()`（线程模式退化为协作式 `cancel()`，
+  进程模式真正强杀）、`BackgroundTask.executor` 只读属性。
+- **新增类型** `ProcessTaskHandle`：`pass_task=True` + process 模式下子进程内
+  收到的精简句柄（只有 `is_cancelled()`；父进程的 `BackgroundTask` 持有
+  threading 原语，无法序列化）。
+- **提交期校验**：process 模式要求 `fn` 可 pickle（lambda / 闭包 / 局部函数
+  提交即 `TypeError`，附可操作提示）；`timeout` 与线程组合直接 `ValueError`，
+  不静默忽略。
+- **健壮性**：结果对象不可 pickle 时降级回传 `RuntimeError`，而不是让父进程看到
+  "无结果退出"；子进程异常对象跨进程回传并保留类型；父进程启动后立即关闭管道
+  写端，子进程崩溃时不会挂起。
+- **测试**：`tests/core/test_background_process.py` 新增 20 例（成功 / 容器结果 /
+  partial / 异常类型 / 不可 pickle 结果 / 协作取消 / terminate / timeout /
+  参数校验 / API 一致性）；受限环境（无命名管道）自动跳过。
+- **文档**：`docs/GUIDE_implementation_patterns.md` §29 新增选型表、spawn 硬约束
+  与取消 / 终止 / 超时分工；`examples/core/demo_background.py` 示例 5 改为
+  线程 vs 进程对照（含 `freeze_support()`）。
+
 ## 未发布 — 设计审计 P1 修复：空态 / 响应式 / 命中区 / 焦点（2026-12-06）
 
 对应 `docs/AUDIT_design_2026-12-06.md` §二 的 7 条 P1；默认视觉不变（除窄宽降级与空态），

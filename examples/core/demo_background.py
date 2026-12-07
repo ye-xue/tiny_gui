@@ -8,14 +8,16 @@
 - 取消任务：协作式取消，实时进度更新
 - 错误处理：捕获异常并显示
 - 任务状态：查询任务生命周期状态
-- CPU 密集型任务与 UI 响应性：后台计算时 UI 保持流畅
+- 线程 vs 进程：CPU 密集型任务为什么必须用 executor="process"
 
 核心原则：
-- 后台线程只做数据计算，不操作 UI 组件
+- 后台执行体只做数据计算，不操作 UI 组件
 - UI 更新通过 on_complete 回调在主线程执行
+- I/O 等待用线程，纯 Python 计算用进程（绕开 GIL）
 """
 
 import math
+import multiprocessing
 import random
 import time
 
@@ -35,6 +37,40 @@ from tiny_gui.ui import (
     Text,
     Window,
 )
+
+
+def is_prime(n):
+    if n < 2:
+        return False
+    for i in range(2, int(math.sqrt(n)) + 1):
+        if n % i == 0:
+            return False
+    return True
+
+
+# ---- executor="process" 的作业函数必须是模块级（可 pickle），不能是 lambda / 闭包 ----
+def count_primes(limit=200000, task=None):
+    """统计 limit 以内质数个数（纯 Python 计算，用进程跑才不拖累 UI）。"""
+    total = 0
+    for i in range(2, limit):
+        if task is not None and task.is_cancelled():
+            return -1
+        if is_prime(i):
+            total += 1
+    return total
+
+
+def _yield_to_gil(limit=200000, task=None):
+    """线程版对照：靠 sleep 主动让出 GIL（否则 UI 会明显掉帧）。"""
+    total = 0
+    for i in range(2, limit):
+        if task is not None and task.is_cancelled():
+            return -1
+        if is_prime(i):
+            total += 1
+        if i % 1000 == 0:
+            time.sleep(0.001)
+    return total
 
 
 def create_demo_window():
@@ -186,47 +222,11 @@ def create_demo_window():
     cpu_result, set_cpu_result = create_signal("")
     _task_holder5 = [None]
 
-    def is_prime(n):
-        if n < 2:
-            return False
-        for i in range(2, int(math.sqrt(n)) + 1):
-            if n % i == 0:
-                return False
-        return True
-
-    def on_start_cpu(event):
-        set_status5("计算中...")
-        set_cpu_progress(0)
-        set_cpu_result("")
-
-        max_n = 500000
-
-        def cpu_task(task=None):
-            primes = []
-            for i in range(2, max_n):
-                if task and task.is_cancelled():
-                    return None
-                if is_prime(i):
-                    primes.append(i)
-                if i % 1000 == 0:
-                    time.sleep(0.001)
-            return primes
-
-        task = run_in_background(
-            fn=lambda t: cpu_task(t),
-            on_complete=lambda primes: (
-                set_status5("完成"),
-                set_cpu_progress(100),
-                set_cpu_result(f"找到 {len(primes)} 个质数（2~{max_n - 1}）"),
-            ),
-            on_error=lambda e: (set_status5("失败"), set_cpu_result(str(e))),
-            pass_task=True,
-        )
-        _task_holder5[0] = task
+    def _track_progress(task):
+        """进度条只是示意：后台仍在计算时每 100ms 推进一点。"""
 
         def update_cpu_progress():
-            nonlocal task
-            if task and not task.is_done:
+            if not task.is_done:
                 cur = cpu_progress()
                 if cur < 95:
                     set_cpu_progress(cur + 0.7)
@@ -234,7 +234,54 @@ def create_demo_window():
 
         update_cpu_progress()
 
-    loading5 = create_memo(lambda: status5() == "计算中...")
+    def on_start_cpu_process(event):
+        """executor="process"：纯 Python 计算不抢 UI 线程的 GIL。"""
+        set_status5("计算中（进程）...")
+        set_cpu_progress(0)
+        set_cpu_result("")
+
+        task = run_in_background(
+            fn=count_primes,
+            on_complete=lambda count: (
+                set_status5("完成"),
+                set_cpu_progress(100),
+                set_cpu_result(f"20 万以内共 {count} 个质数（子进程计算）"),
+            ),
+            on_error=lambda e: (set_status5("失败"), set_cpu_result(str(e))),
+            executor="process",
+            timeout=120.0,
+        )
+        _task_holder5[0] = task
+        _track_progress(task)
+
+    def on_start_cpu_thread(event):
+        """executor="thread" 对照：靠 fn 内部 sleep 让出 GIL，否则 UI 会掉帧。"""
+        set_status5("计算中（线程）...")
+        set_cpu_progress(0)
+        set_cpu_result("")
+
+        task = run_in_background(
+            fn=_yield_to_gil,
+            on_complete=lambda count: (
+                set_status5("完成"),
+                set_cpu_progress(100),
+                set_cpu_result(f"20 万以内共 {count} 个质数（线程 + sleep 让出 GIL）"),
+            ),
+            on_error=lambda e: (set_status5("失败"), set_cpu_result(str(e))),
+            executor="thread",
+        )
+        _task_holder5[0] = task
+        _track_progress(task)
+
+    def on_cancel_cpu(event):
+        task = _task_holder5[0]
+        if task is None:
+            return
+        # 进程模式可强杀；线程模式 terminate 退化为协作式取消
+        task.terminate()
+        set_status5("已取消")
+
+    loading5 = create_memo(lambda: status5() in ("计算中（进程）...", "计算中（线程）..."))
 
     # ==================== 构建 UI ====================
     content = Column(
@@ -392,10 +439,10 @@ def create_demo_window():
             Divider(),
             SizedBox(height=30),
             # ========== 示例 5：CPU 密集型任务与 UI 响应性 ==========
-            Text(text="5  CPU 密集型任务与 UI 响应性", font_size=18, strong=True),
+            Text(text="5  CPU 密集型任务：线程 vs 进程", font_size=18, strong=True),
             SizedBox(height=8),
-            Text(text="后台计算 500000 以内的所有质数。右侧 Spin 持续旋转，", color="info", font_size=12),
-            Text(text="证明后台 CPU 密集计算不会阻塞 UI 渲染。", color="info", font_size=12),
+            Text(text="纯 Python 计算会争抢 GIL，把 UI 帧间隔从 16ms 拖到 100ms+。", color="info", font_size=12),
+            Text(text="executor='process' 放到子进程，UI 与计算真正并行。", color="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
@@ -428,13 +475,22 @@ def create_demo_window():
                                 children=[
                                     Spin(
                                         child=Button(
-                                            text="开始质数计算",
+                                            text="子进程计算",
                                             type="primary",
-                                            on_click=on_start_cpu,
+                                            on_click=on_start_cpu_process,
                                         ),
                                         spinning=loading5,
                                         size=18,
                                     ),
+                                    Spin(
+                                        child=Button(
+                                            text="线程计算（对照）",
+                                            on_click=on_start_cpu_thread,
+                                        ),
+                                        spinning=loading5,
+                                        size=18,
+                                    ),
+                                    Button(color='danger', variant='solid', text="停止", on_click=on_cancel_cpu),
                                 ],
                             ),
                         ],
@@ -509,6 +565,10 @@ def create_demo_window():
 
 
 if __name__ == "__main__":
+    # executor="process" 使用 Windows spawn：必须先 freeze_support()，
+    # 且可提交的 fn 必须是模块级函数（本文件已如此定义）。
+    multiprocessing.freeze_support()
+
     print("=" * 70)
     print("run_in_background 后台任务完整演示")
     print("=" * 70)
@@ -518,7 +578,7 @@ if __name__ == "__main__":
     print("  2. 取消任务 — 协作式取消 + 实时进度")
     print("  3. 错误处理 — on_complete / on_error 分支")
     print("  4. 任务状态查询 — BackgroundTask 生命周期")
-    print("  5. CPU 密集型任务与 UI 响应性")
+    print("  5. CPU 密集型任务 — 线程 vs 进程（executor=）")
     print()
     print("=" * 70)
     print()

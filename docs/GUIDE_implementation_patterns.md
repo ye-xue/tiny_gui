@@ -1172,10 +1172,10 @@ breath.update(opacity=0.5)   # 默认保留循环配置
 | 能力 | 核心模块 | 组件标准接入方式 |
 |:---|:---|:---|
 | 逐帧连续变化（透明度/位移/旋转/尺寸等） | `core/animation.py` | `AnimationController` + `Tween`/`CurvedAnimation` 自驱动（参考 `Collapse`/`overlay/component`），或 `AnimatedProps` 包裹子组件隐式动画 |
-| 定时点触发（N 秒后隐藏/切换/闪烁） | `core/timer_manager.py`（经 `window.timer_manager`） | `set_timer` / `set_interval`，用毕 `kill_timer` 清理，组件 `on_unmount` 兜底 |
+| 定时点触发（N 秒后隐藏/切换/闪烁） | `core/timer_manager.py`（经 `window.timer_manager`） | `set_timer` / `set_interval`，用毕 `kill_timer` 清理，组件 `on_unmount` 兜底；全部定时器共享 **1** 个调度线程（§30） |
 | 焦点与鼠标捕获 | `core/focus_manager.py` | `window.focus_manager.request_focus` / `request_mouse_capture` / `release_mouse_capture` |
 | 浮层展示 | `ui/overlay/host.py` + `ui/overlay/overlay.py` | `layer=` / `OverlayComponent` / `Overlay` / `Window.show_overlay()` / `window.message` 等服务；层只提供预设，z 序 = 条目插入序，每条目一个视觉组 |
-| 主线程调度 / 后台任务 | `core/event_loop.py`、`core/scheduler.py`、`core/background.py` | `event_loop.post_event` / `run_in_background` 回主线程写值 |
+| 主线程调度 / 后台任务 | `core/event_loop.py`、`core/scheduler.py`、`core/background.py` | `event_loop.post_event` / `run_in_background`（I/O 用线程、CPU 密集用 `executor="process"`，见 §29）回主线程写值 |
 | 属性响应式绑定 | `core/reactive.py` + `core/binding.py` | 直接赋值，由 `_wrap_property_setter` 自动处理（见 §4） |
 
 **禁止清单：**
@@ -1185,7 +1185,7 @@ breath.update(opacity=0.5)   # 默认保留循环配置
 | `time.time()` / `time.monotonic()` 手工计算进度并线性插值 | 连续值变化一律 `AnimationController` + `Tween`；手工计时无帧同步、无 delta 钳制 |
 | 用 `set_interval(cb, 16)` 充当帧循环驱动连续变化 | 定时器只用于定时点触发；连续变化由 AnimationManager 帧循环驱动 |
 | `threading.Timer` / 自建线程做 UI 定时 | UI 更新必须回主线程；统一走 `timer_manager`（已接 scheduler） |
-| 后台任务自建线程 | 用 `run_in_background`（结果自动回主线程） |
+| 后台任务自建线程 | 用 `run_in_background`（结果自动回主线程）；纯 Python 计算线程会争抢 GIL 拖垮 UI，改用 `executor="process"`（§29） |
 | 自建 easing/lerp 函数 | 使用 `Curves` / `Tween` / `ColorTween`（`core/animation.py`） |
 
 ```python
@@ -3062,4 +3062,189 @@ logging.warning("something happened")
 
 ---
 
-**最后校验：** 2026-11-15（tiny_gui 0.16.0）
+## 29. 后台任务：线程与进程两套执行载体
+
+`run_in_background` 的对外 API 只有**一个入口**，执行载体由 `executor` 选择；
+句柄、状态机、回调时序、返回值语义两种载体完全一致。
+
+```python
+run_in_background(
+    fn, on_complete=None, on_error=None, event_loop=None,
+    priority=TaskPriority.NORMAL, pass_task=False, daemon=True,
+    executor="thread",           # "thread"（默认）| "process"
+    timeout=None,                # 仅 process：秒，超时强杀并走 on_error
+) -> BackgroundTask
+```
+
+### 29.1 为什么需要进程载体
+
+CPython 的 GIL 决定了**纯 Python 计算线程之间无法并行**，而且会拖慢 UI 线程。
+实测（UI 线程 16.6ms 节拍 + 每个 worker 满负荷纯 Python 循环）：
+
+| 后台纯计算 worker | 线程载体 p95 帧延迟 | 进程载体 p95 帧延迟 |
+|:---|--:|--:|
+| 0（基线） | 1.7ms | — |
+| 2 | 45.6ms | 1.9ms |
+| 4 | 84.3ms | **1.8ms** |
+
+结论：**CPU 密集型任务一律 `executor="process"`**。线程载体只适合等待型任务。
+
+### 29.2 选型表
+
+| 任务特征 | 选哪种 |
+|:---|:---|
+| `time.sleep` / 网络 / 磁盘等 I/O 等待 | `thread` |
+| 已释放 GIL 的 C 调用（numpy 大运算、压缩） | `thread` |
+| 纯 Python 循环、大量对象创建、CPU 密集 | `process` |
+| 单次长时间持有 GIL 的 C 调用（`re.findall` 扫数十 MB、`json.dumps` 巨型结构） | `process` |
+
+> 最后两类是**必须**走进程的：CPython 只在字节码边界响应切换请求，一个不释放
+> GIL 的 C 函数执行多久，整个解释器就冻结多久（实测 `re.findall` 扫 40MB 文本 =
+> UI 硬停 514.9ms）。调 `sys.setswitchinterval` 对此无效。
+
+### 29.3 process 载体的硬约束
+
+Windows 的 `spawn` 语义决定，以下三条无法绕过：
+
+1. **`fn` 必须可 pickle** —— 模块级函数、`functools.partial`、可 pickle 的实例方法。
+   **lambda / 闭包 / 局部函数不可用**，提交时即抛 `TypeError`（附可操作提示）。
+2. **子进程会重新导入 `__main__`** —— 会被执行的顶层代码必须放在
+   `if __name__ == "__main__":` 之内，否则子进程会重复建窗口 / 起事件循环。
+3. **`pass_task=True` 时 fn 收到 `ProcessTaskHandle`**，只有 `is_cancelled()`
+   （父进程的 `BackgroundTask` 持有 threading 原语，无法序列化）。
+
+```python
+# ✅ 模块级函数（可 pickle）
+def compute_primes(limit=500000):
+    ...
+
+# ✅ 传参用 partial
+run_in_background(fn=functools.partial(compute_primes, 200000), executor="process")
+
+# ❌ lambda / 闭包无法跨进程（提交时报 TypeError）
+run_in_background(fn=lambda: compute_primes(200000), executor="process")
+```
+
+冻结应用（PyInstaller 等）需在入口调用 `multiprocessing.freeze_support()`。
+
+### 29.4 取消、终止与超时的分工
+
+| 手段 | thread | process | 语义 |
+|:---|:---|:---|:---|
+| `task.cancel()` | ✅ | ✅ | 协作式：置取消标志，fn 自查 `is_cancelled()` 退出 |
+| `task.terminate()` | 退化为 `cancel()` | ✅ 真正强杀子进程 | 终止后状态 `CANCELLED`，不再触发任何回调 |
+| `timeout=` | ❌ 提交时抛 `ValueError` | ✅ | 超时强杀 → `FAILED` + `on_error(TimeoutError)` |
+
+设计原则：**线程无法被安全中断，因此不提供伪强杀**；`timeout` 与线程组合直接
+报错，而不是静默忽略（否则用户会以为超时生效）。
+
+### 29.5 状态机与回调契约（两种载体一致）
+
+```
+PENDING → RUNNING → COMPLETED
+         └──→ CANCELLED
+         └──→ FAILED
+```
+
+- **取消优先**：用户已 `cancel()` 时，即使结果已到达也落 `CANCELLED`，且**不**触发 `on_complete`。
+- **回调在主线程**：`on_complete` / `on_error` 经 `event_loop.post_event` 投递，接收**值**。
+- **无 `on_error`**：异常记日志，不崩溃、不传播到 UI 线程。
+
+### 29.6 实现要点（维护者）
+
+- **父进程必须关闭管道写端**：否则子进程崩溃时父进程永远等不到 EOF。
+- **结果回传失败也要回传**：结果对象不可 pickle 时，子进程降级发送
+  `RuntimeError("... is not picklable: ...")`，避免父进程只能看到"无结果退出"。
+- **监控线程只做阻塞等待**：`conn.poll(0.02)` 不消耗 CPU（实测父进程空闲占用 0%），
+  状态写入由它完成，回调投递回主线程。
+- **`daemon` 同时作用于子进程与监控线程**：父进程退出时子进程随之结束。
+
+### 29.7 线程载体：共享有界线程池
+
+`daemon=True`（默认）的任务跑在**进程内共享线程池**上，线程数由池容量决定，
+与任务数解耦：
+
+```python
+# 200 个并发任务 → 线程数 +6（池容量 min(8, max(4, cpu_count))），不是 +200
+tasks = [run_in_background(fn=fetch, event_loop=loop) for _ in range(200)]
+```
+
+| 项 | 规则 |
+|:---|:---|
+| 容量 | `min(8, max(4, cpu_count))`；`TINY_GUI_BACKGROUND_THREADS` 环境变量覆盖 |
+| 排队 | 池满时任务排队、状态保持 `PENDING`，不丢任务、不额外起线程 |
+| `daemon=False` | 例外：池 worker 全是守护线程，无法满足"不阻塞退出"，改用专属线程 |
+| 等待 | 用 `task.wait(timeout)`；池任务没有专属 `_thread`，不要 join 内部字段 |
+| 回调时序 | 先 `post_event` 再进终态：`wait()` 返回时回调必已入队 |
+
+> 线程池 worker 是守护线程，进程退出时**不等待**在跑的任务——需要保证完成的
+> 工作应显式 `wait()` 或改用 `daemon=False`。
+
+---
+
+## 30. 调度公平性：三个"界面停止"类缺陷的修复
+
+这三条都与 GIL 无关，纯调度逻辑；共同症状是"界面卡住不动"，且都能在积压
+场景下退化到秒级。回归用例分别在 `tests/core/test_event_loop_fairness.py`、
+`tests/core/test_background_pool.py` 与 `tests/core/test_timer_manager.py`。
+
+### 30.1 EventLoop 排空必须有时间预算
+
+**缺陷**：`run()` 的内层循环是 `while True: process_events(); if not queue: break`。
+生产者（后台高频 `post_event`）比消费（每批 64 个）快时，内层循环永不返回
+——`pump()` 再也拿不到控制权，`WM_PAINT` 不被处理、输入不再读取。
+
+实测（持续投递，`pump` 每次 0.5ms）：
+
+| 实现 | 3 秒内 `pump()` 次数 |
+|:---|--:|
+| 修复前 | **1 次**（进去就再没出来） |
+| 修复后（8ms 预算） | 50 次 |
+
+**修复**：`_drain_ui_queue()` 以 `_DRAIN_BUDGET_S = 0.008`（60Hz 半帧）+
+`_MAX_DRAIN_ROUNDS = 32` 双上限排空，每轮结束都回到 `pump()`。
+
+### 30.2 排空必须重查 `_running`
+
+**缺陷**：内层循环不检查 `_running`。`App.quit()` 只是 `stop()` 置标志，
+在积压状态下退不出去（只改标志，循环还在排 100 万条队列）。
+
+**修复**：`_drain_ui_queue()` 每轮检查 `_running`，`stop()` 最多延迟一个预算
+（实测 < 2s 退出，且是单帧级延迟）。
+
+### 30.3 帧交付不能被普通回调挤压
+
+**缺陷**：`Window.post_frame_callback` 用默认 `NORMAL` 优先级投递。队列里积压
+成千上万条普通回调时，本帧排在它们之后——表现为"界面卡住"而非掉帧。
+
+**修复**：改用 `TaskPriority.HIGH`（与用户输入同级）。同优先级内仍是 FIFO，
+输入与帧的相对顺序不变，只是不再被普通回调压在后面。
+
+**验收**：60Hz 帧投递 + 后台投递 5k / 50k / 200k 事件每秒，三档都是
+**60/60 帧送达**，积压不再无限增长。
+
+### 30.4 TimerManager：单调度线程 + 最小堆
+
+**缺陷**：每个定时器一个 `threading.Timer` 线程，且 `set_interval` **每次触发都
+新起一个线程**。实测 100 个 100ms 间隔定时器 → 100 个常驻线程 + **804 个新线程/秒**。
+
+**修复**：全部定时器共用一个调度线程（`tiny-gui-timer`），按最早到期
+`Condition.wait(timeout)` 阻塞；取消用惰性剔除（`kill_timer` O(1)）。
+
+| 场景 | 修复前 | 修复后 |
+|:---|--:|--:|
+| 100 个 100ms 间隔定时器 | +100 线程，804 新线程/秒 | **+1 线程，0 新线程** |
+| 200 个并发后台任务 | +200 线程 | **+6 线程（池容量）** |
+
+要点：
+
+- **空闲退出**：无定时器时调度线程自行退出，再次 `set_timer` 按需重建（零常驻）。
+- **周期重排用 `now + interval`**，不是 `deadline + interval`：调度线程被长回调
+  拖慢时后者会连续补发，对 UI 定时器（轮播 / 自动隐藏）是错误语义。
+- **`set_interval(..., 0)` 钳制到 1ms** 并记一次告警：周期 0 会让调度线程空转占满一核。
+- 未 `set_scheduler()` 时回调在调度线程直接执行；长耗时回调会推迟同线程内其他
+  定时器（`Window` 默认已接 `event_loop.post_event`，只入队并立即返回）。
+
+---
+
+**最后校验：** 2026-12-07（tiny_gui 0.20.0；§29 后台任务线程/进程载体；§30 调度公平性）

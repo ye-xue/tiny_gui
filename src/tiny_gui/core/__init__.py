@@ -37,7 +37,7 @@ from .animation import (
 from .app_context import get_active_window, get_current_app
 from .app_context import set_active_window as set_active_window
 from .app_context import set_current_app as set_current_app
-from .background import BackgroundTask, run_in_background
+from .background import BackgroundTask, ProcessTaskHandle, run_in_background
 from .binding import bind as bind
 from .context import Context, create_context, use_context
 from .event_loop import EventLoop as EventLoop
@@ -181,8 +181,9 @@ __all__ = [
     # ✅ 日志
     "logger",  # 统一日志实例
     # ✅ 后台任务
-    "run_in_background",  # 在后台线程执行耗时函数，结果回主线程
-    "BackgroundTask",  # 后台任务句柄（取消/状态查询）
+    "run_in_background",  # 后台执行耗时函数（线程 / 进程），结果回主线程
+    "BackgroundTask",  # 后台任务句柄（取消/状态查询/终止）
+    "ProcessTaskHandle",  # 子进程内收到的精简任务句柄（is_cancelled）
     "get_active_window",  # 最近获得焦点的窗口（MRU）
     "get_current_app",  # 当前活动的 App
 ]

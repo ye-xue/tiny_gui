@@ -13,11 +13,16 @@ from tiny_gui.core.background import BackgroundTask, run_in_background
 
 
 def _join(task: BackgroundTask, timeout: float = 2.0) -> None:
-    """等待后台线程结束（替代 time.sleep）。"""
+    """等待任务进入终态（替代 time.sleep）。
+
+    默认 ``daemon=True`` 的任务跑在共享线程池上，没有专属 ``_thread``，
+    因此统一用公开的 ``task.wait()``；专属线程任务额外 join 线程确保已退出。
+    """
+    assert task.wait(timeout), f"background task did not finish in time: state={task.state}"
     thread = task._thread
-    assert thread is not None
-    thread.join(timeout)
-    assert not thread.is_alive(), "background thread did not finish in time"
+    if thread is not None:
+        thread.join(timeout)
+        assert not thread.is_alive(), "background thread did not finish in time"
 
 
 def _join_all(*tasks: BackgroundTask, timeout: float = 2.0) -> None:
@@ -261,14 +266,15 @@ def test_custom_event_loop():
 
 
 def test_daemon_thread():
-    """守护线程：默认为 daemon=True"""
+    """daemon=True 走共享线程池（无专属线程）；daemon=False 用专属非守护线程。"""
     loop = EventLoop()
     blocker = threading.Event()
     blocker2 = threading.Event()
     task = run_in_background(fn=blocker.wait, event_loop=loop)
-    assert task._thread.daemon is True
+    assert task._thread is None, "默认任务在线程池上运行，不应占用专属线程"
 
     task2 = run_in_background(fn=blocker2.wait, daemon=False, event_loop=loop)
+    assert task2._thread is not None
     assert task2._thread.daemon is False
 
     task.cancel()
@@ -473,9 +479,16 @@ def test_pass_task_with_exception():
     assert errors == ["task error"]
 
 
-def test_thread_attribute_exists():
-    """_thread 属性为 threading.Thread 实例"""
+def test_thread_attribute_only_for_dedicated_thread():
+    """``_thread`` 仅专属线程任务有值；线程池任务用 ``wait()`` 等待。"""
     loop = EventLoop()
-    task = run_in_background(fn=lambda: 42, event_loop=loop)
-    assert isinstance(task._thread, threading.Thread)
-    _join(task)
+    pooled = run_in_background(fn=lambda: 42, event_loop=loop)
+    assert pooled._thread is None
+    _join(pooled)
+
+    blocker = threading.Event()
+    dedicated = run_in_background(fn=blocker.wait, daemon=False, event_loop=loop)
+    assert isinstance(dedicated._thread, threading.Thread)
+    dedicated.cancel()
+    blocker.set()
+    _join(dedicated)

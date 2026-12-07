@@ -18,6 +18,7 @@ from ...core import (
     Event,
     EventLoop,
     FocusManager,
+    TaskPriority,
     TimerManager,
     get_active_window,
     get_current_app,
@@ -1093,10 +1094,16 @@ class Window(WindowPlatformFacade, Component, IRootHost):
     def post_frame_callback(self, callback: Callable[[], None]) -> None:
         """IRootHost：帧节拍线程 → UI 事件循环投递（线程安全）
 
-        与 ``dispatch_event`` 共用同一事件队列：同一 fifo 内先入队的输入
-        事件先于帧交付执行。
+        帧交付使用 ``HIGH`` 优先级：它必须与用户输入同级、先于普通 UI 回调
+        执行。用默认 ``NORMAL`` 时，队列里只要积压了成千上万条普通回调
+        （后台任务高频 ``post_event``），本帧就会排在它们之后，表现为
+        "界面卡住不动"而不是掉帧。
+
+        与 ``dispatch_event`` 共用同一事件队列与优先级序：同优先级内仍是
+        FIFO，先入队的输入事件先于帧交付执行（顺序不变，只是不再被普通
+        回调挤压）。
         """
-        self.event_loop.post_event(callback)
+        self.event_loop.post_event(callback, TaskPriority.HIGH)
 
     def on_timer(self, timer_id: int) -> None:
         """通用定时器到达：转发给组件树"""
