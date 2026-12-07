@@ -33,7 +33,7 @@ from .d2d_com import (
     D2D1_FIGURE_END_OPEN,
     D2D1_GAMMA_2_2,
     D2D1_GRADIENT_STOP,
-    D2D1_LAYER_OPTIONS_NONE,
+    D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE,
     D2D1_LAYER_PARAMETERS,
     D2D1_LINE_JOIN_BEVEL,
     D2D1_LINE_JOIN_MITER,
@@ -1019,6 +1019,15 @@ class D2DGraphicsContext(IGraphicsContext):
             logger.debug("[D2D] draw_path error: %s", e)
 
     def clip_path(self, path: "Path"):
+        """按路径几何裁剪后续绘制（几何蒙版层）。
+
+        ``layerOptions`` 必须是 ``D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE``：
+        几何蒙版层把内容画进独立的透明表面再按掩码合成，而 ClearType 文本的
+        抗锯齿依赖下层不透明像素。用 ``D2D1_LAYER_OPTIONS_NONE`` 时层表面未
+        初始化，层内所有 ClearType 文本（表格单元格、Avatar 首字母、Image
+        占位文字等）都被 alpha 合成规则吞掉——表格只画出底色与分割线。
+        该选项让层表面先清成透明黑，ClearType 文本可正确合成到层与下层。
+        """
         if not isinstance(path, D2DPath):
             raise TypeError(
                 f"clip_path expects a Path created by this backend's create_path(), got {type(path).__name__}"
@@ -1035,7 +1044,13 @@ class D2DGraphicsContext(IGraphicsContext):
         infinite = D2D1_RECT_F(-1e9, -1e9, 1e9, 1e9)
         identity = D2D1_MATRIX_3X2_F(1, 0, 0, 1, 0, 0)
         params = D2D1_LAYER_PARAMETERS(
-            infinite, path._geometry, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, identity, 1.0, None, D2D1_LAYER_OPTIONS_NONE
+            infinite,
+            path._geometry,
+            D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            identity,
+            1.0,
+            None,
+            D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE,
         )
         d2d_rt_push_layer(self.render_target, params, layer)
         self._clip_stack.append(layer)

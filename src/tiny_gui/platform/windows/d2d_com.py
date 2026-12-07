@@ -251,6 +251,10 @@ D2D1_DASH_STYLE_SOLID: Final[int] = 0
 D2D1_DASH_STYLE_DASH: Final[int] = 1
 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT: Final[int] = 4
 D2D1_LAYER_OPTIONS_NONE: Final[int] = 0
+#: 层初始化时清空为目标透明黑。几何蒙版（geometricMask）层的必要选项：
+#: 未设置时层内容与下层的 ClearType 文本会被 D2D 的 alpha 合成规则吞掉
+#: （见 ``D2DGraphicsContext.clip_path``）。
+D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE: Final[int] = 1
 D2D1_BITMAP_INTERPOLATION_MODE_NEAREST: Final[int] = 0
 D2D1_BITMAP_INTERPOLATION_MODE_LINEAR: Final[int] = 1
 DXGI_FORMAT_B8G8R8X8_UNORM: Final[int] = 88

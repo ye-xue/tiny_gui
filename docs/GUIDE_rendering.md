@@ -468,6 +468,22 @@ DComp 下绘制由脏标记驱动：帧循环只驱动 `WM_PAINT`，**不驱动�
 补偿）、裁剪，或在脏区过大时退化整表面。组件不要依赖"只重绘我给的矩形"来
 实现正确性——任何会影响视觉的逻辑都必须通过 setter/`request_repaint()` 标脏。
 
+### 8.6 几何蒙版层会吞掉 ClearType 文本
+
+`IGraphicsContext.clip_path()` 在 D2D 后端用 `ID2D1Layer` + `geometricMask`
+实现：层内容先画进独立透明表面，再按路径掩码合成回目标。该层必须带
+`D2D1_LAYER_OPTIONS_INITIALIZE_FOR_CLEARTYPE`（`D2DGraphicsContext.clip_path`
+已固化），否则层内**所有 ClearType 文本消失**——图元、线条、底色照常绘制，
+只有文字不见。
+
+症状极具迷惑性：组件看起来"画了一半"。已知触发面是 Table 默认圆角表面
+（把表头与数据行整体裁进层里，于是只剩底色和分割线）、Avatar 首字母、
+Image 占位文字、Skeleton、以及 ClipPath / Wave 子树内的任何文本。
+
+诊断要点：**headless 后端复现不了**（它只记录 `clip_path` 调用，不做 alpha
+合成），必须用真实 D2D 后端截图，或在代码层锁住推层参数
+（回归：`tests/platform/test_d2d_clip_path_layer.py`）。
+
 ---
 
 ## 9. 关键文件与符号
