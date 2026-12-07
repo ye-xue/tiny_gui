@@ -216,13 +216,26 @@ class TestShadowSquareLegacy:
         assert ctx.rects == []
         assert len(ctx.shadows) == 1
 
-    def test_paint_bounds_unchanged_by_radius(self):
-        """paint_bounds 公式不含 radius：圆角阴影不改变保守绘制边界。"""
+    def test_paint_bounds_follow_render_path_extent(self):
+        """paint_bounds 按实际绘制分支取外扩量（AGENTS §18 保守但不过估）。
+
+        圆角路径在组件侧分层绘制，外扩 = ``blur / 2``（CSS blur 语义）；
+        直角路径交给平台 ``draw_shadow``，外扩 = 全量 ``blur``。
+        两者必须各自覆盖自己的绘制，且圆角路径更窄。
+        """
         square = Shadow(shadow="secondary", child=_MockChild())
         rounded = Shadow(shadow="secondary", radius=8, child=_MockChild())
         square.width, square.height = 50.0, 30.0
         rounded.width, rounded.height = 50.0, 30.0
-        assert rounded.paint_bounds() == square.paint_bounds()
+
+        blur = rounded.effective_blur_radius
+        sx, sy, sw, sh = square.paint_bounds()
+        assert (sx, sw) == (-blur, 50.0 + blur * 2)
+
+        rx, ry, rw, rh = rounded.paint_bounds()
+        assert rx == pytest.approx(-blur * 0.5)
+        assert rw == pytest.approx(50.0 + blur)
+        assert rx > sx and rw < sw, "圆角路径外扩应为 CSS 语义的一半"
 
 
 # ==================== Shadow：圆角分层绘制 ====================
@@ -245,9 +258,9 @@ class TestShadowRounded:
         assert len(ctx.rects) == _ROUNDED_SHADOW_LAYERS
 
         radii = [call["radius"] for call in ctx.rects]
-        # 由外向内圆角递减：外扩 blur 的层圆角最大
+        # 由外向内圆角递减：最外层外扩 spread（blur / 2，CSS 语义）时圆角最大
         assert radii == sorted(radii, reverse=True)
-        assert max(radii) == pytest.approx(8.0 + 4.0)
+        assert max(radii) == pytest.approx(8.0 + 2.0)
         assert min(radii) >= 8.0
         assert len(set(radii)) > 1, "分层圆角应递增，不能退化成同尺寸直角矩形"
 
@@ -259,10 +272,10 @@ class TestShadowRounded:
             offset_y=6,
             color=Color(0, 0, 0, 80),
         )
-        # 首个绘制层 = 最外层：左右上下各外扩 blur，整体按 offset 平移
+        # 首个绘制层 = 最外层：各向外扩 spread = blur / 2（CSS blur 语义），整体按 offset 平移
         outer = ctx.rects[0]["rect"]
-        assert (outer.x, outer.y) == (2.0 - 4.0, 6.0 - 4.0)
-        assert (outer.width, outer.height) == (50.0 + 8.0, 50.0 + 8.0)
+        assert (outer.x, outer.y) == (2.0 - 2.0, 6.0 - 2.0)
+        assert (outer.width, outer.height) == (50.0 + 4.0, 50.0 + 4.0)
 
         # 所有图层必须落在 paint_bounds 的保守边界内（§18 视口剔除）
         x0, y0, bw, bh = sh.paint_bounds()

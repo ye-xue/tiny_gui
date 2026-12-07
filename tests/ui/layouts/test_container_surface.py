@@ -147,15 +147,16 @@ class TestContainerShadow:
         layers = _shadow_layer_calls(ctx, group)
         assert len(layers) == _LAYERS, f"{group} 档应绘制 {_LAYERS} 层阴影"
         blur = float(getattr(theme, f"shadow_{group}_blur"))
+        spread = blur / 2  # CSS blur 语义：外侧光晕 = blur / 2
         offset_y = float(getattr(theme, f"shadow_{group}_offset_y"))
         radii = sorted(call["radius"] for call in layers)
-        assert radii[0] == pytest.approx(container.effective_border_radius + blur / _LAYERS)
-        assert radii[-1] == pytest.approx(container.effective_border_radius + blur)
+        assert radii[0] == pytest.approx(container.effective_border_radius + spread / _LAYERS)
+        assert radii[-1] == pytest.approx(container.effective_border_radius + spread)
 
-        # 最大层几何：外扩 blur、整体下移 offset_y
+        # 最大层几何：外扩 spread、整体下移 offset_y
         biggest = layers[0]
-        assert biggest["rect"].x == pytest.approx(-blur)
-        assert biggest["rect"].y == pytest.approx(-blur + offset_y)
+        assert biggest["rect"].x == pytest.approx(-spread)
+        assert biggest["rect"].y == pytest.approx(-spread + offset_y)
 
         # 阴影必须先于背景绘制，否则会被表面覆盖
         bg_index = next(
@@ -171,11 +172,11 @@ class TestContainerShadow:
         ctx = _render(container)
         layers = _shadow_layer_calls(ctx, "medium")
         assert layers
-        blur = float(theme.shadow_medium_blur)
+        spread = float(theme.shadow_medium_blur) / 2  # CSS blur 语义：外侧光晕 = blur / 2
         offset_y = float(theme.shadow_medium_offset_y)
         # 表面矩形 = margin 内缩后的 (10, 10, 200, 120)
-        assert layers[0]["rect"].x == pytest.approx(10 - blur)
-        assert layers[0]["rect"].y == pytest.approx(10 - blur + offset_y)
+        assert layers[0]["rect"].x == pytest.approx(10 - spread)
+        assert layers[0]["rect"].y == pytest.approx(10 - spread + offset_y)
 
     def test_shadow_none_after_set_removes_layers(self):
         container = Container(width=200, height=120, color=_bg_color(), shadow="light")
@@ -257,8 +258,8 @@ class TestContainerShadowThemeSwitch:
             assert container.effective_border_radius == 14.0
 
             layers = _shadow_layer_calls(_render(container), "light")
-            expected_blur = float(theme.shadow_light_blur)
-            assert sorted(call["radius"] for call in layers)[-1] == pytest.approx(14.0 + expected_blur)
+            expected_spread = float(theme.shadow_light_blur) / 2  # CSS blur 语义
+            assert sorted(call["radius"] for call in layers)[-1] == pytest.approx(14.0 + expected_spread)
             # paint_bounds 随新主题的 blur / offset 重算
             sx, sy, sw, sh = shadow_group_bounds(200.0, 120.0, group="light")
             left, top, width, height = container.paint_bounds()

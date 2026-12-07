@@ -193,13 +193,13 @@ class TestPaintBounds:
         card = Card(child=Text(text="x"), hoverable=True)
         card.layout(BoxConstraints.tight(200, 100))
         theme = theme_manager.current_theme
-        blur = float(theme.shadow_light_blur)
+        spread = float(theme.shadow_light_blur) / 2  # CSS blur 语义：外侧 = blur / 2
         offset = float(theme.shadow_light_offset_y)
         x, y, w, h = card.paint_bounds()
-        assert x <= -blur
+        assert x <= -spread
         assert y <= 0.0
-        assert w >= card.width + blur * 2
-        assert h >= card.height + blur * 2 + offset
+        assert w >= card.width + spread * 2
+        assert h >= card.height + spread * 2 + offset
 
 
 class TestLayeredHoverFrames:

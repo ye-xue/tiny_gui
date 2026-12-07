@@ -287,6 +287,12 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 > 本仓阴影是 antd 三层阴影的**单层近似**（`shadow_secondary_color + offset + blur`），
 > 组合使用时应取同一档位的 color / offset / blur，不要跨档拼装。
 
+> **`blur` 按 CSS `box-shadow` 语义解释**：模糊半径 `r` 以阴影边缘为中心做高斯过渡，
+> 向表面外侧实际只外扩 `r / 2`（`BLUR_SPREAD_RATIO`，`ui/feedback/_shadow.py`）。
+> 早期实现按全量 `r` 外扩，单侧光晕是 CSS 的两倍，在小表面（Tooltip / Popconfirm）上
+> 相对足迹被放大到气泡面积的 3.3 倍；2026-12-07 起统一折算，`paint_bounds` 与绘制同源。
+> 大表面受影响小（Modal 520×320 仅 1.19→1.10），小表面观感回归正常（Tooltip 3.36→2.15）。
+
 **本仓落地**
 
 - `Console` / `Chart` 在流内容：用 `border` / `border_secondary` + `bg_container`，**不加阴影**。

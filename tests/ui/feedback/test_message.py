@@ -369,7 +369,8 @@ def test_elevated_surface_uses_current_theme(view_type, monkeypatch):
             assert shadow["radius"] > surface["radius"]
         outer = shadows[0]["rect"]
         body = surface["rect"]
-        assert outer.x == body.x - theme.shadow_secondary_blur
-        assert outer.y == body.y - theme.shadow_secondary_blur + theme.shadow_secondary_offset_y
-        assert outer.width == body.width + theme.shadow_secondary_blur * 2
-        assert outer.height == body.height + theme.shadow_secondary_blur * 2
+        spread = theme.shadow_secondary_blur / 2  # CSS blur 语义：外侧 = blur / 2
+        assert outer.x == body.x - spread
+        assert outer.y == body.y - spread + theme.shadow_secondary_offset_y
+        assert outer.width == body.width + spread * 2
+        assert outer.height == body.height + spread * 2

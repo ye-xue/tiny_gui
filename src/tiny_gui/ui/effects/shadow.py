@@ -30,6 +30,7 @@ from ...theme import theme_manager
 from .._color import ColorLike
 from ..attributes import color_attr, reactive_attr
 from ..core import Component
+from ..feedback._shadow import BLUR_SPREAD_RATIO as CSS_BLUR_SPREAD_RATIO
 from ._base import _SingleChildEffectBase
 
 #: 圆角阴影分层数（同心圆角矩形叠出柔和边缘，与 ``ui/feedback/_shadow.py`` 做法一致）。
@@ -181,14 +182,21 @@ class Shadow(_SingleChildEffectBase):
         return max(0.0, float(self.radius))
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：布局矩形 ∪ 阴影矩形（offset ± blur），供视口剔除使用。"""
+        """绘制边界：布局矩形 ∪ 阴影矩形，供视口剔除使用。
+
+        圆角路径（``radius > 0``）的分层外扩是 ``spread = blur / 2``（CSS 语义），
+        直角路径交给平台 ``draw_shadow``，其外扩量是全量 ``blur``——两条路径边界
+        不同，这里按实际将要走的分支取，避免多算或漏算。
+        """
         blur = max(0.0, self.effective_blur_radius)
+        # 圆角走组件侧分层阴影（spread 语义），直角走平台 draw_shadow（全量 blur）
+        extent = blur * CSS_BLUR_SPREAD_RATIO if self.effective_radius > 0 else blur
         ox = self.effective_offset_x
         oy = self.effective_offset_y
-        x0 = min(0.0, ox - blur)
-        y0 = min(0.0, oy - blur)
-        x1 = max(self.width, ox + self.width + blur)
-        y1 = max(self.height, oy + self.height + blur)
+        x0 = min(0.0, ox - extent)
+        y0 = min(0.0, oy - extent)
+        x1 = max(self.width, ox + self.width + extent)
+        y1 = max(self.height, oy + self.height + extent)
         return (x0, y0, x1 - x0, y1 - y0)
 
     def _render_rounded_shadow(self, ctx: IGraphicsContext, radius: float):
@@ -196,9 +204,12 @@ class Shadow(_SingleChildEffectBase):
 
         渲染接口 ``IGraphicsContext.draw_shadow`` 只支持矩形，无法表达圆角；
         这里沿用浮层阴影（``ui/feedback/_shadow.py``）的做法：由外向内绘制
-        ``_ROUNDED_SHADOW_LAYERS`` 层同心圆角矩形，每层外扩 ``blur / N``、圆角
+        ``_ROUNDED_SHADOW_LAYERS`` 层同心圆角矩形，每层外扩 ``spread / N``、圆角
         同步增大，alpha 均分后叠加成柔和衰减。几何范围与 ``paint_bounds`` 一致
-        （各层最大外扩 blur，offset 按层比例施加）。
+        （各层最大外扩 ``spread``，offset 按层比例施加）。
+
+        ``spread`` 按 CSS ``box-shadow`` blur 语义折算为 ``blur / 2``：模糊半径以
+        阴影边缘为中心过渡，不是全量外扩（见 ``ui/feedback/_shadow.py``）。
         """
         color = self.effective_shadow_color
         if color.a <= 0:
@@ -206,10 +217,11 @@ class Shadow(_SingleChildEffectBase):
         ox = self.effective_offset_x
         oy = self.effective_offset_y
         blur = max(0.0, self.effective_blur_radius)
+        spread = blur * CSS_BLUR_SPREAD_RATIO
         layer_color = color.with_alpha(max(1, int(round(color.a / _ROUNDED_SHADOW_LAYERS))))
         for i in range(_ROUNDED_SHADOW_LAYERS, 0, -1):
             ratio = i / _ROUNDED_SHADOW_LAYERS
-            grow = blur * ratio
+            grow = spread * ratio
             ctx.draw_rectangle(
                 Rect(
                     ox * ratio - grow,

@@ -153,12 +153,13 @@ class TestPaintShadowGroup:
             assert layer["fill"].g == color.g
             assert layer["fill"].b == color.b
             assert layer["fill"].a == max(1, round(color.a / _LAYERS))
-            # 最外层（i=_LAYERS）：外扩全量 blur + 整档 offset
-            assert layer["rect"].x == 10 - blur
-            assert layer["rect"].y == 20 - blur + offset
-            assert layer["rect"].width == 200 + blur * 2
-            assert layer["rect"].height == 60 + blur * 2
-            assert layer["radius"] == 8.0 + blur
+            # 最外层（i=_LAYERS）：外扩 spread（blur / 2，CSS 语义）+ 整档 offset
+            spread = blur / 2
+            assert layer["rect"].x == 10 - spread
+            assert layer["rect"].y == 20 - spread + offset
+            assert layer["rect"].width == 200 + spread * 2
+            assert layer["rect"].height == 60 + spread * 2
+            assert layer["radius"] == 8.0 + spread
             # 逐层半径单调增长
             radii = [call["radius"] for call in ctx.calls]
             assert radii == sorted(radii, reverse=True)
@@ -206,11 +207,12 @@ class TestPaintShadowGroup:
             theme = theme_manager.current_theme
             blur = float(getattr(theme, f"shadow_{group}_blur"))
             offset = float(getattr(theme, f"shadow_{group}_offset_y"))
+            spread = blur / 2  # CSS blur 语义：外侧光晕 = blur / 2
             left, top, width, height = shadow_group_bounds(100.0, 40.0, group=group)
-            assert left == -blur
-            assert top == -blur + min(0.0, offset)
-            assert width == 100.0 + blur * 2
-            assert height == 40.0 + blur * 2 + abs(offset)
+            assert left == -spread
+            assert top == -spread + min(0.0, offset)
+            assert width == 100.0 + spread * 2
+            assert height == 40.0 + spread * 2 + abs(offset)
             # 每层绘制矩形都应落在边界内
             ctx = _Recorder()
             paint_shadow_group(ctx, Rect(0, 0, 100, 40), 8.0, group=group)
@@ -279,7 +281,8 @@ class TestModalShadow:
             surfaces = _surface_rects(ctx.calls, theme, container.width, container.height)
             assert surfaces and surfaces[0]["radius"] == 16
             layers = _shadow_rects(ctx.calls, "secondary")
-            assert layers and layers[0]["radius"] == 16 + float(theme.shadow_secondary_blur)
+            spread = float(theme.shadow_secondary_blur) / 2  # CSS blur 语义
+            assert layers and layers[0]["radius"] == 16 + spread
 
     def test_dark_theme_shadow_tokens_follow(self, headless_runner):
         with _restore_theme():

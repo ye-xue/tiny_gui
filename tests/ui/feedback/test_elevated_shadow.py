@@ -75,11 +75,11 @@ class TestElevatedShadowCache:
 
         shadow_rect = ctx.drawn[0][1]
         theme = theme_manager.current_theme
-        blur = float(theme.shadow_secondary_blur)
-        assert shadow_rect.width == rect.width + blur * 2
-        assert shadow_rect.height == rect.height + blur * 2
-        assert shadow_rect.x == rect.x - blur
-        assert shadow_rect.y == rect.y - blur + float(theme.shadow_secondary_offset_y)
+        spread = float(theme.shadow_secondary_blur) / 2  # CSS blur 语义：外侧 = blur / 2
+        assert shadow_rect.width == rect.width + spread * 2
+        assert shadow_rect.height == rect.height + spread * 2
+        assert shadow_rect.x == rect.x - spread
+        assert shadow_rect.y == rect.y - spread + float(theme.shadow_secondary_offset_y)
 
     def test_second_paint_hits_cache(self):
         ctx = _CachedContext()

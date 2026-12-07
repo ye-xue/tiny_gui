@@ -22,6 +22,19 @@ from ...theme import theme_manager
 _LAYERS = 8
 _CACHE_TAG = "elevated-shadow"
 
+#: CSS ``box-shadow`` blur radius 的几何含义：模糊半径 ``r`` 以阴影边缘为中心
+#: 做高斯过渡，向表面外侧实际只外扩 ``r / 2``。本模块早期按全量 ``r`` 外扩
+#: （单侧光晕是 CSS 语义的两倍），小表面（Tooltip / Popconfirm）上相对足迹被
+#: 放大到气泡面积的 3.3 倍，与 antd / Carbon / Material 的观感明显偏离。
+#: 统一按 CSS 语义折算，见 ``_blur_spread``。
+BLUR_SPREAD_RATIO = 0.5
+
+
+def _blur_spread(blur: float) -> float:
+    """阴影相对表面的最大外扩量（CSS blur radius 语义：``blur / 2``）。"""
+    return max(0.0, blur) * BLUR_SPREAD_RATIO
+
+
 #: 阴影档位 → (颜色 token, 下移偏移 token, 模糊半径 token)。同档成组读取。
 _SHADOW_GROUPS: Dict[str, Tuple[str, str, str]] = {
     "light": ("shadow_light_color", "shadow_light_offset_y", "shadow_light_blur"),
@@ -54,12 +67,13 @@ def shadow_group_bounds(
     """阴影相对组件布局矩形 ``(0, 0, width, height)`` 的保守绘制边界。
 
     供绘制超出布局矩形的组件重写 ``paint_bounds()``（AGENTS §18）：各层最大
-    外扩 ``blur``，整体按 ``offset_y`` 下移（负偏移向上）。
+    外扩 ``blur / 2``（CSS blur 语义），整体按 ``offset_y`` 下移（负偏移向上）。
     """
     _color, offset_y, blur = _shadow_group_tokens(group)
-    left = -blur
-    top = -blur + min(0.0, offset_y)
-    return (left, top, width + blur * 2, height + blur * 2 + abs(offset_y))
+    spread = _blur_spread(blur)
+    left = -spread
+    top = -spread + min(0.0, offset_y)
+    return (left, top, width + spread * 2, height + spread * 2 + abs(offset_y))
 
 
 def paint_shadow_group(
@@ -88,12 +102,13 @@ def paint_shadow_group(
         return
 
     layer_color = color.with_alpha(max(1, int(round(color.a / _LAYERS))))
+    spread = _blur_spread(blur)
 
     def _draw_layers(ctx, surface_x: float, surface_y: float) -> None:
         """以 (surface_x, surface_y) 为表面左上角逐层绘制阴影（离屏/回退共用）"""
         for i in range(_LAYERS, 0, -1):
             ratio = i / _LAYERS
-            grow = blur * ratio
+            grow = spread * ratio
             ctx.draw_rectangle(
                 Rect(
                     surface_x - grow,
@@ -109,12 +124,12 @@ def paint_shadow_group(
         _draw_layers(context, rect.x, rect.y)
         return
 
-    # 阴影覆盖区域：各层最大外扩 blur，整体下移 offset_y
+    # 阴影覆盖区域：各层最大外扩 spread（blur / 2），整体下移 offset_y
     dest = Rect(
-        rect.x - blur,
-        rect.y - blur + offset_y,
-        rect.width + blur * 2,
-        rect.height + blur * 2,
+        rect.x - spread,
+        rect.y - spread + offset_y,
+        rect.width + spread * 2,
+        rect.height + spread * 2,
     )
     cache_id = (
         f"{_CACHE_TAG}:{group}",
@@ -136,9 +151,9 @@ def paint_shadow_group(
 
     create_cached = getattr(context, "create_bitmap_cache", None)
     if callable(create_cached):
-        # 离屏位图的原点 = 表面左上角左移 blur、上移 blur - offset_y
+        # 离屏位图的原点 = 表面左上角左移 spread、上移 spread - offset_y
         def _draw_offscreen(ctx) -> None:
-            _draw_layers(ctx, blur, blur - offset_y)
+            _draw_layers(ctx, spread, spread - offset_y)
 
         if create_cached(cache_id, dest.width, dest.height, _draw_offscreen):
             if callable(draw_cached) and draw_cached(cache_id, dest):
@@ -153,6 +168,7 @@ def paint_elevated_shadow(context: IGraphicsContext, rect: Rect, radius: float) 
 
 
 __all__ = [
+    "BLUR_SPREAD_RATIO",
     "paint_elevated_shadow",
     "paint_shadow_group",
     "shadow_group_bounds",

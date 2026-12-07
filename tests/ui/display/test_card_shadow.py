@@ -67,8 +67,9 @@ class TestCardHoverShadow:
             layers = _light_shadow_calls(ctx)
             assert len(layers) == _LAYERS, "hover 阴影应为 light 档 8 层软阴影"
             radii = sorted(call["radius"] for call in layers)
-            assert radii[0] == card.effective_border_radius + float(theme.shadow_light_blur) / _LAYERS
-            assert radii[-1] == card.effective_border_radius + float(theme.shadow_light_blur)
+            spread = float(theme.shadow_light_blur) / 2  # CSS blur 语义：外侧 = blur / 2
+            assert radii[0] == card.effective_border_radius + spread / _LAYERS
+            assert radii[-1] == card.effective_border_radius + spread
 
             # 删除「实心 medium 偏移矩形」hack：不再出现整档 medium 颜色填充
             assert not any(call.get("fill") == theme.shadow_medium_color for call in ctx.calls)
