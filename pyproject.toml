@@ -40,7 +40,17 @@ dependencies = []
 [tool.pytest.ini_options]
 # 注意：本项会覆盖 pytest 内置默认值（默认含 ".*"），必须显式保留 ".*"，
 # 否则裸 `pytest` 从仓库根收集时会下探 .pytest_cache / .venv / .git 等目录。
-norecursedirs = ["examples", "docs", "benchmarks", ".*"]
+# 末尾三项是以 "_" 开头的临时 / 备份目录命名约定（basetemp、影子校验输出），
+# 与 ".*" 同理：不该被当作测试包收集。
+norecursedirs = [
+    "examples",
+    "docs",
+    "benchmarks",
+    ".*",
+    "_*",
+    "build",
+    "dist",
+]
 markers = [
     "windows_gui: 真实 Windows 后端集成测试（需交互式桌面；--windows-gui 或 TINY_GUI_REAL_WINDOW_TESTS=1 启用）",
     "characterization: 浮层行为基线（O0.2）：锁定重构前行为，迁移到新 API 时改写而不是绕过",

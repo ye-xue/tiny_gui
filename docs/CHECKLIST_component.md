@@ -1,6 +1,6 @@
 # 组件开发检查清单（AGENTS.md 配套）
 
-> 本文件是 [`AGENTS.md`](../AGENTS.md) 的执行清单：**完整 45 项检查清单 + 21 条常见陷阱 +
+> 本文件是 [`AGENTS.md`](../AGENTS.md) 的执行清单：**完整 37 项检查清单 + 29 条常见陷阱 +
 > 新建组件交付协议**。规则全文见 AGENTS 对应 §；示例与 ✅/❌ 见
 > [`GUIDE_implementation_patterns.md`](GUIDE_implementation_patterns.md)。
 >
@@ -48,7 +48,7 @@
 | 紧凑主题 | 尺寸/字号只走 `theme.height_*` / `font_size_*` / `_metrics.py`；`SeedTokens(compact=True)` 切换后组件自动收缩；禁硬编码尺寸 | GUIDE_design §2.7 / AGENTS §6 禁则 |
 | Context 注入 | `use_context` 仅 setup 阶段调用；响应式值放 store/容器；builder 与子组件挂载走 `_run_builder`/`_mount_child` | §23 |
 | 列表选中态 | 用 `create_selector`（key 提取器 + 可哈希），禁止全表 memo / 全表重跑 | §23 |
-| 示例冒烟 | 新增/删除 `examples/**/demo_*.py` 必须同步 `tests/example_smoke/demo_manifest.py`；窗口型演示提供 `create_demo_window()` / `create_app()`；演示 `print` 字面量须 GBK 可编码 | 「交付与质量门禁」 |
+| 示例冒烟 | 新增/删除 `examples/**/demo_*.py` 必须同步 `tests/example_smoke/demo_manifest.py`；窗口型演示提供 `create_demo_window()` / `create_app()`；演示 `print` 字面量须 GBK 可编码 | [本地质量门禁](../AGENTS.md#本地质量门禁) |
 
 ## 2. 常见陷阱速查
 
@@ -83,7 +83,7 @@
 | 容器悬停用捕获阶段 | `capture=True` 会收到子组件 LEAVE；容器 hover 用目标阶段，并自行维护 `_hovered` | §9.2 |
 | 面板事件沿 logical_parent 冒泡 | 父面板会把子面板的 MOUSE_MOVE 当自身移动；处理前判 `event.target is not self` | §9.4 |
 | 用可用宽度等分代替内容测量 | 先 `get_preferred_size()` 测内容宽度，放不下再等分兜底；等分会把两字标签拉到 250px | §5 |
-| 演示里手写 layout/render | 演示辅助组件用 `Container`/`Row` 等组合，只重写 `render` 的自定义组件会 0×0；仅绘图演示例外 | 「交付与质量门禁」 |
+| 演示里手写 layout/render | 演示辅助组件用 `Container`/`Row` 等组合，只重写 `render` 的自定义组件会 0×0；仅绘图演示例外 | [本地质量门禁](../AGENTS.md#本地质量门禁) |
 | 容器把整页当一行染色 | 行/项 hover 只属于「行视觉」：ListView 只在行模式（显式 `size` / `row_height`）或显式 `hoverable=True` 时绘制 `fill_secondary`；自由布局把单个 `child` 当一行，默认高亮会让当页面滚动容器用的 ListView 整页变浅灰 | GUIDE_design §4.9 |
 
 ## 3. 新建组件交付协议
@@ -114,7 +114,7 @@
 | 面板事件沿 `logical_parent` 冒泡被父面板误处理 | §9.4 | 8b95213 ContextMenu / a469468 RangePicker |
 | 视觉矩形与命中矩形不一致 / 热区挤压布局 | §18 | 3af97bf Tabs / 82c0e69 Select |
 | 包装组件未透明代理布局导致子组件无余量 | §8.3 | 3d9f362 AnimatedProps |
-| disabled 覆盖语义色导致状态不可辨 | §6.1 | 0d96d06 Rate |
+| disabled 覆盖语义色导致状态不可辨 | §6 | 0d96d06 Rate |
 | 用可用宽度均分代替内容测量 | §5 | 3af97bf Tabs |
 | 构造器赋值顺序错误（子组件已读旧属性） | §12 | 4c5f152 Select |
 | 局部负坐标被 `int()` 截断成 0 | §18 | 1e4858b Tree |
@@ -122,7 +122,7 @@
 | 窄宽下仍绘制空白标签 | §19 | 82c0e69 Select |
 | 便捷事件回调签名缺少 `event` | §22 | e51acae TimePicker 等 5 次 |
 | 演示直接把信号 getter 构造快照 | §4 | 3ca89b3 / e4d60f8 / f11f961 |
-| 演示手写 layout/render 导致 0×0 | 「交付与质量门禁」 | 16e33fa |
+| 演示手写 layout/render 导致 0×0 | [本地质量门禁](../AGENTS.md#本地质量门禁) | 16e33fa |
 | 自由布局 ListView 整页行 hover 染色（demo 全站浅灰） | GUIDE_design §4.9 | 本次修复 |
 
 ## 5. 示例冒烟与演示交付

@@ -1,7 +1,12 @@
-"""AGENTS.md 文档门禁：字节上限、链接有效性、§引用与规则完整性。
+"""AGENTS.md 契约门禁：分层预算、链接有效性、引用解析与规则完整性。
 
-背景：AGENTS.md 是 workspace 指令，超出预算（65,536B）会被截断；历史峰值 92.7KB，
-尾部 30% 规则对模型不可见。本测试锁定「完整可见 + 规则不丢失」两个不变量。
+契约分三层（方案 B）：
+  - 根契约 ``AGENTS.md``：通用禁令 + 门禁 + 路由 + 红线，只对全部任务注入一次；
+  - 目录级契约 ``src/**/AGENTS.md``：按路径在工具触达后注入，只覆盖该子树；
+  - docs 教程：细则 / 示例 / 验收。
+
+因此本测试锁定的是「分层不塌陷 + 内容不丢失」，而不是根文件必须有多长。
+根文件刻意保持精简；规则主体放在目录级契约里，所以需要同时校验两层。
 """
 from __future__ import annotations
 
@@ -11,9 +16,89 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ROOT / "AGENTS.md"
 CHECKLIST = ROOT / "docs" / "CHECKLIST_component.md"
+
+#: 注入预算是按原始字节计；单条指令链的预算上限（dsh-agent-instructions maxBytes）。
 BUDGET = 65536
-AGENTS_LIMIT = 46000  # 距 workspace 预算留 ~1.5KB；超限必须先把细节下沉 docs
+#: 根契约上限：只留通用契约。超过说明细节又堆回根文件，应下沉到目录级契约。
+AGENTS_LIMIT = 40000
+#: 下限只为「明显内容丢失」兜底，不用于维持篇幅。
+AGENTS_FLOOR = 12000
 CHECKLIST_LIMIT = 24000
+
+#: 目录级契约：路径 → 必须出现的关键词（防止被删空或改写成空壳）
+NESTED_CONTRACTS = {
+    "src/tiny_gui/ui/AGENTS.md": (
+        "set_bounds_internal",
+        "paint_bounds",
+        "effective_xxx",
+        "capture=False",
+    ),
+    "src/tiny_gui/ui/form/AGENTS.md": ("value", "IME", "_hit_rect"),
+    "src/tiny_gui/ui/overlay/AGENTS.md": (
+        "to_front",
+        "sync_focus_trap",
+        "dispose",
+        "dismiss_on_outside_click",
+    ),
+    "src/tiny_gui/ui/window/AGENTS.md": (
+        "logical_parent",
+        "bubble=False",
+        "event.local_x",
+    ),
+    "src/tiny_gui/core/AGENTS.md": (
+        "is_reactive",
+        "on_animation_frame",
+        "request_repaint",
+    ),
+    "src/tiny_gui/theme/AGENTS.md": (
+        "resolve_component_tokens",
+        "effective_xxx",
+        "ThemeScope",
+    ),
+    "src/tiny_gui/platform/AGENTS.md": (
+        "TYPE_CHECKING",
+        "window_handle",
+        "get_backend_capabilities",
+    ),
+    "src/tiny_gui/ui/layouts/AGENTS.md": (
+        "set_bounds_internal",
+        "constraints.constrain",
+        "get_preferred_size",
+    ),
+    "src/tiny_gui/ui/effects/AGENTS.md": (
+        "_SingleChildEffectBase",
+        "paint_bounds",
+        "_allows_subtree_culling",
+    ),
+}
+#: 单个目录级契约上限：超过说明把根契约复制回来了，失去按路径注入的意义。
+NESTED_LIMIT = 12000
+
+#: 根契约必须保留的不变量（编号是跨文档引用 ABI，正文已下沉但编号不动）
+REQUIRED_NUMBERS = [str(i) for i in range(1, 25)]
+REQUIRED_SUBSECTIONS = [
+    "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7",
+    "9.1", "9.2", "9.3", "9.4",
+]
+
+#: 根契约必须保留的关键规则（删掉即视为契约塌陷）
+MUST_HAVE_RULES = {
+    "布局出口": "constraints.constrain(w, h)",
+    "子组件边界": "set_bounds_internal(x, y, w, h)",
+    "paint_bounds": "paint_bounds()",
+    "命中矩形分离": "_hit_rect()",
+    "无效坐标截断": "int()",
+    "透明代理布局": "布局透明代理",
+    "disabled 只禁交互": "只禁交互、不覆盖语义色",
+    "尺寸先测内容": "尺寸先测内容",
+    "构造期依赖": "构造期依赖",
+    "event.target 守卫": "event.target is not self",
+    "on_click Event": "接收原生 `Event`",
+    "响应式不自行订阅": "is_reactive",
+    "z 序插入序": "to_front",
+    "时间单位秒/_ms": "_ms",
+    "三条门禁": "mypy src",
+}
 
 
 def _text(path: Path) -> str:
@@ -43,19 +128,18 @@ def _section_numbers(text: str) -> set[str]:
     return numbers
 
 
-def test_agents_size_within_budget() -> None:
+def test_root_contract_within_budget() -> None:
+    """根契约必须明显低于注入预算（超了尾部规则对模型不可见）。"""
     raw = AGENTS.read_bytes()
     size = len(raw.replace(b"\r\n", b"\n"))
-    # 硬不变量：注入预算是按原始字节计，超 BUDGET 会被截断
     assert len(raw) < BUDGET, (
         f"AGENTS.md 原始 {len(raw)}B 已达 workspace 预算 {BUDGET}B，注入时会被截断。"
-        "（.gitattributes 已强制 LF；若出现 CRLF 请检查检出配置）"
     )
     assert size <= AGENTS_LIMIT, (
-        f"AGENTS.md {size}B 超过 {AGENTS_LIMIT}B 门禁（workspace 预算 {BUDGET}B）。"
-        "新增规则前先把实现细节移入 docs/GUIDE_*.md。"
+        f"AGENTS.md {size}B 超过 {AGENTS_LIMIT}B 门禁。"
+        "新增规则前先判断它属于哪个目录：该目录特有的细节放 src/**/AGENTS.md。"
     )
-    assert size > 20000, f"AGENTS.md 仅 {size}B，疑似内容丢失"
+    assert size > AGENTS_FLOOR, f"AGENTS.md 仅 {size}B，疑似内容丢失"
 
 
 def test_checklist_exists_and_bounded() -> None:
@@ -63,54 +147,75 @@ def test_checklist_exists_and_bounded() -> None:
     assert len(text.encode("utf-8")) <= CHECKLIST_LIMIT
     for keyword in ("开发规范检查清单", "常见陷阱速查", "新建组件交付协议", "历史事故回归清单"):
         assert keyword in text, f"CHECKLIST 缺少小节：{keyword}"
-    # 43 项检查清单至少 30 行表格，防止被误删
     rows = [x for x in text.splitlines() if x.strip().startswith("|")]
     assert len(rows) >= 45, f"CHECKLIST 表格行仅 {len(rows)}，疑似清单被删减"
 
 
 def test_all_links_and_anchors_resolve() -> None:
-    text = _text(AGENTS)
+    """根契约与所有目录级契约的相对链接都必须可达。"""
     bad: list[str] = []
-    for m in re.finditer(r"\[([^\]]+)\]\(([^)]+)\)", text):
-        target = m.group(2).strip()
-        if target.startswith(("http://", "https://", "mailto:")):
-            continue
-        path_part, _, anchor = target.partition("#")
-        if not path_part:
-            continue
-        resolved = (AGENTS.parent / path_part).resolve()
-        if not resolved.exists():
-            bad.append(f"missing file: {target}")
-        elif anchor and anchor not in _anchors(resolved):
-            bad.append(f"missing anchor: {target}")
-    assert not bad, "AGENTS.md 存在断链：\n" + "\n".join(bad)
+    docs = [AGENTS] + [ROOT / rel for rel in NESTED_CONTRACTS]
+    for doc in docs:
+        text = _text(doc)
+        for m in re.finditer(r"\[([^\]]+)\]\(([^)]+)\)", text):
+            target = m.group(2).strip()
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+            path_part, _, anchor = target.partition("#")
+            if not path_part:
+                continue
+            resolved = (doc.parent / path_part).resolve()
+            if not resolved.exists():
+                bad.append(f"{doc.relative_to(ROOT).as_posix()}: missing file: {target}")
+            elif anchor and anchor not in _anchors(resolved):
+                bad.append(f"{doc.relative_to(ROOT).as_posix()}: missing anchor: {target}")
+    assert not bad, "存在断链：\n" + "\n".join(bad)
 
 
-def test_section_numbering_and_new_rules_present() -> None:
+def test_nested_contracts_exist_and_stay_small() -> None:
+    """目录级契约必须存在、非空、带齐关键规则，且不得把根契约整段复制。"""
+    problems: list[str] = []
+    for rel, keywords in NESTED_CONTRACTS.items():
+        path = ROOT / rel
+        if not path.exists():
+            problems.append(f"{rel}: 文件缺失")
+            continue
+        text = _text(path)
+        size = len(text.encode("utf-8"))
+        if size > NESTED_LIMIT:
+            problems.append(f"{rel}: {size}B 超过 {NESTED_LIMIT}B，应只保留该目录特有规则")
+        missing = [kw for kw in keywords if kw not in text]
+        if missing:
+            problems.append(f"{rel}: 缺少关键规则 {missing}")
+        if not text.startswith("# "):
+            problems.append(f"{rel}: 缺少一级标题")
+    assert not problems, "目录级契约不合规：\n" + "\n".join(problems)
+
+
+def test_root_indexes_every_nested_contract() -> None:
+    """根契约的「目录级契约」表必须列出每个已存在的目录级契约。"""
+    text = _text(AGENTS)
+    missing = [
+        rel for rel in NESTED_CONTRACTS
+        if (ROOT / rel).exists() and rel not in text
+    ]
+    assert not missing, f"根 AGENTS.md 未索引这些目录级契约：{missing}"
+
+
+def test_root_keeps_section_numbers_and_core_rules() -> None:
+    """编号是跨文档引用 ABI；根契约必须保留编号与核心禁令。"""
     text = _text(AGENTS)
     numbers = _section_numbers(text)
-    for i in range(1, 25):
-        assert str(i) in numbers, f"缺少 §{i}（编号冻结，不得改号）"
-    for sub in ("8.1", "8.3", "8.5", "8.7", "9.1", "9.2", "9.4", "13.1", "13.3", "13.4"):
-        assert sub in numbers, f"缺少 §{sub}"
-    must_have = {
-        "容器目标阶段": "容器悬停 / 移出必须用目标阶段监听",
-        "event.target 守卫": "event.target is not self",
-        "视觉/命中矩形分离": "视觉矩形与命中矩形分离",
-        "透明代理布局": "布局透明代理",
-        "disabled 只禁交互": "只禁交互，不覆盖语义色",
-        "尺寸先测内容": "尺寸先测内容",
-        "构造期依赖": "构造期依赖",
-        "paint_bounds": "paint_bounds()",
-        "set_bounds_internal": "set_bounds_internal",
-        "on_click Event": "接收原生 `Event`",
-    }
-    missing = [name for name, keyword in must_have.items() if keyword not in text]
-    assert not missing, f"AGENTS.md 缺少关键规则：{missing}"
+    missing = [f"§{n}" for n in REQUIRED_NUMBERS if n not in numbers]
+    missing += [f"§{s}" for s in REQUIRED_SUBSECTIONS if s not in numbers]
+    assert not missing, f"根契约缺少编号（跨文档引用会失效）：{missing}"
+
+    absent = [name for name, kw in MUST_HAVE_RULES.items() if kw not in text]
+    assert not absent, f"根契约缺少关键规则：{absent}"
 
 
 def test_cross_references_from_docs_resolve() -> None:
-    """docs / benchmarks / README 中的 `AGENTS.md §N` 必须指向存在的编号。"""
+    """docs / README / benchmarks 中的 `AGENTS §N` 必须指向根契约存在的编号。"""
     agents_numbers = _section_numbers(_text(AGENTS))
     ref_re = re.compile(r"AGENTS(?:\.md)?\s*§\s*(\d+(?:\.\d+)?)")
     broken: list[str] = []
@@ -125,3 +230,14 @@ def test_cross_references_from_docs_resolve() -> None:
                 rel = path.relative_to(ROOT).as_posix()
                 broken.append(f"{rel}: §{m.group(1)}")
     assert not broken, "跨文档引用失效：\n" + "\n".join(broken)
+
+
+def test_total_instruction_budget() -> None:
+    """根契约 + 一个目录级契约同时注入时，不得逼近 64KiB 预算。"""
+    nested = [ROOT / rel for rel in NESTED_CONTRACTS if (ROOT / rel).exists()]
+    worst = max((len(_text(p).encode("utf-8")) for p in nested), default=0)
+    root = len(_text(AGENTS).encode("utf-8"))
+    combined = root + worst
+    assert combined < BUDGET, (
+        f"根契约 {root}B + 最大目录契约 {worst}B = {combined}B 超过单链预算 {BUDGET}B"
+    )
