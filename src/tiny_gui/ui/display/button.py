@@ -18,7 +18,7 @@ from .._focus_ring import FocusableMixin, dispatch_click, focus_ring_bounds
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import button_metrics, button_tokens, control_metrics
 from .._semantic_colors import resolve_color
-from .._wave import WaveController
+from .._wave import WAVE_SPREAD, WaveController
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ButtonColor, ButtonShape, ButtonType, ButtonVariant, ComponentSize
@@ -127,7 +127,7 @@ class _ButtonColorsTransition:
 class Button(FocusableMixin, Component):
     """按钮组件 - Element Plus 风格状态色（类型 × 常规/悬停/点击/禁用）
 
-    动效：hover / pressed 状态色过渡、loading 图标入场、点击波纹
+    动效：hover / pressed 状态色过渡、loading 图标入场、点击光晕
     （antd Wave；仅 solid / filled 类按钮，``wave=False`` 或动效关闭时不播放）。
     焦点：可聚焦（FocusManager 注册），focus-visible 统一焦点环；
     键盘 Enter / Space 与鼠标点击等价（合成 MOUSE_CLICK 走原有点击回调链）。
@@ -136,7 +136,7 @@ class Button(FocusableMixin, Component):
     # ── 声明式属性（reactive_attr）──
     type = reactive_attr(default=ButtonType.DEFAULT, invalidates="repaint", enum=ButtonType)
     block = reactive_attr(default=False, invalidates="layout")
-    # 点击波纹开关（antd ConfigProvider.wave 的组件级等价物；纯行为开关，无视觉失效语义）
+    # 点击光晕开关（antd ConfigProvider.wave 的组件级等价物；纯行为开关，无视觉失效语义）
     wave = reactive_attr(default=True, invalidates=None)
     _icon: Optional[Component]
     _href: Optional[str]
@@ -449,7 +449,7 @@ class Button(FocusableMixin, Component):
             icon: 左侧图标组件（loading 时被旋转指示器替代）
             block: 是否撑满父容器宽度
             href: 链接地址（点击用默认浏览器打开；外观为链接按钮）
-            wave: 是否播放点击波纹（antd Wave；仅 solid / filled 类按钮生效，默认 True）
+            wave: 是否播放点击光晕（antd Wave；仅 solid / filled 类按钮生效，默认 True）
             on_click: 点击回调函数（接收 Event）
         """
         super().__init__(on_click=on_click, **kwargs)
@@ -468,7 +468,7 @@ class Button(FocusableMixin, Component):
         # 动效（批次 1，绘制期）：状态色过渡 + loading 图标入场（0↔1 进度）
         self._color_transition = _ButtonColorsTransition(self)
         self._loading_motion = MotionValue(self, duration="slow", curve="default")
-        # 动效（批次 3，绘制期）：点击波纹（antd Wave；一次性装饰动画，无完成回调语义）
+        # 动效（批次 3，绘制期）：点击光晕（antd Wave；一次性装饰动画，无完成回调语义）
         self._wave_controller = WaveController(self)
         # text/size/font_size setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
         self._text = ""
@@ -503,8 +503,8 @@ class Button(FocusableMixin, Component):
         # 注册按压视觉反馈（对齐 EP：所有按钮按压均有 :active 反馈，与是否绑定 on_click 无关）
         self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
         self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
-        self.on(EventType.MOUSE_CLICK, self._handle_href_click)
-
+        # antd 在 click（捕获阶段）播放 wave：合成点击才触发，拖出再松手不播放
+        self.on(EventType.MOUSE_CLICK, self._handle_click)
         # 焦点：注册 FocusManager + 焦点态重绘（FocusableMixin）；Enter / Space 等价点击
         self._init_focusable()
         self.on(EventType.KEY_DOWN, self._handle_key_down)
@@ -517,6 +517,11 @@ class Button(FocusableMixin, Component):
         if key_name in ("enter", "space"):
             dispatch_click(self)
             event.stop_propagation()
+
+    def _handle_click(self, event):
+        """MOUSE_CLICK 入口：播放点击光晕 + 处理 href（antd Wave 的 click 监听等价物）。"""
+        self._trigger_wave(event)
+        self._handle_href_click(event)
 
     def _handle_href_click(self, event):
         if self._href is None or self._is_interaction_blocked():
@@ -550,30 +555,49 @@ class Button(FocusableMixin, Component):
         if hasattr(event, "mouse") and event.mouse:
             if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self._loading:
                 self._pressed = True
-                self._trigger_wave(event)
                 self.request_repaint()
 
     def _supports_wave(self) -> bool:
-        """是否属于会播放波纹的 solid 类按钮（antd v6 语义：仅实底按钮）。"""
+        """是否属于会播放波纹的实底按钮（antd ``isUnBorderedButtonVariant`` 取反）。"""
         return self.effective_variant in (ButtonVariant.SOLID, ButtonVariant.FILLED)
 
-    def _trigger_wave(self, event) -> bool:
-        """在命中点触发点击波纹（绘制期；仅 solid / filled 且动效开启时生效）。"""
-        if not self.wave or not self._supports_wave():
+    def _wave_color(self) -> Color:
+        """光晕颜色：对齐 antd ``getTargetWaveColor``。
+
+        antd 依次读取 ``border-top-color`` → ``border-color`` → ``background-color``，
+        取第一个「不是纯白、也不是全透明」的值；都不满足时回退主题 ``primary``。
+        这里用同一顺序消费**当前状态色**：边框优先于背景，文字色作为最后兜底
+        （antd 的 ``currentcolor`` 即控件文字色）。
+        """
+        bg, border, text = self._get_state_colors()
+        theme = theme_manager.current_theme
+        candidates: Tuple[Optional[Color], ...] = (border, bg, text)
+        for candidate in candidates:
+            if candidate is not None and self._is_valid_wave_color(candidate):
+                return candidate
+        primary: Color = theme.primary
+        return primary
+
+    @staticmethod
+    def _is_valid_wave_color(color: Optional[Color]) -> bool:
+        """antd ``isValidWaveColor`` 的等价判定：非纯白 / 非全透明才可视。"""
+        if color is None or color.a <= 0:
             return False
-        if getattr(event, "current_target", None) is self:
-            # 事件命中阶段：用事件本地坐标作为波纹圆心（AGENTS §9.3）
-            x, y = float(event.local_x), float(event.local_y)
-        else:
-            # 直接调用 handler（无事件派发上下文）：退化为按钮中心
-            x, y = self.width / 2.0, self.height / 2.0
-        text_color = self._get_state_colors()[2]
+        return not (color.r >= 255 and color.g >= 255 and color.b >= 255)
+
+    def _trigger_wave(self, event=None) -> bool:
+        """触发点击光晕（绘制期；仅 solid / filled 且动效开启时生效）。
+
+        antd 在 ``click``（捕获阶段）播放 wave，因此「按下 → 拖出按钮 → 松开」
+        不会出现光晕；这里同样只在合成点击时触发，不再于 mousedown 播放。
+        ``disabled`` / ``loading`` 只禁交互，不播放（antd Wave 的 ``disabled`` 参数）。
+        """
+        if not self.wave or self._is_interaction_blocked() or not self._supports_wave():
+            return False
         return self._wave_controller.trigger(
-            x,
-            y,
+            color=self._wave_color(),
             width=float(self.width),
             height=float(self.height),
-            color=text_color,
         )
 
     def _handle_mouse_up(self, event):
@@ -767,7 +791,8 @@ class Button(FocusableMixin, Component):
                     dash=self.effective_variant is ButtonVariant.DASHED,
                 )
 
-        # 点击波纹（antd Wave）：solid 类按钮，从命中点扩散的圆 + 渐隐，clip 到按钮圆角
+        # 点击光晕（antd Wave）：solid / filled 按钮，边框外扩的一圈半透明环 + 渐隐。
+        # antd 覆盖层背景为 transparent（矩形内部不着色），故画在文本之前也不遮挡内容。
         if self._wave_controller.is_animating and self._supports_wave():
             self._wave_controller.paint(
                 context, self.width, self.height, self.effective_border_radius
@@ -832,5 +857,12 @@ class Button(FocusableMixin, Component):
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:
-        """绘制边界：焦点环在布局矩形外绘制，保守外扩（AGENTS §18）。"""
-        return focus_ring_bounds(self.width, self.height)
+        """绘制边界：焦点环与点击光晕均在布局矩形外绘制，取二者并集（AGENTS §18）。"""
+        left, top, width, height = focus_ring_bounds(self.width, self.height)
+        grow = WAVE_SPREAD if self._wave_controller.is_animating else 0.0
+        if grow <= 0.0:
+            return (left, top, width, height)
+        right, bottom = left + width, top + height
+        left, top = min(left, -grow), min(top, -grow)
+        right, bottom = max(right, self.width + grow), max(bottom, self.height + grow)
+        return (left, top, right - left, bottom - top)

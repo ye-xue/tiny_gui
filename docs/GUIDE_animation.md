@@ -533,7 +533,7 @@ def render(self, ctx):
 
 | 组件 | 动效 | 参数（时长 / 曲线） | 机制 |
 |:---|:---|:---|:---|
-| Button | hover / pressed / disabled 颜色过渡；loading 图标占位宽度 + opacity；点击 wave 波纹 | 0.2s `base` / 主题 default；0.3s `slow`；wave 0.4s `slower` + 主题 easing / `ease_out_circ` | `MotionValue` + `lerp_color`；`ui/_wave.py` |
+| Button | hover / pressed / disabled 颜色过渡；loading 图标占位宽度 + opacity；点击 wave 光晕（同尺寸透明层 + `box-shadow` spread 0→6px + opacity 0.2→0；antd 在 `click` 播放，非 mousedown） | 0.2s `base` / 主题 default；0.3s `slow`；wave 扩散 0.4s `slower` + 主题 easing / `ease_out_circ`，淡出 2s（antd 硬编码） | `MotionValue` + `lerp_color`；`ui/_wave.py` |
 | Tag | checkable hover 底色过渡；关闭图标颜色；关闭离场 fade+clip | 0.2s `base` | `MotionValue`；`OverlayMotion`（离场） |
 | Input | hover/focus 边框色过渡；focus 外发光环（antd `activeShadow`：2px / 10% alpha） | 0.2s `base` / 主题 default | `MotionValue` + `lerp_color`；`paint_bounds` 外扩 |
 | InputNumber | stepper 固定槽位 + 绘制期 fade（消除布局跳动）；热区不变 | 0.2s `base` | `MotionValue` |
