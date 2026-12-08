@@ -93,7 +93,7 @@ anim_align.update(alignment=Alignment(1.0, 1.0))
 | 目标值 | 插值方式 | 典型属性 |
 |:---|:---|:---|
 | 数值 | `Tween` | `opacity`, `rotation`, `scale_x/y`, `dx/dy`, `reveal`, `preferred_width/height` |
-| `Color` / 颜色字符串 / rgb 元组 | `ColorTween` | `bg_color`, `border_color`, `shadow_color` |
+| `Color` / 颜色字符串 / rgb 元组 | `ColorTween`（→ `Color.lerp`，**预乘 alpha**） | `bg_color`, `border_color`, `shadow_color` |
 | 数值元组 | 逐分量 | `padding`, `margin` |
 | `Alignment(x, y)` | 逐分量 | `Align.alignment` |
 
@@ -346,6 +346,11 @@ def test_picker_snap_only_repaints_picker_layer(layered_window):
 `threading.Timer` / 自建线程做 UI 定时；自建 easing / lerp（用 `Curves` / `Tween` /
 `ColorTween`）。`time.*` 仅允许用于性能统计与平台输入时序守卫（如 IME）。
 
+> 颜色插值只有一套算法：`Color.lerp`（**预乘 alpha**，对齐 CSS Color 4 / Blink /
+> egui）。`ColorTween` 与组件层的 `lerp_color` 都委托它 —— 两端不透明时与逐分量
+> 插值逐位相同；含半透明端点时预乘是唯一不会产生"比两端更深中间色"的算法
+> （直通插值与线性光插值都会凹陷，见 `Color.lerp` 文档）。**不要在组件里另写插值。**
+
 > "能力未用 ≠ 违规"：组件缺过渡动画是功能缺口，补齐时必须用核心能力实现。
 
 ---
@@ -532,7 +537,7 @@ def render(self, ctx):
 | Tag | checkable hover 底色过渡；关闭图标颜色；关闭离场 fade+clip | 0.2s `base` | `MotionValue`；`OverlayMotion`（离场） |
 | Input | hover/focus 边框色过渡；focus 外发光环（antd `activeShadow`：2px / 10% alpha） | 0.2s `base` / 主题 default | `MotionValue` + `lerp_color`；`paint_bounds` 外扩 |
 | InputNumber | stepper 固定槽位 + 绘制期 fade（消除布局跳动）；热区不变 | 0.2s `base` | `MotionValue` |
-| Select | 下拉面板 slide-up；触发器箭头 rotate 0→180°；选项行 hover 底色 | 面板 0.2s `base`（enter `ease_out_quint` / leave `ease_in_quint`，scale 0.8 + dy 8，原点顶边中点）；箭头 / 行 0.2s | `OverlayMotion`（`AnchoredPanel`）；`MotionValue` |
+| Select | 下拉面板 slide-up；触发器箭头 rotate 0→180°；选项行 hover 底色（`lerp_color` 走**预乘 alpha** 插值：同一面板内「不透明行底色 → 半透明 hover 底」过渡不得出现更深的中间色，否则跨选项边界时两行会同时闪深） | 面板 0.2s `base`（enter `ease_out_quint` / leave `ease_in_quint`，scale 0.8 + dy 8，原点顶边中点）；箭头 / 行 0.2s | `OverlayMotion`（`AnchoredPanel`）；`MotionValue` |
 | Dropdown / Cascader / TreeSelect / RangePicker | 下拉面板 slide-up（复用 `AnchoredPanel`） | 同 Select 面板 | `OverlayMotion` |
 | DatePicker / TimePicker | 浮层 fade + slide（opacity / dy 8→0 / scale 0.98→1） | 0.2s `base`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `_PickerOverlay` 自管 controller |
 | Switch | thumb 平移 + 轨道颜色 + hover；loading 复用 `Spin` | 0.2s `base` / `ease_in_out` | `MotionValue` |
