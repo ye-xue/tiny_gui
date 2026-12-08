@@ -217,6 +217,55 @@ class Color:
             max(0, min(255, a)),
         )
 
+    @classmethod
+    def lerp(cls, begin: "Color", end: "Color", t: float) -> "Color":
+        """两色按进度 ``t`` 插值（样式过渡 / 补间的唯一权威算法）。
+
+        **在预乘 alpha 空间插值**，与 CSS Color 4、Blink 与 egui 的口径一致：
+        颜色分量按 ``分量 × alpha`` 加权，插值后再除以插值后的 alpha 还原。
+        这是 antd（以及一切依靠 CSS transition 的 Web UI）在浏览器里的真实
+        观感，因为浏览器合成器就是这么算的。
+
+        **为什么不能逐分量插值**：当一端不透明、另一端半透明时，直通插值会
+        产生比两端都暗的中间色。浅色主题下 Select 选项行就是从
+        ``(255,255,255,a=255)`` 过渡到 hover 底 ``(0,0,0,a=10)``（4% 黑）：
+        直通插值在 t=0.5 得到 ``(127,127,127,a=132)``，合成到白面板是
+        ``189``，而两端分别是 ``255`` 与 ``245``——鼠标跨过两行边界时旧行
+        淡出、新行淡入，两行同时经过这个深谷，肉眼就是"闪了一下深色"。
+
+        预乘插值有一个重要的恒等式：其结果合成到**任意**统一背景后，恰好等于
+        「把两端各自合成到该背景，再线性插值」。也就是说它不可能产生任何
+        过渡色（数学上保证单调），这正是它不会闪的直接原因。
+
+        两端都不透明时（绝大多数状态色过渡）本实现与逐分量插值**逐位相同**。
+
+        Args:
+            begin: 起始色。
+            end: 目标色。
+            t: 进度，会被钳制到 ``[0, 1]``；``0`` 精确返回 ``begin``，
+                ``1`` 精确返回 ``end``。
+
+        Returns:
+            插值后的新 ``Color``（不可变，不修改入参）。
+        """
+        ratio = max(0.0, min(1.0, float(t)))
+        begin_alpha = float(begin.a)
+        end_alpha = float(end.a)
+        alpha = begin_alpha + (end_alpha - begin_alpha) * ratio
+        if begin_alpha <= 0.0 and end_alpha <= 0.0:
+            return cls(0, 0, 0, 0)
+
+        def channel(start: float, stop: float) -> int:
+            premultiplied = start * begin_alpha + (stop * end_alpha - start * begin_alpha) * ratio
+            return int(max(0.0, min(255.0, premultiplied / alpha)))
+
+        return cls(
+            channel(begin.r, end.r),
+            channel(begin.g, end.g),
+            channel(begin.b, end.b),
+            int(alpha),
+        )
+
     def to_hsv(self) -> "Tuple[float, float, float]":
         """转换为 HSV 色彩空间。
 

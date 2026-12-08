@@ -15,6 +15,7 @@ from tiny_gui.ui import (
     SizedBox,
     Window,
 )
+from tiny_gui.ui._metrics import select_tokens
 from tiny_gui.ui.form.select import SelectOption
 
 
@@ -31,6 +32,35 @@ def _settle_panel(win, runner, frames: int = 10):
     for _ in range(frames):
         win.animation_manager._last_frame_time = time.perf_counter() - 1.0 / 15.0
         runner.pump_frame()
+
+
+class _RowRenderProbe:
+    """渲染一个 ``_OptionRow``，取它实际画出的底色并合成到面板底色上。"""
+
+    def __init__(self, row, panel_color):
+        self._fill = None
+        row.render(self)
+        self._panel = panel_color
+
+    def draw_rectangle(self, rect, fill_color=None, **kwargs):
+        if self._fill is None:
+            self._fill = fill_color
+
+    def luma(self) -> float:
+        color = self._fill
+        if color is None:
+            color = self._panel
+        alpha = color.a / 255.0
+        blended = [
+            channel * alpha + base * (1.0 - alpha)
+            for channel, base in zip(
+                (color.r, color.g, color.b), (self._panel.r, self._panel.g, self._panel.b)
+            )
+        ]
+        return sum(blended) / 3.0
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: None
 
 
 class TestSelectOption:
@@ -843,3 +873,53 @@ class TestSelectMotion:
         assert 0.0 < row.hover_progress < 1.0
         _settle_panel(window, runner)
         assert row.hover_progress == pytest.approx(0.0)
+
+    def test_hover_moving_across_option_boundary_never_darkens(self, headless_runner):
+        """回归：鼠标跨过两个选项的边界时，不得出现两行同时变深的瞬时。
+
+        原因：hover 底是半透明 ``fill_tertiary``（浅色主题 4% 黑），行底色是
+        不透明的面板色。逐通道插值在「不透明 → 半透明」方向会产生更深的
+        中间色，合成后比两端都暗。旧行为在 t=0.5 得到合成亮度 ~189
+        （两端是 255 与 245），肉眼即「闪一下深色」。
+        """
+        select = Select(options=_opts('a', 'b', 'c'))
+        window = Window(title="T", width=400, height=300, children=[select])
+        runner = headless_runner(window)
+        runner.pump_frame()
+        select._open_dropdown()
+        runner.pump_frame()
+        _settle_panel(window, runner)
+
+        overlay = select._overlay
+        list_view = overlay._options_list
+        assert list_view is not None
+        panel_color = select_tokens(select.size)["dropdown_bg"]
+        hover_color = select_tokens(select.size)["option_hover_bg"]
+
+        def composited_luma(color):
+            alpha = color.a / 255.0
+            channels = (color.r, color.g, color.b)
+            baselines = (panel_color.r, panel_color.g, panel_color.b)
+            return sum(c * alpha + b * (1.0 - alpha) for c, b in zip(channels, baselines)) / 3.0
+
+        floor = min(composited_luma(panel_color), composited_luma(hover_color))
+
+        # 停在第一行，等它完全 hover
+        row0 = overlay._option_rows[0]
+        lv_x, lv_y = list_view.get_absolute_position()
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, int(lv_x + 5), int(lv_y + row0.height / 2))
+        _settle_panel(window, runner)
+        assert row0.hover_progress == pytest.approx(1.0)
+
+        # 直接跨到第二行，逐帧检查两行插值后的颜色都不比 hover 端更深
+        row1 = overlay._option_rows[1]
+        runner.dispatch_mouse(
+            EventType.MOUSE_MOVE, int(lv_x + 5), int(lv_y + row1.offset_y + row1.height / 2)
+        )
+        for _ in range(12):
+            for row in (row0, row1):
+                luma = _RowRenderProbe(row, panel_color).luma()
+                assert luma >= floor - 1.0, (
+                    f"hover 过渡出现更深的中间色：luma={luma:.1f} floor={floor:.1f}"
+                )
+            window.animation_manager._process_frame(1 / 60)

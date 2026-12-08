@@ -511,6 +511,40 @@ class TestTween:
         mid = t.lerp(0.5)
         assert mid == Color.from_hex("#7f7f7f")
 
+    def test_color_tween_alpha_endpoint_never_darker_than_both_ends(self):
+        """回归：不透明 → 半透明不得出现更深的中间色（与 ``lerp_color`` 同源）。
+
+        直通逐分量插值在「白 (255,255,255,a=255) → 4% 黑 (0,0,0,a=10)」上
+        会给出合成亮度 189（两端为 255 / 245）。预乘 alpha 插值必须保持单调。
+        """
+        tween = ColorTween((255, 255, 255, 255), (0, 0, 0, 10))
+
+        def composited_luma(color: Color) -> float:
+            alpha = color.a / 255.0
+            return sum(c * alpha + 255.0 * (1.0 - alpha) for c in (color.r, color.g, color.b)) / 3.0
+
+        samples = [composited_luma(tween.lerp(i / 50.0)) for i in range(51)]
+        for previous, current in zip(samples, samples[1:]):
+            assert current <= previous + 1.0, samples
+        assert min(samples) >= composited_luma(tween.lerp(1.0)) - 1.0
+
+    def test_color_tween_endpoints_hit_exactly(self):
+        tween = ColorTween((255, 255, 255, 255), (0, 0, 0, 10))
+        assert tween.lerp(0) == Color(255, 255, 255, 255)
+        assert tween.lerp(1) == Color(0, 0, 0, 10)
+        assert tween.lerp(-1) == Color(255, 255, 255, 255)
+        assert tween.lerp(2) == Color(0, 0, 0, 10)
+
+    def test_color_tween_matches_component_lerp_color(self):
+        """``ColorTween`` 与 ``ui.motion.lerp_color`` 必须同源（不得各写一套）。"""
+        from tiny_gui.ui.motion import lerp_color
+
+        begin = Color(30, 144, 255, 255)
+        end = Color(255, 255, 255, 40)
+        for step in range(0, 11):
+            t = step / 10.0
+            assert ColorTween(begin, end).lerp(t) == lerp_color(begin, end, t)
+
     def test_color_tween_tuple(self):
         t = ColorTween((0, 0, 0), (255, 255, 255))
         assert t.lerp(0.5) == Color.from_hex("#7f7f7f")

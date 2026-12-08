@@ -507,10 +507,15 @@ class Tween:
 
 
 class ColorTween(Tween):
-    """颜色补间（RGB 分量分别插值，返回 Color 实例）
+    """颜色补间（返回 Color 实例）
 
     begin/end 接受 Color / str / tuple，构造时一次性归一化为 Color，
-    lerp 不再重复解析字符串，直接读取通道值插值。
+    lerp 不再重复解析字符串。
+
+    插值算法委托 :meth:`Color.lerp`（**预乘 alpha**），与组件层的
+    ``ui.motion.lerp_color`` 共用同一实现，避免同一语义出现两套结果。
+    两端都不透明时与逐分量插值逐位相同；含半透明端时预乘插值不会产生
+    比两端更深的中间色（详见 ``Color.lerp`` 文档）。
     """
 
     def __init__(self, begin, end):
@@ -522,17 +527,9 @@ class ColorTween(Tween):
         super().__init__(self._begin_color, self._end_color)
 
     def lerp(self, t: float):
-        t = max(0, min(1, t))
-        b = self._begin_color
-        e = self._end_color
-        r = int(b.r + (e.r - b.r) * t)
-        g = int(b.g + (e.g - b.g) * t)
-        blue = int(b.b + (e.b - b.b) * t)
-        # alpha 同样插值，保证 rgba 起止也能平滑过渡
-        a = int(b.a + (e.a - b.a) * t)
         from .graphics import Color
 
-        return Color(r, g, blue, a)
+        return Color.lerp(self._begin_color, self._end_color, t)
 
 
 # ==================== 动画控制器 (AnimationController) ====================

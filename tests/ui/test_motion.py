@@ -192,6 +192,56 @@ class TestMotionTokens:
         assert lerp_color(a, b, -1) == a
         assert lerp_color(a, b, 2) == b
 
+    def test_lerp_color_opaque_pairs_match_plain_channel_lerp(self):
+        """两端都不透明时行为与逐通道插值一致（无回归）。"""
+        pairs = [
+            (Color(0, 0, 0), Color(255, 100, 50)),
+            (Color(64, 128, 255), Color(240, 240, 240)),
+            (Color(10, 20, 30), Color(200, 210, 220)),
+        ]
+        for begin, end in pairs:
+            for step in range(0, 21):
+                t = step / 20.0
+                expected = Color(
+                    int(begin.r + (end.r - begin.r) * t),
+                    int(begin.g + (end.g - begin.g) * t),
+                    int(begin.b + (end.b - begin.b) * t),
+                    int(begin.a + (end.a - begin.a) * t),
+                )
+                assert lerp_color(begin, end, t) == expected
+
+    def test_lerp_color_transparent_endpoint_never_darker_than_both_ends(self):
+        """回归：不透明底 → 半透明 hover 底过渡时不得出现更深的中间色。
+
+        浅色主题下 Select 行在「白面板色 (255,255,255,255)」与 hover 底
+        「4% 黑 (0,0,0,10)」之间过渡；逐通道插值在 t=0.5 得到
+        (127,127,127,a=132)，合成后 (189,189,189)，远深于两端。用户看到的
+        现象是鼠标跨过两行边界时**两行同时变深**。预乘 alpha 插值必须让合成
+        亮度单调地从 255 降到 245。
+        """
+        panel = Color(255, 255, 255, 255)
+        hover = Color(0, 0, 0, 10)
+
+        def composited_luma(color: Color) -> float:
+            alpha = color.a / 255.0
+            channels = (color.r, color.g, color.b)
+            blended = [c * alpha + 255.0 * (1.0 - alpha) for c in channels]
+            return sum(blended) / 3.0
+
+        samples = [composited_luma(lerp_color(panel, hover, i / 50.0)) for i in range(51)]
+        # 单调不增（允许 1 级量化抖动）
+        for previous, current in zip(samples, samples[1:]):
+            assert current <= previous + 1.0, samples
+        # 全程落在两端之间，绝不比 hover 端更深
+        assert min(samples) >= composited_luma(hover) - 1.0
+        assert max(samples) <= composited_luma(panel) + 1.0
+        # 两端精确落位
+        assert lerp_color(panel, hover, 0.0) == panel
+        assert lerp_color(panel, hover, 1.0) == hover
+
+    def test_lerp_color_both_transparent(self):
+        assert lerp_color(Color(1, 2, 3, 0), Color(4, 5, 6, 0), 0.5) == Color(0, 0, 0, 0)
+
 
 class TestRuntimeSwitch:
     def test_switch_off_finishes_active_controllers(self):

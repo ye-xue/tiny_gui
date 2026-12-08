@@ -337,14 +337,16 @@ def motion_curve(name: str = "default") -> Curve:
 
 
 def lerp_color(begin: Color, end: Color, t: float) -> Color:
-    """按进度 t 在两色之间逐通道插值（``t`` 钳制到 [0, 1]，含 alpha）。"""
-    ratio = max(0.0, min(1.0, float(t)))
-    return Color(
-        int(begin.r + (end.r - begin.r) * ratio),
-        int(begin.g + (end.g - begin.g) * ratio),
-        int(begin.b + (end.b - begin.b) * ratio),
-        int(begin.a + (end.a - begin.a) * ratio),
-    )
+    """按进度 t 在两色之间插值（``t`` 钳制到 [0, 1]，含 alpha）。
+
+    委托 :meth:`Color.lerp` —— **预乘 alpha** 插值，与 CSS / 浏览器合成器同一
+    口径（why 见该方法文档）。在「不透明 → 半透明」的过渡中，逐分量插值会产生
+    比两端都深的中间色：浅色主题下 Select 行在鼠标跨过两个选项边界时，淡出的
+    旧行与淡入的新行会同时经过该深谷，看起来像闪了一下深色。
+
+    两端都不透明时（绝大多数状态色过渡）与原逐分量插值**逐位相同**。
+    """
+    return Color.lerp(begin, end, t)
 
 
 # ==================== 状态过渡基元 ====================
