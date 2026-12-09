@@ -928,6 +928,7 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "widget_color": "text_secondary",
     },
     "Tree": {
+        "bg": "bg_container",
         "text": "text",
         # antd：nodeSelectedColor = colorText（选中靠底色区分，文字不变主色）
         "selected_color": "text",

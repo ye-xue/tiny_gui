@@ -13,6 +13,7 @@ from ...core.events import EventType
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
+from ...theme import theme_manager
 from .._focus_ring import FOCUS_RING_SPREAD, FocusableMixin, focus_ring_bounds
 from .._glyph_cache import paint_glyph_cached
 from .._hit_area import contains_hit, expand_hit_rect
@@ -951,6 +952,15 @@ class Tree(FocusableMixin, Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        tokens = resolve_component_tokens("Tree")
+        # antd Tree 容器：bg_container + borderRadius(6)
+        context.draw_rectangle(
+            Rect(0, 0, self.width, self.height),
+            fill_color=tokens["bg"],
+            border_color=None,
+            border_width=0,
+            radius=float(theme_manager.current_theme.border_radius),
+        )
         search_h = self._search_bar_height()
         if self._search_input is not None and self._search_input.visible:
             self._search_input.paint(context)
@@ -958,7 +968,6 @@ class Tree(FocusableMixin, Component):
             self._empty.paint(context)
             return
         visible = self._visible_nodes()
-        tokens = resolve_component_tokens("Tree")
         font = Font(size=int(tokens["font_size"]), weight=int(tokens["font_weight"]))
         metrics = tree_metrics()
         text_gap = metrics["text_gap"]

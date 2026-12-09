@@ -1,8 +1,11 @@
 import pytest
 
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Tree
 from tiny_gui.ui._metrics import tree_metrics
 from tiny_gui.ui.display.tree import TreeNode
+
+from ._spy_context import SpyContext
 
 
 class TestTreeNode:
@@ -48,6 +51,16 @@ class TestTree:
         assert t.selected_keys == ["a"]
         with pytest.raises(ValueError):
             t.selected_keys = ["a", "b"]
+
+    def test_container_surface_uses_bg_and_radius(self):
+        t = Tree(tree_data=[TreeNode(title="A", key="a")])
+        t.layout(BoxConstraints(0, 300, 0, 200))
+        ctx = SpyContext()
+        t.render(ctx)
+        rects = [c for c in ctx.calls if c["method"] == "draw_rectangle"]
+        theme = theme_manager.current_theme
+        assert rects[0]["fill"] == theme.bg_container
+        assert rects[0]["radius"] == theme.border_radius
 
     def test_expanded_keys_multiple(self):
         t = Tree(

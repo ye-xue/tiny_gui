@@ -301,7 +301,7 @@ class TestTreeSearchAndIndentMetrics:
         metrics = tree_metrics()
         assert (metrics["search_pad_y"], metrics["search_height"]) == (4, 36)
         # antd：switcher 字形 10；勾选框 16
-        assert (metrics["text_gap"], metrics["checkbox_gap"], metrics["arrow_size"]) == (20, 20, 10)
+        assert (metrics["text_gap"], metrics["checkbox_gap"], metrics["arrow_size"]) == (20, 4, 10)
 
         tree = Tree(tree_data=_tree_nodes(), show_search=True, checkable=True)
         tree.layout(BoxConstraints(0, 420, 0, 320))
@@ -314,7 +314,7 @@ class TestTreeSearchAndIndentMetrics:
         context = SpyContext()
         tree.render(context)
         # 勾选框行：文字 x = text_gap + checkbox_gap
-        assert _text_calls(context, "root")[0]["rect"].x == 20 + 20
+        assert _text_calls(context, "root")[0]["rect"].x == 20 + 4
 
     def test_component_overrides_drive_search_and_indent(self, monkeypatch):
         captured: List[float] = []
