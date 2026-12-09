@@ -430,8 +430,8 @@ class Alert(Component):
         # （可配合的外部离场容器在本仓尚不存在 → 只做绘制期收场，隐藏时一次性布局）。
         self._close_motion = OverlayMotion(
             self,
-            hidden=OverlayPose(opacity=0.0),
-            duration="base",
+            hidden=OverlayPose(opacity=0.0, clip=0.0),
+            duration="slow",
             on_settled=self._on_close_settled,
             initial_open=True,
         )
@@ -481,21 +481,29 @@ class Alert(Component):
     def _rebuild(self):
         colors = self._get_colors()
         theme = theme_manager.current_theme
+        metrics = alert_metrics()
+        with_description = bool(self._description)
 
         row_children: List[Component] = []
 
         if self._show_icon:
             icon_fn = colors["icon"]
-            icon = icon_fn(size=theme.font_size_base, color=colors["title"])
+            icon_size = (
+                metrics["icon_size_with_desc"] if with_description else metrics["icon_size"]
+            )
+            icon = icon_fn(size=float(icon_size), color=colors["title"])
             row_children.append(icon)
             # antd：图标间距 = marginXS(8)；有描述时 = marginSM(12)
             row_children.append(
-                SizedBox(width=theme.spacing_sm if self._description else theme.spacing_xs)
+                SizedBox(width=theme.spacing_sm if with_description else theme.spacing_xs)
             )
 
         column_children: List[Component] = []
+        title_font_size = (
+            metrics["title_font_size_with_desc"] if with_description else metrics["title_font_size"]
+        )
         if self._title:
-            title_text = Text(text=self._title, font_size=theme.font_size_base, strong=True)
+            title_text = Text(text=self._title, font_size=title_font_size, strong=True)
             column_children.append(title_text)
         if self._description:
             # antd：描述字号 = fontSize(14)，与标题同级，靠字重与色阶分层
@@ -542,10 +550,15 @@ class Alert(Component):
         )
 
         old_root = self._root
-        padding = alert_metrics()
+        padding_v = (
+            metrics["padding_v_with_desc"] if with_description else metrics["padding_v"]
+        )
+        padding_h = (
+            metrics["padding_h_with_desc"] if with_description else metrics["padding_h"]
+        )
         new_root = Container(
             child=content_row,
-            padding=(padding["padding_h"], padding["padding_v"], padding["padding_h"], padding["padding_v"]),
+            padding=(padding_h, padding_v, padding_h, padding_v),
             color=colors["bg"],
             border_color=colors["border"],
             border_width=0 if self._banner else 1,
@@ -564,13 +577,22 @@ class Alert(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         theme = theme_manager.current_theme
         padding = alert_metrics()
-        h = padding["padding_v"]
+        with_description = bool(self._description)
+        pad_v = (
+            padding["padding_v_with_desc"] if with_description else padding["padding_v"]
+        )
+        title_font_size = (
+            padding["title_font_size_with_desc"]
+            if with_description
+            else padding["title_font_size"]
+        )
+        h = pad_v
         if self._title:
-            h += theme.font_size_base + theme.spacing_xxs
+            h += title_font_size + theme.spacing_xxs
         if self._description:
             # antd：描述与标题同为 fontSize，仅字重 / 色阶分层
             h += theme.font_size_base + theme.spacing_xxs
-        h += padding["padding_v"]
+        h += pad_v
         return (400, float(max(h, 36)))
 
     def on_mount(self):
@@ -609,13 +631,18 @@ class Alert(Component):
         if self._visible and not motion.is_animating and motion.progress < 1.0:
             motion.snap(True)
         opacity = max(0.0, min(1.0, motion.pose.opacity))
+        clip = max(0.0, min(1.0, motion.pose.clip))
         if opacity < 1.0:
             context.save()
             context.set_opacity(opacity)
-            self._root.paint(context)
+        if clip < 1.0:
+            context.save_clip()
+            context.clip_rect(0.0, 0.0, self.width, self.height * clip)
+        self._root.paint(context)
+        if clip < 1.0:
+            context.restore_clip()
+        if opacity < 1.0:
             context.restore()
-        else:
-            self._root.paint(context)
 
     def find_component_at(self, x, y):
         if not self.visible or not self._root or not self.contains_point(x, y):

@@ -46,7 +46,16 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "input": ("border_radius", "ring_spread", "ring_alpha", "clear_icon_size"),
     "text": ("font_size",),
     "tag": ("height", "font_size", "padding_x", "padding_y", "close_size"),
-    "alert": ("padding_v", "padding_h"),
+    "alert": (
+        "padding_v",
+        "padding_h",
+        "padding_v_with_desc",
+        "padding_h_with_desc",
+        "icon_size",
+        "icon_size_with_desc",
+        "title_font_size",
+        "title_font_size_with_desc",
+    ),
     "select": (
         "height",
         "font_size",
@@ -714,7 +723,6 @@ _TAG_HEIGHTS = {_SMALL: 20, _MEDIUM: 22, _LARGE: 28}
 _TAG_CLOSE_SIZE = 10
 # antd Tag：``tagPaddingHorizontal = 8``，CSS ``paddingInline = 8 - lineWidth``
 _TAG_PADDING_X = 7
-_ALERT_PADDING = {"padding_v": 8, "padding_h": 12}
 
 # 控件水平内边距的组件特化（antd ComponentToken，覆盖 control schema 的通用值）。
 # - Button：``paddingInline = paddingContentHorizontal(16) - lineWidth(1) = 15``；
@@ -1079,7 +1087,19 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             medium: _tag_row(medium),
             large: _tag_row(large),
         },
-        "alert": {medium: dict(_ALERT_PADDING)},
+        "alert": {
+            medium: {
+                "padding_v": 8,
+                "padding_h": 12,
+                # antd `-with-description`：padding 20/24、icon 24、title 16
+                "padding_v_with_desc": 20,
+                "padding_h_with_desc": 24,
+                "icon_size": theme.font_size_base,
+                "icon_size_with_desc": theme.font_size_xxl,
+                "title_font_size": theme.font_size_base,
+                "title_font_size_with_desc": theme.font_size_lg,
+            }
+        },
         "chart": {
             medium: {
                 "title_height": 22,

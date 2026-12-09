@@ -750,11 +750,12 @@ def test_alert_spacing_parity(theme_name):
     padding = alert_metrics()
     alert = Alert(title="t", description="m", closable=True, show_icon=True)
     root = alert._root
+    # antd `-with-description` padding = paddingMD(20) / paddingContentHorizontalLG(24)
     assert root.padding == (
-        padding["padding_h"],
-        padding["padding_v"],
-        padding["padding_h"],
-        padding["padding_v"],
+        padding["padding_h_with_desc"],
+        padding["padding_v_with_desc"],
+        padding["padding_h_with_desc"],
+        padding["padding_v_with_desc"],
     )
     # antd Alert 用 borderRadiusLG（表面档 8）
     assert root.border_radius == theme.border_radius_lg
@@ -764,6 +765,11 @@ def test_alert_spacing_parity(theme_name):
     assert row.padding == 0
     # antd：有描述时图标间距 = marginSM(12)
     assert row._children[1].preferred_width == 12
+    assert row._children[3].preferred_width == 8
+    # antd：有描述时图标 = fontSizeHeading3(24)，标题 = fontSizeLG(16)
+    assert row._children[0].size == 24
+    title_text = row._children[2]._children[0]._children[0]
+    assert title_text.font_size == 16
     assert row._children[3].preferred_width == 8
     # antd：关闭件 fontSize = fontSizeIcon(12)
     assert row._children[4].size == 12
