@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock
 
+import pytest
+
 from tiny_gui.ui import BoxConstraints, Carousel, Text
 
 
@@ -60,8 +62,22 @@ class TestCarousel:
         root.timer_manager.set_interval.assert_called_once()
 
         c._on_autoplay_tick()
-        root.animation_manager.register.assert_called_once_with(c._switch_ctrl)
+        root.animation_manager.register.assert_any_call(c._switch_ctrl)
         root.timer_manager.set_interval.assert_called_once()
+
+    def test_dot_bars_and_arrow_metrics(self):
+        items = [Text(text=f"page{i}") for i in range(3)]
+        c = Carousel(children=items, arrows=True)
+        c.layout(BoxConstraints.tight(300, 120))
+        rects = c._indicator_rects()
+        assert len(rects) == 3
+        # antd：激活 24×3、未激活 16×3，gap 4
+        assert (rects[0].width, rects[0].height) == (24, 3)
+        assert (rects[1].width, rects[1].height) == (16, 3)
+        assert rects[1].x - (rects[0].x + rects[0].width) == pytest.approx(4)
+        left, right = c._arrow_rects()
+        assert left.width == right.width == 16
+        assert c._arrow_left.width == 16
 
     def test_autoplay_tick_advances(self):
         items = [Text(text="1"), Text(text="2")]

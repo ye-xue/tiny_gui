@@ -22,7 +22,14 @@ from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import carousel_metrics, resolve_component_tokens
 from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
-from ..motion import animation_manager_of, motion_curve, should_animate
+from ..motion import (
+    MotionValue,
+    animation_manager_of,
+    dispose_motion_values,
+    motion_curve,
+    revive_motion_values,
+    should_animate,
+)
 from .icons import Left, Right
 
 # antd Carousel 基于 react-slick，默认切换速度 speed=500ms（effect=scrollx 平移）。
@@ -199,6 +206,21 @@ class Carousel(FocusableMixin, Component):
         self._arrow_right = Right(size=24)
         self._items = []
         self._current_index = 0
+        # antd 指示条激活宽度 / 箭头透明度 0.3s 过渡（motionDurationSlow）
+        self._dot_width_motion = MotionValue(
+            self, initial=1.0, duration="slow", curve="default"
+        )
+        self._arrow_left_motion = MotionValue(
+            self, initial=0.0, duration="slow", curve="default"
+        )
+        self._arrow_right_motion = MotionValue(
+            self, initial=0.0, duration="slow", curve="default"
+        )
+        self._motion_values = [
+            self._dot_width_motion,
+            self._arrow_left_motion,
+            self._arrow_right_motion,
+        ]
         # 切换动画：layout 阶段已排好全部 items，动画只做绘制期平移 + clip
         self._switch_from = 0
         self._switch_direction = 1
@@ -405,6 +427,8 @@ class Carousel(FocusableMixin, Component):
         if new_idx != self._current_index:
             previous = self._current_index
             self._current_index = new_idx
+            self._dot_width_motion.snap_to(0.0)
+            self._dot_width_motion.set_target(1.0)
             if self._on_change is not None:
                 self._on_change(new_idx)
             self._start_switch_anim(previous)
@@ -488,17 +512,23 @@ class Carousel(FocusableMixin, Component):
         right_x = max(0.0, self.width - 8.0 - arrow_s)
         return (Rect(left_x, arrow_y, arrow_s, arrow_s), Rect(right_x, arrow_y, arrow_s, arrow_s))
 
-    def _indicator_geometry(self) -> Tuple[float, float, float, float]:
-        """指示点几何：起始 x / 圆心 y / 激活点直径 / 间距（绘制与命中共用）。"""
+    def _indicator_rects(self) -> List[Rect]:
+        """指示条矩形（16×3 / 激活 24×3），绘制与命中共用。"""
         metrics = carousel_metrics()
-        dot_size_active = float(metrics["dot_size_active"])
+        active_w = float(metrics["dot_size_active"])
+        inactive_w = float(metrics["dot_size_inactive"])
+        height = float(metrics["dot_height"])
         gap = float(metrics["dot_gap"])
         n = len(self._items)
-        total_w = n * dot_size_active + (n - 1) * gap
-        # 窄宽/多指示点：起点不越出左边界，右侧放不下的点跳过（见各调用方）
-        start_x = max(0.0, (self.width - total_w) / 2.0)
-        center_y = self.height - float(metrics["indicator_offset"])
-        return (start_x, center_y, dot_size_active, gap)
+        widths = [active_w if i == self._current_index else inactive_w for i in range(n)]
+        total_w = sum(widths) + (n - 1) * gap
+        x = max(0.0, (self.width - total_w) / 2.0)
+        cy = self.height - float(metrics["indicator_offset"])
+        rects: List[Rect] = []
+        for width in widths:
+            rects.append(Rect(x, cy - height / 2, width, height))
+            x += width + gap
+        return rects
 
     @staticmethod
     def _rect_hit(rect: Rect, x: float, y: float) -> bool:
@@ -516,18 +546,12 @@ class Carousel(FocusableMixin, Component):
         return None
 
     def _dot_visual_rects(self) -> List[Tuple[int, Rect]]:
-        """各指示点的视觉矩形（绘制与命中共用同一几何；越界点跳过）。"""
-        n = len(self._items)
-        metrics = carousel_metrics()
-        start_x, indicator_y, dot_size_active, gap = self._indicator_geometry()
-        dot_size_inactive = float(metrics["dot_size_inactive"])
+        """各指示条的视觉矩形（绘制与命中共用同一几何；越界点跳过）。"""
         rects: List[Tuple[int, Rect]] = []
-        for i in range(n):
-            dot_size = dot_size_active if i == self._current_index else dot_size_inactive
-            cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
-            if cx - dot_size / 2 < 0 or cx + dot_size / 2 > self.width:
+        for i, rect in enumerate(self._indicator_rects()):
+            if rect.x < 0 or rect.x + rect.width > self.width:
                 continue
-            rects.append((i, Rect(cx - dot_size / 2, indicator_y - dot_size / 2, dot_size, dot_size)))
+            rects.append((i, rect))
         return rects
 
     def _dot_index_at(self, x: float, y: float) -> int:
@@ -556,6 +580,14 @@ class Carousel(FocusableMixin, Component):
                 best_index = index
         return visual_hit if visual_hit >= 0 else best_index
 
+    def on_mount(self):
+        super().on_mount()
+        revive_motion_values(self)
+
+    def on_unmount(self):
+        dispose_motion_values(self)
+        super().on_unmount()
+
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：焦点环在布局矩形外绘制（AGENTS §18）。"""
         return focus_ring_bounds(self.width, self.height)
@@ -575,6 +607,8 @@ class Carousel(FocusableMixin, Component):
 
         if self.arrows:
             left_rect, right_rect = self._arrow_rects()
+            self._arrow_left.size = left_rect.width
+            self._arrow_right.size = right_rect.width
             self._arrow_left.layout(BoxConstraints.tight(left_rect.width, left_rect.height))
             self._arrow_left.set_bounds_internal(left_rect.x, left_rect.y, left_rect.width, left_rect.height)
             self._arrow_right.layout(BoxConstraints.tight(right_rect.width, right_rect.height))
@@ -671,16 +705,21 @@ class Carousel(FocusableMixin, Component):
         return self
 
     def _render_arrows(self, context: IGraphicsContext):
-        # antd 语义：箭头为白色（悬停不透明，常规半透明），叠加在图片上
+        # antd 语义：箭头为白色，常规 opacity 0.4，悬停 1.0（0.3s 过渡）
         tokens = resolve_component_tokens("Carousel")
         left_active = self._hovered_arrow == "left"
         right_active = self._hovered_arrow == "right"
-        left_base = tokens["arrow_active"] if left_active else tokens["arrow"]
-        right_base = tokens["arrow_active"] if right_active else tokens["arrow"]
-        left_color = left_base if left_active else left_base.with_alpha(160)
-        right_color = right_base if right_active else right_base.with_alpha(160)
-        self._arrow_left.color = left_color
-        self._arrow_right.color = right_color
+        self._arrow_left_motion.set_target(1.0 if left_active else 0.0)
+        self._arrow_right_motion.set_target(1.0 if right_active else 0.0)
+        base_alpha = 102  # 0.4 × 255
+        left_progress = max(0.0, min(1.0, self._arrow_left_motion.value))
+        right_progress = max(0.0, min(1.0, self._arrow_right_motion.value))
+        self._arrow_left.color = tokens["arrow"].with_alpha(
+            int(base_alpha + (255 - base_alpha) * left_progress)
+        )
+        self._arrow_right.color = tokens["arrow"].with_alpha(
+            int(base_alpha + (255 - base_alpha) * right_progress)
+        )
         self._arrow_left.paint(context)
         self._arrow_right.paint(context)
 
@@ -689,26 +728,31 @@ class Carousel(FocusableMixin, Component):
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         metrics = carousel_metrics()
         tokens = resolve_component_tokens("Carousel")
-        start_x, indicator_y, dot_size_active, gap = self._indicator_geometry()
-        dot_size_inactive = float(metrics["dot_size_inactive"])
+        rects = self._indicator_rects()
+        inactive_w = float(metrics["dot_size_inactive"])
+        active_w = float(metrics["dot_size_active"])
+        width_progress = max(0.0, min(1.0, self._dot_width_motion.value))
 
         for i in range(n):
+            if i >= len(rects):
+                break
+            base_rect = rects[i]
             is_active = i == self._current_index
             is_hovered = i == self._hovered_indicator
 
             if is_active:
                 dot_color = tokens["indicator_active"]
-                dot_size = dot_size_active
+                width = inactive_w + (active_w - inactive_w) * width_progress
             else:
-                alpha = 200 if is_hovered else 120
+                alpha = 191 if is_hovered else 51  # 0.75 / 0.2
                 dot_base = tokens["indicator_hover"] if is_hovered else tokens["indicator"]
                 dot_color = dot_base.with_alpha(alpha)
-                dot_size = dot_size_inactive
+                width = base_rect.width
 
-            cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
+            # 激活条宽度动画围绕原矩形中心展开
+            x = base_rect.x + (base_rect.width - width) / 2
             # 窄宽/多指示点：放不下的点不绘制（禁止画到布局矩形外）
-            if cx - dot_size / 2 < 0 or cx + dot_size / 2 > self.width:
+            if x < 0 or x + width > self.width:
                 continue
-            cy = indicator_y
-            dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
-            context.draw_ellipse(dot_rect, fill_color=dot_color)
+            dot_rect = Rect(x, base_rect.y, width, base_rect.height)
+            context.draw_rectangle(dot_rect, fill_color=dot_color, radius=base_rect.height / 2)

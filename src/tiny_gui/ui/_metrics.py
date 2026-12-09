@@ -371,7 +371,14 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     # 浮层基座（AnchoredPanel）：锚定放置间距 + 显隐动效隐藏态几何。
     # ``hidden_scale_ratio`` 为百分比整数（80 = 0.8，与 Table 的 ratio 键同口径）。
     "overlay": ("gap", "margin", "hidden_scale_ratio", "hidden_offset_y"),
-    "carousel": ("arrow_size", "dot_size_active", "dot_size_inactive", "dot_gap", "indicator_offset"),
+    "carousel": (
+        "arrow_size",
+        "dot_size_active",
+        "dot_size_inactive",
+        "dot_height",
+        "dot_gap",
+        "indicator_offset",
+    ),
     "grid_view": ("spacing", "run_spacing"),
     "empty": (
         "icon_size",
@@ -1716,11 +1723,13 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "carousel": {
             medium: {
-                "arrow_size": 24,
-                "dot_size_active": 10,
-                "dot_size_inactive": 6,
-                "dot_gap": 8,
-                "indicator_offset": 16,
+                # antd：箭头 16；指示条 16×3 / 激活 24×3，gap 4，offset 12
+                "arrow_size": 16,
+                "dot_size_active": 24,
+                "dot_size_inactive": 16,
+                "dot_height": 3,
+                "dot_gap": 4,
+                "indicator_offset": 12,
             }
         },
         # 布局网格间距：4px 网格默认 12（compact 由 _apply_compact_tables 收缩）
