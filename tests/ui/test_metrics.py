@@ -359,6 +359,7 @@ class TestFormMetrics:
             "font_size": 14,
             "padding_x": 7,
             "padding_y": 4,
+            "border_radius": 4,
             **PICKER_EXTRA,
         }
         assert picker_metrics(DEFAULT) == {
@@ -366,13 +367,15 @@ class TestFormMetrics:
             "font_size": 14,
             "padding_x": 11,
             "padding_y": 4,
+            "border_radius": 6,
             **PICKER_EXTRA,
         }
         assert picker_metrics(LARGE) == {
             "height": 40,
             "font_size": 16,
-            "padding_x": 11,
+            "padding_x": 15,
             "padding_y": 4,
+            "border_radius": 8,
             **PICKER_EXTRA,
         }
 
@@ -381,7 +384,7 @@ class TestFormMetrics:
         assert COMPONENT_METRICS_SCHEMA["InputNumber"] == "input_number"
 
     def test_picker_panels(self):
-        assert date_panel_metrics()["width"] == 276
+        assert date_panel_metrics()["width"] == 288
         assert date_panel_metrics()["cell_size"] == 24
         assert date_panel_metrics()["cell_width"] == 36
         assert date_panel_metrics()["footer_height"] == 38

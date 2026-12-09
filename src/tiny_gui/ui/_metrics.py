@@ -86,6 +86,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "font_size",
         "padding_x",
         "padding_y",
+        "border_radius",
         "preset_gap",
         "preset_width",
         "icon_size",
@@ -789,8 +790,9 @@ _TABS_INDICATOR_HEIGHT = 2
 _TABS_SPACING = {"gap": 32, "card_gap": 2, "card_padding_x": 16}
 _OPTION_HEIGHT = {_SMALL: 24, _MEDIUM: 32, _LARGE: 40}
 _DATE_PANEL = {
-    "width": 276,
-    "pad_x": 12,
+    # antd panel = 288：水平 padding 18 + 7×36
+    "width": 288,
+    "pad_x": 18,
     "pad_y": 8,
     "header_height": 40,
     "header_pad": 8,
@@ -1305,6 +1307,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 **_control_common(small),
                 "font_size": theme.font_size_base,
                 "padding_x": 7,
+                "border_radius": theme.border_radius_sm,
                 "preset_gap": 2,
                 "preset_width": 96,
                 "icon_size": 14,
@@ -1319,6 +1322,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 **_control_common(medium),
                 "font_size": theme.font_size_base,
                 "padding_x": 11,
+                "border_radius": theme.border_radius,
                 "preset_gap": 2,
                 "preset_width": 96,
                 "icon_size": 14,
@@ -1332,7 +1336,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {
                 **_control_common(large),
                 "font_size": theme.font_size_lg,
-                "padding_x": 11,
+                # antd Picker -lg paddingInline = paddingContentHorizontal(16) - lineWidth = 15
+                "padding_x": 15,
+                "border_radius": theme.border_radius_lg,
                 "preset_gap": 2,
                 "preset_width": 96,
                 "icon_size": 14,
@@ -2586,13 +2592,20 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
     tables["grid_view"] = {
         medium: {**tables["grid_view"][medium], "spacing": 8, "run_spacing": 8}
     }
-    tables["alert"] = {medium: {"padding_v": 4, "padding_h": 8}}
+    tables["alert"] = {
+        medium: {
+            **tables["alert"][medium],
+            "padding_v": 4,
+            "padding_h": 8,
+        }
+    }
     tables["skeleton"] = {
         medium: {
             "title_height": 14,
             "row_height": 14,
             "row_gap": 14,
             "title_gap": 18,
+            "avatar_title_gap": 22,
             "avatar_size": 35,
             "block_radius": theme.border_radius_sm,
         }

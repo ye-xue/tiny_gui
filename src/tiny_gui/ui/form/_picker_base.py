@@ -597,7 +597,7 @@ class _BasePicker(ThemeListenerMixin):
         self._trigger_input = Input(
             padding_x=0,
             padding_y=0,
-            border_radius=theme_manager.current_theme.border_radius,
+            border_radius=picker_metrics(self._size, component=self._metrics_component)["border_radius"],
             font_size=self.effective_font_size,
             height=self.effective_height,
             suffix=self._trigger_icon,
@@ -624,7 +624,7 @@ class _BasePicker(ThemeListenerMixin):
         inp.disabled = self._disabled
         inp.read_only = self._read_only
         inp.status = self._status
-        inp.border_radius = theme_manager.current_theme.border_radius
+        inp.border_radius = picker_metrics(self._size, component=self._metrics_component)["border_radius"]
         inp.preferred_height = self.effective_height
         inp.font_size = self.effective_font_size
         inp.padding_x = picker_metrics(self._size, component=self._metrics_component)["padding_x"]

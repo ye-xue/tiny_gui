@@ -568,6 +568,7 @@ class TestPickerMetrics:
         metrics = picker_metrics(ComponentSize.MEDIUM)
         assert (metrics["preset_gap"], metrics["preset_width"]) == (2, 96)
         assert (metrics["icon_size"], metrics["sep_width"]) == (14, 14)
+        assert metrics["border_radius"] == 6
         assert (metrics["clear_slot"], metrics["footer_link_pad_x"], metrics["footer_padding_h"]) == (18, 4, 8)
         panel_metrics = date_panel_metrics()
         assert (panel_metrics["title_gap"], panel_metrics["title_padding_x"], panel_metrics["nav_gap"]) == (4, 4, 8)
@@ -596,7 +597,7 @@ class TestPickerMetrics:
         assert link
 
         calendar = CalendarPanel(value=dt.date(2024, 6, 1))
-        calendar.layout(BoxConstraints.tight(276.0, 400.0))
+        calendar.layout(BoxConstraints.tight(288.0, 400.0))
         assert calendar._title_date.spacing == 4
         assert calendar._title_date._children[0].padding == (4, 0, 4, 0)
         assert calendar._nav_prev.offset_x - calendar._nav_super_prev.offset_x == 28 + 8
@@ -652,7 +653,7 @@ class TestPickerMetrics:
             assert link
 
             calendar = CalendarPanel(value=dt.date(2024, 6, 1))
-            calendar.layout(BoxConstraints.tight(276.0, 400.0))
+            calendar.layout(BoxConstraints.tight(288.0, 400.0))
             assert calendar._title_date.spacing == 10
             assert calendar._title_date._children[0].padding == (8, 0, 8, 0)
             assert calendar._nav_prev.offset_x - calendar._nav_super_prev.offset_x == 28 + 14

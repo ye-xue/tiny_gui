@@ -229,7 +229,7 @@ class TestThemeSnapshotRefresh:
         calendar = Calendar(value=date(2024, 6, 15))
         runner = _mount(headless_runner, calendar)
         runner.pump_frame()
-        assert calendar._width == 276
+        assert calendar._width == 288
         assert calendar._cell_size == 24
         assert calendar._nav_size == 28
 

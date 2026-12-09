@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from ...core import Color, Font, Rect
+from ...core.animation import Curves
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
@@ -24,6 +25,7 @@ from ..display.button import Button
 from ..display.icons import Calendar as CalendarIcon
 from ..enums import ComponentSize, CrossAxisAlignment, MainAxisSize, ValidateStatus
 from ..layouts import Column, Container, Row
+from ..motion import MotionValue
 from ..overlay.anchored_panel import AnchoredPanel
 from ..overlay.placement import OverlaySide
 from ._calendar_panel import Calendar
@@ -99,6 +101,10 @@ class _RangeTrigger(Component):
         self._left_width = 0.0
         self._right_width = 0.0
         self._layout_key: Any = None
+        # antd RangePicker focus underline：2px primary，0.3s ease-out 自左向右展开
+        self._focus_underline = MotionValue(
+            self, initial=0.0, duration="slow", curve=Curves.ease_out
+        )
 
     def _metrics(self) -> Dict[str, int]:
         """触发器几何（layout/render 时读取，不缓存）。"""
@@ -211,13 +217,27 @@ class _RangeTrigger(Component):
         picker = self._picker
         t = theme_manager.current_theme
         bg, border = self._colors()
+        metrics = self._metrics()
+        focused = picker._focus_visible()
+        self._focus_underline.set_target(1.0 if focused else 0.0)
+        radius = int(metrics["border_radius"])
         context.draw_rectangle(
             Rect(0, 0, self.width, self.height),
             fill_color=bg,
             border_color=border,
             border_width=theme_manager.current_theme.line_width,
-            radius=t.border_radius,
+            radius=radius,
         )
+        # antd RangePicker 聚焦下划条：2px primary，0.3s ease-out 展开
+        underline = max(0.0, min(1.0, self._focus_underline.value))
+        if underline > 0.0:
+            context.draw_rectangle(
+                Rect(0.0, self.height - 2.0, self.width * underline, 2.0),
+                fill_color=t.primary,
+                border_color=None,
+                border_width=0,
+                radius=1.0,
+            )
         font = Font(size=picker.effective_font_size, weight=theme_manager.current_theme.font_weight_normal)
         left_x, right_x, left_w, right_w = self._text_areas()
         left_color = t.text if picker._start_date is not None else t.text_placeholder
@@ -251,6 +271,10 @@ class _RangeTrigger(Component):
             half = size / 2 - 3
             context.draw_line(cx - half, cyc - half, cx + half, cyc + half, t.text_tertiary, 1.5)
             context.draw_line(cx + half, cyc - half, cx - half, cyc + half, t.text_tertiary, 1.5)
+
+    def on_unmount(self):
+        self._focus_underline.dispose()
+        super().on_unmount()
 
 
 class RangePicker(ThemeListenerMixin):
@@ -912,7 +936,7 @@ class RangePicker(ThemeListenerMixin):
             paint_focus_ring(
                 context,
                 Rect(0, 0, self.width, self.effective_height),
-                radius=t.border_radius,
+                radius=float(self.effective_picker_metrics["border_radius"]),
                 color=self._focus_ring_color(),
                 border_width=t.line_width,
             )
