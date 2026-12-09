@@ -130,15 +130,16 @@ class TestMetricsDefaults:
             "padding_h": 24,
             # antd `headerMarginBottom = marginXS(8)` / `footerMarginTop = marginSM(12)`
             "header_gap": 8,
-            "title_icon_gap": 8,
+            "title_icon_gap": 12,
             "content_gap": 12,
             "footer_gap": 8,
             # antd `modalCloseBtnSize = controlHeight(32)`，图标字号 fontSizeLG(16)
             "close_size": 16,
+            "close_box_size": 32,
             # Phase 2 ComponentToken：字号 / 图标尺寸 / 表面圆角（Alias 派生）
             "title_font_size": 16,
             "content_font_size": 14,
-            "icon_size": 18,
+            "icon_size": 22,
             "border_radius": 8,
         }
         drawer = drawer_metrics()
@@ -257,9 +258,11 @@ class TestModalMetrics:
         assert body._children[3].preferred_height == 12
         header = body._children[0]
         inner_header = header._children[0]
-        assert inner_header._children[1].preferred_width == 8  # title_icon_gap
-        # antd 关闭图标字号 = fontSizeLG(16)
-        assert header._children[1].size == 16  # close_size
+        assert inner_header._children[1].preferred_width == 12  # title_icon_gap
+        # antd 关闭按钮 32 盒 / 图标 fontSizeLG(16)
+        close_box = header._children[1]
+        assert close_box.preferred_width == 32
+        assert close_box._children[0].size == 16  # close_size
         footer = body._children[4]
         assert footer._children[1].preferred_width == 8  # footer_gap
 
@@ -283,7 +286,7 @@ class TestModalMetrics:
         assert body._children[3].preferred_height == 26
         header = body._children[0]
         assert header._children[0]._children[1].preferred_width == 14
-        assert header._children[1].size == 22
+        assert header._children[1]._children[0].size == 22
         assert body._children[4]._children[1].preferred_width == 18
 
 

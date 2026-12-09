@@ -165,6 +165,7 @@ class Modal(_AnimatedOverlayBase):
         self._focus_self_taken = False
         # 关闭件（Close 图标；closable=False 时为 None）：焦点 / 命中 / hover 状态
         self._close_button: Optional[Icon] = None
+        self._close_box: Optional[Component] = None
         self._close_hovered = False
         self._close_pressed = False
 
@@ -399,6 +400,7 @@ class Modal(_AnimatedOverlayBase):
         header = Row(children=header_children, spacing=0)
 
         self._close_button = None
+        self._close_box = None
         if self._closable:
             close_btn = Close(
                 size=metrics["close_size"],
@@ -410,10 +412,19 @@ class Modal(_AnimatedOverlayBase):
             close_btn.on(EventType.MOUSE_LEAVE, self._handle_close_mouse_leave)
             close_btn.on(EventType.MOUSE_DOWN, self._handle_close_mouse_down)
             close_btn.on(EventType.MOUSE_UP, self._handle_close_mouse_up)
+            # antd modalCloseBtnSize = controlHeight(32) 盒，glyph 16；hover 圆底 radius 4
+            self._close_box = Container(
+                child=close_btn,
+                width=metrics["close_box_size"],
+                height=metrics["close_box_size"],
+                color=None,
+                border_radius=theme_manager.current_theme.border_radius_sm,
+                alignment="center",
+            )
             self._close_button = close_btn
             self._sync_close_button_color()
             header = Row(
-                children=[header, close_btn],
+                children=[header, self._close_box],
                 main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
                 spacing=0,
             )
@@ -433,7 +444,9 @@ class Modal(_AnimatedOverlayBase):
             )
             children.append(content_text)
 
-        children.append(SizedBox(height=metrics["content_gap"]))
+        if self._footer is not None:
+            # antd：contentGap 只在有 footer 时承担正文与底部间距
+            children.append(SizedBox(height=metrics["content_gap"]))
 
         self._ok_button = None
         self._cancel_button = None
@@ -713,18 +726,18 @@ class Modal(_AnimatedOverlayBase):
         关闭件是面板子树的叶子（Container → Column → Row → Icon），沿 ``parent``
         累加 offset 得到布局坐标；入场 zoom 变换下与子组件绘制同源（AGENTS §18）。
         """
-        button = self._close_button
-        if button is None or not button.visible or button.width <= 0 or button.height <= 0:
+        box = self._close_box
+        if box is None or not box.visible or box.width <= 0 or box.height <= 0:
             return None
         x, y = 0.0, 0.0
-        node: Optional[Component] = button
+        node: Optional[Component] = box
         while node is not None and node is not self:
             x += node.offset_x
             y += node.offset_y
             node = node.parent
         if node is not self:
             return None
-        return (x, y, float(button.width), float(button.height))
+        return (x, y, float(box.width), float(box.height))
 
     def _close_button_hit_rect(self) -> Optional[Tuple[float, float, float, float]]:
         """关闭件命中矩形（面板容器局部坐标）：视觉矩形外扩到 ≥24×24。"""
@@ -748,6 +761,15 @@ class Modal(_AnimatedOverlayBase):
         button = self._close_button
         if button is not None:
             button.color = self._close_button_color()
+        box = self._close_box
+        if box is not None:
+            tokens = resolve_component_tokens("Modal")
+            if self._close_pressed:
+                box.color = tokens["close_bg_active"]
+            elif self._close_hovered:
+                box.color = tokens["close_bg"]
+            else:
+                box.color = None
 
     def _handle_close_mouse_enter(self, event=None):
         if self.disabled:

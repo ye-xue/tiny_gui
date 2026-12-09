@@ -139,8 +139,9 @@ class TestInteractions:
         runner.pump_frame()
 
         container = dialog._modal_container
-        x = int(container.offset_x + container.width / 2)
-        y = int(container.offset_y + container.height / 2)
+        # 面板内点击（左上内边距，避开标题 / 正文 / 关闭件）不关闭且继续冒泡
+        x = int(container.offset_x + 4)
+        y = int(container.offset_y + 4)
         runner.dispatch_mouse(EventType.MOUSE_DOWN, x, y)
 
         assert dialog.visible is True

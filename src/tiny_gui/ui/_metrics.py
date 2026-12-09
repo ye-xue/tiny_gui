@@ -461,6 +461,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "content_gap",
         "footer_gap",
         "close_size",
+        "close_box_size",
         # Phase 2 ComponentToken：标题 / 正文 / 图标字号与表面圆角（Alias 派生）
         "title_font_size",
         "content_font_size",
@@ -1819,11 +1820,12 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "padding_h": 24,
                 # antd `headerMarginBottom: marginXS(8)` / `footerMarginTop: marginSM(12)`
                 "header_gap": 8,
-                "title_icon_gap": 8,
+                "title_icon_gap": 12,
                 "content_gap": 12,
                 "footer_gap": 8,
                 # antd `modalCloseBtnSize: controlHeight(32)`，内部图标字号 `fontSizeLG(16)`
                 "close_size": 16,
+                "close_box_size": theme.height_default,
             }
         },
         "drawer": {
@@ -2316,7 +2318,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "modal": {
             "title_font_size": theme.font_size_lg,
             "content_font_size": theme.font_size_base,
-            "icon_size": theme.font_size_xl,
+            # antd status icon = fontHeight = fontSize × lineHeight（14 × 1.57 ≈ 22）
+            "icon_size": theme.line_height_base,
             "border_radius": theme.border_radius_lg,
         },
         "drawer": {

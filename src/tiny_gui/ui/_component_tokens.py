@@ -859,9 +859,12 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "bg": "bg_elevated",
         "title": "text",
         "content": "text",
+        # antd close：colorIcon → hover colorTextHeading；hover 底 colorBgTextHover
         "close": "text_tertiary",
-        "close_hover": "text_secondary",
+        "close_hover": "text",
         "close_pressed": "text",
+        "close_bg": "fill_secondary",
+        "close_bg_active": "fill",
         "mask": "bg_mask",
     },
     "Drawer": {

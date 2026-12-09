@@ -194,15 +194,17 @@ MODAL_EXTRA = {
     "padding_h": 24,
     # antd headerMarginBottom = marginXS(8) / footerMarginTop = marginSM(12)
     "header_gap": 8,
-    "title_icon_gap": 8,
+    "title_icon_gap": 12,
     "content_gap": 12,
     "footer_gap": 8,
     # antd modalCloseBtnSize = controlHeight(32)，图标字号 fontSizeLG(16)
     "close_size": 16,
+    "close_box_size": 32,
     # Phase 2 ComponentToken：字号 / 图标尺寸 / 表面圆角（Alias 派生）
     "title_font_size": 16,
     "content_font_size": 14,
-    "icon_size": 18,
+    # antd status icon = fontHeight = fontSize × lineHeight ≈ 22
+    "icon_size": 22,
     "border_radius": 8,
 }
 DRAWER_EXTRA = {

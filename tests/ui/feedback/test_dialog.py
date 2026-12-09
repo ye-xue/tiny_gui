@@ -39,6 +39,31 @@ class TestModal:
         d.hide()
         assert d.visible is False
 
+    def test_close_box_hover_and_metrics(self):
+        from tiny_gui.ui._metrics import modal_metrics, resolve_component_tokens
+
+        metrics = modal_metrics()
+        assert (metrics["close_size"], metrics["close_box_size"]) == (16, 32)
+        d = Modal(title="测试", content="内容")
+        d.layout(BoxConstraints(0, 500, 0, 500))
+        box = d._close_box
+        assert box is not None and box.preferred_width == 32
+        assert d._close_button.size == 16
+
+        tokens = resolve_component_tokens("Modal")
+        d._handle_close_mouse_enter()
+        assert box.color == tokens["close_bg"]
+        assert d._close_button.color == tokens["close_hover"]
+        d._handle_close_mouse_leave()
+        assert box.color is None
+        assert d._close_button.color == tokens["close"]
+
+    def test_no_footer_has_no_content_gap(self):
+        with_footer = Modal(title="t", content="c")
+        assert with_footer._modal_body._children[3].preferred_height == 12
+        without_footer = Modal(title="t", content="c", footer=None)
+        assert len(without_footer._modal_body._children) == 3
+
     def test_layout(self):
         d = Modal(title="测试", content="内容")
         constraints = BoxConstraints(0, 500, 0, 500)
