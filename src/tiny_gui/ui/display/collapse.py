@@ -460,12 +460,15 @@ class Collapse(FocusableMixin, Component):
             y_offset += header_h
             if item.children and item._progress > 0 and item.children.visible:
                 child_h = item.children.height
-                # antd：面板内容 padding = contentPadding（16px 四边），按展开进度裁剪
+                # antd collapse motion：height 与 opacity 同步过渡（0.3s）
                 context.save_clip()
                 context.clip_rect(
                     0, y_offset, self.width, (child_h + content_pad * 2) * item._progress
                 )
+                context.save()
+                context.set_opacity(max(0.0, min(1.0, item._progress)))
                 item.children.paint(context)
+                context.restore()
                 context.restore_clip()
                 y_offset += (child_h + content_pad * 2) * item._progress
 

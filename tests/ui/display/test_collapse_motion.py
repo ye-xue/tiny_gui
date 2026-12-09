@@ -86,6 +86,14 @@ class TestArrowRotation:
         assert rotates[0]["center_x"] == pytest.approx(expected_x)
         assert rotates[0]["center_y"] == pytest.approx(expected_y)
 
+    def test_content_opacity_follows_progress(self):
+        """antd collapse motion：height 与 opacity 同步 0.3s 过渡。"""
+        collapse, item = _make_collapse()
+        item._progress = 0.5
+        ctx = _render(collapse)
+        opacities = [c["opacity"] for c in ctx.find_calls("set_opacity")]
+        assert pytest.approx(0.5) in opacities
+
     def test_expanded_arrow_rotates_90_degrees(self):
         collapse, item = _make_collapse(active_key=["a"])
         assert item._progress == pytest.approx(1.0)
