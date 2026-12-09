@@ -102,9 +102,13 @@ class TestResultLayout:
         content = Text(text="内容")
         r = Result(children=[content])
         r.layout(BoxConstraints(0, 600, 0, 600))
-        pad_h = result_metrics()["padding_h"]
-        assert content.offset_x == pad_h
-        assert content.width == pytest.approx(600 - 2 * pad_h)
+        metrics = result_metrics()
+        pad_h = metrics["padding_h"]
+        inner_pad = metrics["content_padding_h"]
+        assert content.offset_x == pad_h + inner_pad
+        assert content.width == pytest.approx(600 - 2 * pad_h - 2 * inner_pad)
+        assert r._content_rect is not None
+        assert r._content_rect[3] >= 2 * metrics["content_padding_v"]
 
     def test_empty_result_height(self):
         r = Result(title="", sub_title="", icon=None)

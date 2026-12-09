@@ -619,6 +619,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "sub_title_font_size",
         "gap",
         "extra_gap",
+        "icon_title_gap",
+        "extra_margin",
+        "content_gap",
+        "content_padding_v",
+        "content_padding_h",
     ),
     "segmented": (
         "height",
@@ -1967,13 +1972,22 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "result": {
             medium: {
-                "icon_size": 64,
+                # antd Result icon = fontSizeHeading3(24) × 3 = 72
+                "icon_size": 72,
                 "padding_v": 48,
                 "padding_h": 32,
                 "title_font_size": theme.font_size_xxl,
                 "sub_title_font_size": theme.font_size_base,
-                "gap": 12,
+                # title→subtitle / button spacing
+                "gap": 8,
                 "extra_gap": 8,
+                # antd 图标→标题 marginTop 24、extra marginTop 24
+                "icon_title_gap": 24,
+                "extra_margin": 24,
+                "content_gap": 24,
+                # antd result-content padding: 24px 40px
+                "content_padding_v": 24,
+                "content_padding_h": 40,
             }
         },
         "segmented": {

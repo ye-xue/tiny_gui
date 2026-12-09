@@ -6,6 +6,7 @@
 
 from typing import List, Optional, Sequence, Tuple, Union
 
+from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from .._component_tokens import result_colors
@@ -71,6 +72,7 @@ class Result(Component):
         self._title_widget: Optional[Component] = None
         self._sub_title_widget: Optional[Component] = None
         self._extra_widget: Optional[Component] = None
+        self._content_rect: Optional[Tuple[float, float, float, float]] = None
 
         self.status = self.convert_enum(status, ResultStatus)
         self.title = title
@@ -209,7 +211,7 @@ class Result(Component):
             self._sub_title_widget = sub_title
         elif sub_title:
             self._sub_title_widget = Text(
-                text=str(sub_title), font_size=metrics["sub_title_font_size"], type="secondary"
+                text=str(sub_title), font_size=metrics["sub_title_font_size"], type="tertiary"
             )
         if self._sub_title_widget is not None:
             self._managed.append(self._sub_title_widget)
@@ -249,6 +251,12 @@ class Result(Component):
         pad_v = float(metrics["padding_v"])
         pad_h = float(metrics["padding_h"])
         gap = float(metrics["gap"])
+        icon_title_gap = float(metrics["icon_title_gap"])
+        extra_margin = float(metrics["extra_margin"])
+        content_gap = float(metrics["content_gap"])
+        content_pad_v = float(metrics["content_padding_v"])
+        content_pad_h = float(metrics["content_padding_h"])
+        self._content_rect = None
 
         finite = constraints.max_width != float("inf") and constraints.max_width > 0
         avail = float(constraints.max_width) if finite else _FALLBACK_WIDTH
@@ -263,7 +271,7 @@ class Result(Component):
         if self._icon_widget is not None:
             w, h = _center(self._icon_widget)
             self._icon_widget.set_bounds_internal((avail - w) / 2, y, w, h)
-            y += h + gap
+            y += h + icon_title_gap
             has_content = True
 
         if self._title_widget is not None:
@@ -275,23 +283,39 @@ class Result(Component):
         if self._sub_title_widget is not None:
             w, h = _center(self._sub_title_widget)
             self._sub_title_widget.set_bounds_internal((avail - w) / 2, y, w, h)
-            y += h + gap
+            y += h + (extra_margin if (self._extra_widget or self._items) else 0.0)
             has_content = True
 
         if self._extra_widget is not None:
             w, h = self._extra_widget.layout(BoxConstraints(0, content_w, 0, float("inf")))
             self._extra_widget.set_bounds_internal((avail - w) / 2, y, w, h)
-            y += h + gap
+            y += h + (content_gap if self._items else 0.0)
             has_content = True
 
-        for index, child in enumerate(self._items):
-            child_w, child_h = child.layout(
-                BoxConstraints(min_width=content_w, max_width=content_w, min_height=0, max_height=float("inf"))
-            )
-            child.set_bounds_internal(pad_h, y, content_w, max(child_h, 0.0))
-            y += max(child_h, 0.0)
-            if index < len(self._items) - 1:
-                y += gap
+        if self._items:
+            block_x = pad_h
+            block_w = max(1.0, avail - 2 * pad_h)
+            inner_w = max(1.0, block_w - 2 * content_pad_h)
+            block_y = y
+            inner_y = block_y + content_pad_v
+            for index, child in enumerate(self._items):
+                _, child_h = child.layout(
+                    BoxConstraints(
+                        min_width=inner_w,
+                        max_width=inner_w,
+                        min_height=0,
+                        max_height=float("inf"),
+                    )
+                )
+                child.set_bounds_internal(
+                    block_x + content_pad_h, inner_y, inner_w, max(child_h, 0.0)
+                )
+                inner_y += max(child_h, 0.0)
+                if index < len(self._items) - 1:
+                    inner_y += gap
+            block_h = max(0.0, inner_y - block_y) + content_pad_v
+            self._content_rect = (block_x, block_y, block_w, block_h)
+            y += block_h
             has_content = True
 
         if has_content:
@@ -304,6 +328,14 @@ class Result(Component):
     # ==================== 渲染 ====================
 
     def render(self, context: IGraphicsContext):
+        if self._content_rect is not None:
+            x, y, w, h = self._content_rect
+            context.draw_rectangle(
+                Rect(x, y, w, h),
+                fill_color=theme_manager.current_theme.fill_quaternary,
+                border_color=None,
+                border_width=0,
+            )
         for widget in self._managed:
             widget.paint(context)
 
