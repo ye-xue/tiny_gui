@@ -158,7 +158,7 @@ class TestMetricsDefaults:
         # antd `notificationCloseButtonSize = controlHeightLG × 0.55` = 22
         assert (notification["icon_size"], notification["close_size"]) == (24, 22)
         assert (notification["group_left"], notification["group_right"]) == (12, 24)
-        assert (notification["desc_gap"], notification["close_inset"]) == (8, 16)
+        assert (notification["desc_gap"], notification["close_inset"]) == (8, 24)
         popconfirm = popconfirm_metrics()
         assert (popconfirm["icon_gap"], popconfirm["desc_gap"], popconfirm["icon_size"]) == (8, 4, 14)
         popover = popover_metrics()

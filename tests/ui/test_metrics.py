@@ -235,7 +235,7 @@ NOTIFICATION_EXTRA = {
     "group_left": 12,
     "group_right": 24,
     "desc_gap": 8,
-    "close_inset": 16,
+    "close_inset": 24,
     # Phase 2 ComponentToken：字号 / 字重 / 间距 / 圆角（Alias 派生）
     "item_gap": 16,
     "stack_gap": 8,
@@ -675,7 +675,7 @@ class TestScalarMetrics:
             "icon_gap": 8,
             "item_gap": 16,
             "stack_peek": 4,
-            "max_width": 600,
+            "max_width": 0,
             "edge_margin": 24,
             "border_radius": 8,
             "font_size": 14,

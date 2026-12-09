@@ -13,7 +13,6 @@ from ..enums import MessagePosition, MessageType
 from ..overlay.component import OverlayComponent
 from ._items import MessageItem
 from ._notice_motion import (
-    STACK_VISIBLE_COUNT,
     NoticeListHeight,
     NoticeMotion,
     NoticePose,
@@ -23,9 +22,9 @@ from ._shadow import paint_elevated_shadow
 from ._type_style import icon_for_type
 from .alert import _FeedbackCloseButton
 
-#: v6 Message 折叠堆叠的每层缩放衰减（antd v6 新增 stack 形态；
-#: Notification 沿用 antd 的 0.06，Message 按审计建议取近似 0.05）。
-MESSAGE_STACK_SCALE_STEP = 0.05
+#: v6 Message 折叠：单层扁平占位（不再用 3 层卡片 + scale 的 3D 堆叠）
+MESSAGE_STACK_SCALE_STEP = 0.0
+MESSAGE_STACK_VISIBLE_COUNT = 2
 
 
 class Message(OverlayComponent):
@@ -131,7 +130,7 @@ class Message(OverlayComponent):
             return height
         peek = float(resolve_component_tokens("Message")["stack_peek"])
         front_height = active[-1].msg_height
-        folded = min(len(active) - 1, STACK_VISIBLE_COUNT - 1)
+        folded = min(len(active) - 1, MESSAGE_STACK_VISIBLE_COUNT - 1)
         extent = front_height
         for index in range(1, folded + 1):
             extent = max(extent, peek * index + active[-1 - index].msg_height)
@@ -332,10 +331,11 @@ class Message(OverlayComponent):
         pad_y = float(tokens["padding_y"])
         gap = float(tokens["icon_gap"])
         self._edge_offset = float(tokens["top"])
-        max_message_width = max(
-            0.0,
-            min(constraints.max_width - float(tokens["edge_margin"]) * 2, float(tokens["max_width"])),
-        )
+        available_width = constraints.max_width - float(tokens["edge_margin"]) * 2
+        token_max_width = float(tokens["max_width"])
+        if token_max_width > 0.0:
+            available_width = min(available_width, token_max_width)
+        max_message_width = max(0.0, available_width)
         for item in self._items:
             parts = item.parts
             icon = parts["icon"]
@@ -405,7 +405,7 @@ class Message(OverlayComponent):
             fold = stack_fold_pose(
                 index,
                 collapsed=True,
-                visible_count=STACK_VISIBLE_COUNT,
+                visible_count=MESSAGE_STACK_VISIBLE_COUNT,
                 scale_step=MESSAGE_STACK_SCALE_STEP,
             )
             if index == 0:

@@ -1876,7 +1876,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "group_left": 12,
                 "group_right": 24,
                 "desc_gap": 8,
-                "close_inset": 16,
+                # antd close：top = padding 20，insetInlineEnd = padding 24
+                "close_inset": 24,
             }
         },
         "message": {medium: {"top": _MESSAGE_TOP}},
@@ -2235,7 +2236,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "icon_gap": theme.spacing_xs,
             "item_gap": theme.spacing_md,
             "stack_peek": theme.spacing_xxs,
-            "max_width": 600,
+            # 0 = 不设上限（antd Message width: max-content，仅受窗口边距约束）
+            "max_width": 0,
             "edge_margin": theme.spacing_lg,
             "border_radius": theme.border_radius_lg,
             "font_size": theme.font_size_base,

@@ -882,8 +882,10 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "bg": "bg_elevated",
         "title": "text",
         "text": "text_secondary",
-        "close": "text_placeholder",
-        "close_hover": "text_tertiary",
+        # antd close：colorIcon → hover colorTextHeading；hover 底 colorBgTextHover
+        "close": "text_tertiary",
+        "close_hover": "text",
+        "close_bg": "fill_secondary",
     },
     # antd 6.7.2 Steps 默认 `variant="filled"`（es/steps/style/status.js:190-239）：
     # - wait：bg = colorFillTertiary(4%)、border transparent、text = colorTextLabel；

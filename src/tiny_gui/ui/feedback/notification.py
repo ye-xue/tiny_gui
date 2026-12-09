@@ -606,6 +606,19 @@ class Notification(OverlayComponent):
         close_cx = geometry.width - close_inset
         close_cy = self._close_center_y(metrics)
         close_color = tokens["close_hover"] if close_hovered else tokens["close"]
+        if close_hovered and not self.disabled:
+            context.draw_rectangle(
+                Rect(
+                    close_cx - close_size / 2,
+                    close_cy - close_size / 2,
+                    close_size,
+                    close_size,
+                ),
+                fill_color=tokens["close_bg"],
+                border_color=None,
+                border_width=0,
+                radius=float(theme_manager.current_theme.border_radius_sm),
+            )
         s = close_size / 2 - 3
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)

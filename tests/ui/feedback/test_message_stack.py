@@ -19,8 +19,10 @@ from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Text, Window
-from tiny_gui.ui.feedback._notice_motion import STACK_VISIBLE_COUNT
-from tiny_gui.ui.feedback.message import MESSAGE_STACK_SCALE_STEP, Message
+from tiny_gui.ui.feedback.message import (
+    MESSAGE_STACK_VISIBLE_COUNT,
+    Message,
+)
 from tiny_gui.ui.motion import reset_motion_state, set_motion_tier
 
 _CONSTRAINTS = (800, 600)
@@ -94,20 +96,21 @@ class TestMessageStackPoses:
         assert front.motion.value.scale == 1.0
         assert front.motion.value.clip == 0.0
         assert front.motion.value.opacity == 1.0
-        # 非首条按 index 折叠：scale 约 1 - 0.05*n、clip 0.5、靠窗口方向让出边缘
-        assert first_fold.motion.value.scale == pytest.approx(1 - MESSAGE_STACK_SCALE_STEP)
+        # 非首条为单层扁平占位：不缩放、裁掉一半；第二条只剩状态（opacity 0）
+        assert first_fold.motion.value.scale == pytest.approx(1.0)
         assert first_fold.motion.value.clip == pytest.approx(0.5)
         assert first_fold.motion.value.opacity == 1.0
-        assert second_fold.motion.value.scale == pytest.approx(1 - 2 * MESSAGE_STACK_SCALE_STEP)
+        assert second_fold.motion.value.scale == pytest.approx(1.0)
+        assert second_fold.motion.value.opacity == 0.0
         assert second_fold.motion.value.y == pytest.approx(front.motion.value.y + 2 * peek)
         assert first_fold.motion.value.y == pytest.approx(front.motion.value.y + peek)
 
     def test_layers_beyond_visible_count_fold_away(self, headless_runner):
         win, runner, view = _make_window(headless_runner)
-        _open(win, STACK_VISIBLE_COUNT + 2)
+        _open(win, MESSAGE_STACK_VISIBLE_COUNT + 2)
         _advance(win, runner)
         items = view.items
-        hidden = items[: len(items) - STACK_VISIBLE_COUNT]
+        hidden = items[: len(items) - MESSAGE_STACK_VISIBLE_COUNT]
         assert len(hidden) == 2
         assert all(item.motion.value.opacity == 0.0 for item in hidden)
 
@@ -259,7 +262,7 @@ class TestMessageStackDegradation:
         for item in view.items:
             assert item.motion.value == item.motion.target
         # 折叠目标的 scale/clip/opacity 直接落位
-        assert view.items[-2].motion.value.scale == pytest.approx(1 - MESSAGE_STACK_SCALE_STEP)
+        assert view.items[-2].motion.value.scale == pytest.approx(1.0)
         assert view.items[-2].motion.value.clip == pytest.approx(0.5)
 
     def test_runtime_finish_all_completes_exit_cleanup(self, headless_runner):
