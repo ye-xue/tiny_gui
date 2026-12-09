@@ -68,8 +68,8 @@ class TestEffectiveColorDynamic:
     def test_tag_preset_uses_antd_map_tokens(self):
         tag = Tag(text="x", color="primary")
         colors = tag._get_colors()
-        # filled Tag：bg = colorPrimaryBg、border = colorPrimaryBorder、text = colorPrimary
-        assert colors["border"] == theme_manager.current_theme.primary_border
+        # antd filled Tag：bg = colorPrimaryBg、border = transparent、text = colorPrimary
+        assert colors["border"].a == 0
         assert colors["bg"] == theme_manager.current_theme.primary_bg
         assert colors["text"] == theme_manager.current_theme.primary
 
@@ -78,10 +78,11 @@ class TestEffectiveColorDynamic:
         assert cb.color is None
         assert cb.effective_color == theme_manager.current_theme.primary
 
-    def test_rate_default_is_warning(self):
+    def test_rate_default_is_yellow6(self):
         r = Rate()
-        assert r.effective_color == theme_manager.current_theme.warning
-        assert r.effective_void_color == theme_manager.current_theme.fill
+        # antd Rate starColor = yellow6；starBg = colorFillSecondary
+        assert r.effective_color == theme_manager.current_theme.yellow
+        assert r.effective_void_color == theme_manager.current_theme.fill_secondary
 
     def test_slider_effective_color_follows_theme(self):
         s = Slider()

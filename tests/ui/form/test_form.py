@@ -3,7 +3,9 @@
 import time
 
 from tiny_gui.platform.headless import HeadlessRunner
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
+    BoxConstraints,
     DatePicker,
     Form,
     FormItem,
@@ -398,3 +400,20 @@ class TestFormLayout:
             assert item._body.offset_y > 0
         finally:
             runner.teardown()
+
+    def test_label_colon_help_extra_and_label_height(self):
+        """antd FormItem：label 追加冒号；label 高度 controlHeight；help/extra 14/tertiary。"""
+        item = FormItem(name="a", label="标签", help="帮助", extra="说明", child=Input())
+        item.layout(BoxConstraints(0, 300, 0, 300))
+        theme = theme_manager.current_theme
+        assert item._label_text.text == "标签:"
+        assert item._help_text.font_size == 14
+        assert item._extra_text.font_size == 14
+        assert item._help_text.effective_color == theme.text_tertiary
+        assert item._extra_text.effective_color == theme.text_tertiary
+        label_box = item._root._children[0]
+        assert label_box.height == theme.height_default
+
+    def test_unlabeled_item_has_no_colon(self):
+        item = FormItem(name="a", child=Input())
+        assert item._label_text.text == ""

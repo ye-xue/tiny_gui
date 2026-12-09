@@ -75,15 +75,15 @@ class TestStarColorTransition:
         ctx = _render(rate)
         theme = theme_manager.current_theme
         first = _text_colors(ctx)[0]
-        assert first != theme.fill
-        assert first != theme.warning
+        assert first != theme.fill_secondary
+        assert first != theme.yellow
 
         for index in range(rate.count):
             rate._star_motions[index]._ctrl.on_animation_frame(AnimationFrame(0.0, 0.2))
         assert rate._star_motions[0].value == pytest.approx(1.0)
         colors = _text_colors(_render(rate))
-        assert colors[:3] == [theme.warning] * 3
-        assert colors[3:] == [theme.fill] * 2
+        assert colors[:3] == [theme.yellow] * 3
+        assert colors[3:] == [theme.fill_secondary] * 2
 
     def test_hover_registers_star_colors(self):
         rate, root = _make_rate(value=0)
@@ -100,7 +100,7 @@ class TestStarColorTransition:
         for motion in rate._star_motions:
             motion.snap_to(motion.target)
         theme = theme_manager.current_theme
-        assert _text_colors(_render(rate))[:3] == [theme.warning] * 3
+        assert _text_colors(_render(rate))[:3] == [theme.yellow] * 3
         rate._hovered_value = 5.0
         _render(rate)
         # 先让悬停色铺满（目标 1.0 完成），再移出观察淡出
@@ -120,12 +120,12 @@ class TestStarColorTransition:
         theme = theme_manager.current_theme
         ctx = _render(rate)
         assert _text_colors(ctx) == [
-            theme.warning,
-            theme.warning,
-            theme.fill,
-            theme.warning,
-            theme.fill,
-            theme.fill,
+            theme.yellow,
+            theme.yellow,
+            theme.fill_secondary,
+            theme.yellow,
+            theme.fill_secondary,
+            theme.fill_secondary,
         ]
         clips = _method_calls(ctx, "clip_rect")
         assert clips and clips[0]["w"] == pytest.approx(rate.effective_star_size / 2)
@@ -141,9 +141,9 @@ class TestStarColorTransition:
         ctx = _render(rate)
         calls = _method_calls(ctx, "draw_text")
         # 半星：先画 void 底，再画裁剪内的过渡色
-        assert calls[2]["color"] == theme.fill
-        assert calls[3]["color"] != theme.fill
-        assert calls[3]["color"] != theme.warning
+        assert calls[2]["color"] == theme.fill_secondary
+        assert calls[3]["color"] != theme.fill_secondary
+        assert calls[3]["color"] != theme.yellow
 
 
 class TestHoverScale:
@@ -208,7 +208,7 @@ class TestHoverScale:
         assert rate._hover_scale.value == pytest.approx(1.0)
         assert _method_calls(ctx, "scale")
         theme = theme_manager.current_theme
-        assert _text_colors(ctx)[:2] == [theme.warning, theme.warning]
+        assert _text_colors(ctx)[:2] == [theme.yellow, theme.yellow]
 
     def test_motion_off_snaps_and_does_not_register(self):
         rate, root = _make_rate(value=0)

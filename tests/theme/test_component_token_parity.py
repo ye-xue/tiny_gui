@@ -208,12 +208,15 @@ def _expected_tag_colors(
     *,
     custom: Optional[Color],
 ) -> Dict[str, Color]:
+    transparent = Color(0, 0, 0, 0)
     if custom is None and color in (None, "default"):
         if variant == "solid":
             return {"bg": theme.fill, "border": theme.fill, "text": theme.white}
         if variant == "outlined":
-            return {"bg": theme.bg_container, "border": theme.border, "text": theme.text}
-        return {"bg": theme.fill_tertiary, "border": theme.border_secondary, "text": theme.text}
+            # antd 中性 outlined：defaultBg(fill_tertiary) + colorBorder
+            return {"bg": theme.fill_tertiary, "border": theme.border, "text": theme.text}
+        # antd filled：边框透明（tagBorderlessBg = defaultBg）
+        return {"bg": theme.fill_tertiary, "border": transparent, "text": theme.text}
 
     if custom is not None:
         base = custom
@@ -233,8 +236,10 @@ def _expected_tag_colors(
     if variant == "solid":
         return {"bg": base, "border": base, "text": theme.white}
     if variant == "outlined":
-        return {"bg": theme.bg_container, "border": variants["border"], "text": base}
-    return {"bg": variants["bg"], "border": variants["border"], "text": base}
+        # 语义色 outlined：色板 1 档底 + X3 边框
+        return {"bg": variants["bg"], "border": variants["border"], "text": base}
+    # 语义色 filled：色板 1 档底 + 透明边框
+    return {"bg": variants["bg"], "border": transparent, "text": base}
 
 
 _TAG_COLORS = (None, "default", "primary", "danger", "success", "warning", "info")
@@ -287,15 +292,15 @@ def test_alert_color_parity(theme_name, ctype, use_custom):
 
 
 _CONTROL_COMMON_KEYS = ("height", "font_size", "padding_x", "padding_y")
-_CONTROL_EXTRA = {"icon_gap": 4, "addon_pad_x": 8, "resize_handle_size": 12}
+_CONTROL_EXTRA = {"icon_gap": 4, "resize_handle_size": 12}
 _SELECT_EXTRA = {
-    "option_padding_x": 10,
+    "option_padding_x": 12,
     "group_indent": 12,
     "chip_padding_x": 6,
     "chip_gap": 4,
     "chip_close_gap": 2,
     "clear_slot": 18,
-    "clear_icon_size": 14,
+    "clear_icon_size": 12,
     "icon_gap": 6,
     "empty_padding": 10,
     # Phase 1 ComponentToken：触发器控件圆角 6 / 面板浮层圆角 8
@@ -304,6 +309,9 @@ _SELECT_EXTRA = {
     "arrow_size": 12,
     "chip_radius": 4,
     "option_group_font_size": 12,
+    # antd `.ant-select-dropdown { padding: paddingXXS }` + item borderRadiusSM
+    "panel_padding": 4,
+    "option_border_radius": 4,
 }
 _PICKER_EXTRA = {
     "preset_gap": 2,
@@ -357,6 +365,7 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             "font_size": theme.font_size_sm,
             "padding_x": theme.control_padding_horizontal_sm,
             "padding_y": theme.spacing_xxs,
+            "addon_pad_x": 7,
             **_CONTROL_EXTRA,
         },
         DEFAULT: {
@@ -364,6 +373,7 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             "font_size": theme.font_size_base,
             "padding_x": theme.control_padding_horizontal,
             "padding_y": theme.spacing_xxs,
+            "addon_pad_x": 11,
             **_CONTROL_EXTRA,
         },
         LARGE: {
@@ -371,6 +381,7 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             "font_size": theme.font_size_lg,
             "padding_x": theme.control_padding_horizontal_lg,
             "padding_y": theme.spacing_xxs,
+            "addon_pad_x": 11,
             **_CONTROL_EXTRA,
         },
     }
@@ -390,9 +401,27 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
         },
         "select": {
             # antd Select 触发器水平内边距（paddingInline - lineWidth）：大档不覆盖 → 11
-            SMALL: {**_control_common(control, SMALL), "padding_x": 7, "item_height": 24, **_SELECT_EXTRA},
-            DEFAULT: {**_control_common(control, DEFAULT), "padding_x": 11, "item_height": 32, **_SELECT_EXTRA},
-            LARGE: {**_control_common(control, LARGE), "padding_x": 11, "item_height": 40, **_SELECT_EXTRA},
+            SMALL: {
+                **_control_common(control, SMALL),
+                "padding_x": 7,
+                "item_height": 24,
+                "chip_height": 16,
+                **_SELECT_EXTRA,
+            },
+            DEFAULT: {
+                **_control_common(control, DEFAULT),
+                "padding_x": 11,
+                "item_height": 32,
+                "chip_height": 24,
+                **_SELECT_EXTRA,
+            },
+            LARGE: {
+                **_control_common(control, LARGE),
+                "padding_x": 11,
+                "item_height": 40,
+                "chip_height": 32,
+                **_SELECT_EXTRA,
+            },
         },
         "picker": {
             SMALL: {
@@ -528,8 +557,8 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
         },
         "rate": {
             SMALL: {
-                "star_size": 16,
-                "gap": 4,
+                "star_size": 15,
+                "gap": 8,
                 "border_radius": theme.border_radius_sm,
                 "border_width": theme.line_width,
             },
@@ -540,8 +569,8 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
                 "border_width": theme.line_width,
             },
             LARGE: {
-                "star_size": 24,
-                "gap": 12,
+                "star_size": 25,
+                "gap": 8,
                 "border_radius": theme.border_radius_sm,
                 "border_width": theme.line_width,
             },

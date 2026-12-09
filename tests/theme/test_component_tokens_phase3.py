@@ -715,12 +715,12 @@ def test_phase3_compact_font_tokens_follow_theme(theme_scope):
     normal = theme_manager.current_theme
     # antd Tooltip 字号继承 fontSize(14)
     assert resolve_component_tokens("Tooltip")["font_size"] == normal.font_size_base
-    assert resolve_component_tokens("Empty")["description_font_size"] == normal.font_size_lg
+    assert resolve_component_tokens("Empty")["description_font_size"] == normal.font_size_base
 
     theme_scope(compact=True)
     compact = theme_manager.current_theme
     assert resolve_component_tokens("Tooltip")["font_size"] == compact.font_size_base
-    assert resolve_component_tokens("Empty")["description_font_size"] == compact.font_size_lg
+    assert resolve_component_tokens("Empty")["description_font_size"] == compact.font_size_base
 
 
 def test_live_component_reads_latest_tokens(theme_scope):

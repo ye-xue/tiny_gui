@@ -1088,7 +1088,7 @@ class TestComponentMetrics:
         # B4 死 key 接通：arrow_size 原 30 从未被读取；接通时取 Carousel 现值 24（零视觉）
         assert carousel_metrics()["arrow_size"] == 24
         assert carousel_metrics()["dot_size_active"] == 10
-        assert empty_metrics()["icon_size"] == 48
+        assert empty_metrics()["icon_size"] == 100
         assert collapse_metrics()["arrow_size"] == 12
         assert loading_metrics()["spinner_size"] == 24
 
@@ -1459,7 +1459,7 @@ class TestFinalSweep:
         assert upload_metrics()["drop_height"] == 84
         # P2：Console 水平内边距迁到 4px 网格（6 → 8）
         assert console_metrics()["padding_x"] == 8
-        assert button_metrics()["icon_gap"] == 4
+        assert button_metrics()["icon_gap"] == 8
 
 # ==================== P2：最后一批 ====================
 

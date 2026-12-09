@@ -193,8 +193,9 @@ class _MultiValueView(Component):
         limit = len(labels) if max_count is None else max(0, min(max_count, len(labels)))
         footer = len(labels) > limit
         available = self.width
-        chip_h = max(16.0, min(24.0, self.height - 10.0))
-        chip_gap = self._chip_metrics()["chip_gap"]
+        chip_metrics = self._chip_metrics()
+        chip_h = min(float(chip_metrics["chip_height"]), self.height)
+        chip_gap = chip_metrics["chip_gap"]
         y = (self.height - chip_h) / 2
         x = 0.0
         for index, label in enumerate(labels[:limit]):
@@ -393,13 +394,18 @@ class _OptionRow(Container):
 
     def render(self, context: IGraphicsContext):
         progress = self._motion.value
+        radius = float(self.effective_border_radius)
         if self._base_bg is not None:
             context.draw_rectangle(
-                Rect(0, 0, self.width, self.height), fill_color=self._base_bg
+                Rect(0, 0, self.width, self.height),
+                fill_color=self._base_bg,
+                radius=radius,
             )
         elif progress > 0.0:
             color = lerp_color(self._surface_color, self._hover_color, progress)
-            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=color)
+            context.draw_rectangle(
+                Rect(0, 0, self.width, self.height), fill_color=color, radius=radius
+            )
         for child in self._children:
             child.paint(context)
 
@@ -569,6 +575,7 @@ class _SelectOverlay(AnchoredPanel):
                     # 铺满面板宽度（hover/选中背景整行），文本居中由内部 Align 负责
                     child=row_child,
                     height=item_height,
+                    border_radius=int(option_metrics["option_border_radius"]),
                     base_bg=self._option_base_bg(opt),
                     surface_color=tokens["dropdown_bg"],
                     hover_color=tokens["option_hover_bg"],
@@ -623,9 +630,11 @@ class _SelectOverlay(AnchoredPanel):
             ),
             # antd 语义：浮层用 colorBgElevated；表面圆角 / 阴影按「表面 8 + secondary 成组」
             # 统一（GUIDE_design §2.4，2026-12-01 视觉决策 ⑤/⑨）——描边不再承担抬升语义。
+            # antd `.ant-select-dropdown { padding: paddingXXS }` = 4。
             color=tokens["dropdown_bg"],
             border_width=0,
             border_radius=int(tokens["panel_border_radius"]),
+            padding=int(option_metrics["panel_padding"]),
             alignment="top_left",
         )
         if old_panel is not None and old_panel in self._children:
@@ -1684,18 +1693,20 @@ class Select(ThemeListenerMixin):
 
     def _get_dropdown_height(self) -> float:
         filter_h = self._get_filter_height()
+        # antd `.ant-select-dropdown { padding: paddingXXS }`：上下各 4px
+        panel_pad = 2.0 * float(select_metrics(self._size)["panel_padding"])
         if self.loading:
             # 加载态优先于空态 / 无匹配：面板保持稳定高度，避免 spinner 跳动
-            return filter_h + self._get_empty_state_height()
+            return panel_pad + filter_h + self._get_empty_state_height()
         visible_options = self._get_visible_options()
         if not visible_options:
             if self._show_search and self._filter_text:
                 # 搜索有词但无匹配：保留「无匹配结果」单行（不显示空态）
-                return filter_h + float(self.effective_item_height)
+                return panel_pad + filter_h + float(self.effective_item_height)
             # 无任何选项：空态面板必须有非 0 高度（F-SEL-01：此前为 0 高）
-            return filter_h + self._get_empty_state_height()
+            return panel_pad + filter_h + self._get_empty_state_height()
         visible = min(len(visible_options), self.max_visible_items)
-        return filter_h + visible * self.effective_item_height
+        return panel_pad + filter_h + visible * self.effective_item_height
 
     def _ensure_overlay(self) -> "_SelectOverlay":
         overlay = self._overlay
@@ -1744,11 +1755,12 @@ class Select(ThemeListenerMixin):
             return (tokens["selector_bg"] if self.enabled else disabled_bg), t.warning
         if not self.enabled:
             return disabled_bg, tokens["disabled_border"]
-        # 焦点与悬停 / 展开同用主色边框（antd focus-visible：1px primary 边框；
-        # 焦点环本身由 render 绘制外扩光晕，不覆盖此边框语义）
-        active = self._is_focused() or self._hovered or self._dropdown_open
-        if active:
+        # antd Select：hover = colorPrimaryHover，focus / 展开 = colorPrimary
+        # （focus-visible 焦点环本身由 render 绘制外扩光晕，不覆盖此边框语义）
+        if self._is_focused() or self._dropdown_open:
             border = self.effective_color if self.color is not None else tokens["selector_border_active"]
+        elif self._hovered:
+            border = self.effective_color if self.color is not None else tokens["selector_border_hover"]
         else:
             border = tokens["selector_border"]
         return tokens["selector_bg"], border

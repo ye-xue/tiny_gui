@@ -1,7 +1,9 @@
 """Input addonBefore / addonAfter 测试。"""
 
 from tiny_gui.platform.headless import HeadlessRunner
-from tiny_gui.ui import Input, Text, Window
+from tiny_gui.theme import theme_manager
+from tiny_gui.ui import BoxConstraints, Input, Text, Window
+from tiny_gui.ui._metrics import input_tokens
 
 
 def _mount(child, width=500, height=140):
@@ -88,6 +90,21 @@ class TestInputAddons:
             pass
         else:  # pragma: no cover
             raise AssertionError("非法 addon 类型应抛 TypeError")
+
+    def test_addon_geometry_and_colors_follow_antd_tokens(self):
+        """antd Input addon：paddingInline 11、addonBg = colorFillAlter(quaternary)。"""
+        inp = Input(value="x", addon_before="https://")
+        tokens = input_tokens(inp.size)
+        assert inp._addon_pad_x == 11
+        assert tokens["addon_bg"] == theme_manager.current_theme.fill_quaternary
+
+    def test_clear_icon_size_and_color(self):
+        """antd allowClear：fontSizeIcon(12) + colorTextQuaternary。"""
+        inp = Input(value="abc", allow_clear=True)
+        inp.layout(BoxConstraints.tight(300, 32))
+        assert inp._clear_btn_rect() is not None
+        assert inp._clear_btn_rect()[2] == 12
+        assert input_tokens(inp.size)["clear_icon"] == theme_manager.current_theme.text_quaternary
 
     def test_addon_cleared(self):
         inp = Input(value="x", addon_before="A")

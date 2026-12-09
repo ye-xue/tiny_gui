@@ -153,7 +153,7 @@ class TestCompactMetrics:
             "padding_x": 12,
             "padding_y": 4,
             "icon_gap": 4,
-            "addon_pad_x": 8,
+            "addon_pad_x": 11,
             "resize_handle_size": 12,
         }
         assert control_metrics(ComponentSize.SMALL)["height"] == 21

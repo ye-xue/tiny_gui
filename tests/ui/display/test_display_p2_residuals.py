@@ -405,7 +405,7 @@ class TestTagAffordance:
         ctx = _render(tag)
         rects = _calls(ctx, "draw_rectangle")
         assert any(
-            rect["fill"] == theme.fill_quaternary and rect["border"] == theme.border_disabled
+            rect["fill"] == theme.fill_tertiary and rect["border"].a == 0
             for rect in rects
         )
         assert _calls(ctx, "draw_text")[-1]["color"] == theme.text_disabled

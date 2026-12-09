@@ -418,21 +418,23 @@ def _open_select(headless_runner, **kwargs) -> Select:
 class TestSelectMetrics:
     def test_defaults_lock_option_and_chip_geometry(self, headless_runner):
         metrics = select_metrics(ComponentSize.MEDIUM)
-        assert (metrics["option_padding_x"], metrics["group_indent"]) == (10, 12)
+        assert (metrics["option_padding_x"], metrics["group_indent"]) == (12, 12)
         assert (metrics["chip_padding_x"], metrics["chip_gap"], metrics["chip_close_gap"]) == (6, 4, 2)
-        assert (metrics["clear_slot"], metrics["clear_icon_size"], metrics["icon_gap"]) == (18, 14, 6)
+        assert (metrics["clear_slot"], metrics["clear_icon_size"], metrics["icon_gap"]) == (18, 12, 6)
         assert metrics["empty_padding"] == 10
+        assert metrics["panel_padding"] == 4
+        assert metrics["option_border_radius"] == 4
 
         select = _open_select(headless_runner)
         overlay = select._overlay
         pads = [row.padding for row in overlay._option_rows]
-        assert (10, 0, 10, 0) in pads
-        assert (22, 0, 10, 0) in pads
+        assert (12, 0, 12, 0) in pads
+        assert (24, 0, 12, 0) in pads
 
         select = _open_select(headless_runner, mode="multiple", value=["a"], allow_clear=True)
         assert select._multi_view is not None
         assert select._multi_view._chip_fixed_width() == 6 * 2 + 10 + 2
-        assert select._clear_icon_rect()[2] == 14.0
+        assert select._clear_icon_rect()[2] == 12.0
 
         select = _open_select(headless_runner, show_search=True)
         select._filter_text = "zzz"
@@ -729,7 +731,7 @@ class TestCheckboxRadioSwitchSliderLabelGap:
 class TestInputSegmentedTreeSelectInputNumberMetrics:
     def test_defaults_lock_internal_gaps(self):
         metrics = control_metrics(ComponentSize.MEDIUM, component="Input")
-        assert (metrics["icon_gap"], metrics["addon_pad_x"], metrics["resize_handle_size"]) == (4, 8, 12)
+        assert (metrics["icon_gap"], metrics["addon_pad_x"], metrics["resize_handle_size"]) == (4, 11, 12)
         assert input_number_metrics()["stepper_width"] == 22
         assert segmented_metrics(ComponentSize.MEDIUM)["item_gap"] == 4
         tree_select = tree_select_metrics()
@@ -739,7 +741,7 @@ class TestInputSegmentedTreeSelectInputNumberMetrics:
         inp = Input(value="secret", type=InputType.PASSWORD, allow_clear=True, visibility_toggle=True, show_count=True)
         inp.layout(BoxConstraints.tight(320.0, 32.0))
         assert inp._control_gap == 4
-        assert inp._addon_pad_x == 8
+        assert inp._addon_pad_x == 11
         assert inp._resize_handle_size == 12
 
         number = InputNumber(value=1)

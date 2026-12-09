@@ -493,7 +493,13 @@ class Switch(FocusableMixin, Component):
 
         # loading：拇指内复用 Spin（非自绘旋转几何）；位置已在 layout 阶段定位
         if self._loading and self._loading_icon is not None:
-            self._loading_icon.color = tokens["loading_icon"]  # type: ignore[attr-defined]
+            # antd：关闭态 rgba(0,0,0,opacityLoading)，开启态 switchColor(primary)
+            loading_color = (
+                self.effective_active_color
+                if self.checked
+                else theme.black.with_alpha(int(round(255 * theme.opacity_loading)))
+            )
+            self._loading_icon.color = loading_color  # type: ignore[attr-defined]
             self._loading_icon.paint(context)
 
         inner_text = self.checked_children if self.checked else self.un_checked_children

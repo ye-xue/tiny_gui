@@ -92,7 +92,8 @@ class TestSelectEmptyState:
         assert "A" in texts
         assert EMPTY_TEXT not in texts
         assert select._overlay._options_list.empty is None
-        assert select._get_dropdown_height() == 2 * select.effective_item_height
+        panel_pad = select_metrics(select.size)["panel_padding"]
+        assert select._get_dropdown_height() == 2 * select.effective_item_height + panel_pad * 2
 
     def test_custom_empty_view(self, headless_runner):
         select = Select(empty=Empty(description="没有可选值"))
@@ -114,7 +115,10 @@ class TestSelectEmptyState:
         assert NO_MATCH_TEXT in texts
         assert EMPTY_TEXT not in texts
         assert select._overlay._options_list.empty is None
-        assert select._get_dropdown_height() == select._get_filter_height() + select.effective_item_height
+        panel_pad = select_metrics(select.size)["panel_padding"]
+        assert select._get_dropdown_height() == (
+            select._get_filter_height() + select.effective_item_height + panel_pad * 2
+        )
 
     def test_show_empty_false_renders_no_empty_text(self, headless_runner):
         select = Select(show_empty=False)

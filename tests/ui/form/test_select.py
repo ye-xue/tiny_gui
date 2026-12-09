@@ -15,7 +15,7 @@ from tiny_gui.ui import (
     SizedBox,
     Window,
 )
-from tiny_gui.ui._metrics import select_tokens
+from tiny_gui.ui._metrics import select_metrics, select_tokens
 from tiny_gui.ui.form.select import SelectOption
 
 
@@ -147,7 +147,10 @@ class TestSelectScroll:
         assert len(list_view.children) == 21  # 20 行 + scrollbar
         # 视口仍为 max_visible_items 行，超出部分滚动可达
         assert list_view.height == select.max_visible_items * select.effective_item_height
-        assert select._get_dropdown_height() == select.max_visible_items * select.effective_item_height
+        panel_pad = select_metrics(select.size)["panel_padding"]
+        assert select._get_dropdown_height() == (
+            select.max_visible_items * select.effective_item_height + panel_pad * 2
+        )
         assert list_view.max_scroll == (20 - select.max_visible_items) * select.effective_item_height
         # 常驻滚动条滑块可见
         assert list_view.scrollbar is not None
@@ -157,7 +160,8 @@ class TestSelectScroll:
         select, _ = self._open_select(headless_runner, max_visible_items=3)
         assert select.max_visible_items == 3
         assert select._overlay._options_list.height == 3 * select.effective_item_height
-        assert select._get_dropdown_height() == 3 * select.effective_item_height
+        panel_pad = select_metrics(select.size)["panel_padding"]
+        assert select._get_dropdown_height() == 3 * select.effective_item_height + panel_pad * 2
 
     def test_get_option_at_accounts_for_scroll(self, headless_runner):
         select, runner = self._open_select(headless_runner)
@@ -363,8 +367,9 @@ class TestSelectFilterInput:
         panel = overlay._dropdown_panel
         _, panel_y = panel.get_absolute_position()
         _, lv_y = overlay._options_list.get_absolute_position()
-        assert lv_y == panel_y + select._get_filter_height()
-        assert inp.get_absolute_position()[1] == panel_y
+        panel_pad = select_metrics(select.size)["panel_padding"]
+        assert lv_y == panel_y + panel_pad + select._get_filter_height()
+        assert inp.get_absolute_position()[1] == panel_y + panel_pad
 
         runner.click(int(inp.x) + 5, int(inp.y) + 5)
         assert select.dropdown_open is True
@@ -612,14 +617,15 @@ class TestSelectTriggerTheme:
             theme_manager.set_theme(original)
             s.unmount()
 
-    def test_hover_border_is_primary(self):
+    def test_hover_border_is_primary_hover(self):
         from tiny_gui.theme import theme_manager
 
         s = Select(options=_opts('A'))
         assert s._trigger.border_color == theme_manager.current_theme.border
         s._hovered = True
         s._rebuild_trigger()
-        assert s._trigger.border_color == theme_manager.current_theme.primary
+        # antd Select hoverBorderColor = colorPrimaryHover（focus 才是 primary）
+        assert s._trigger.border_color == theme_manager.current_theme.primary_hover
 
     def test_hover_syncs_in_place_without_rebuilding_trigger(self):
         """悬停只同步颜色/文本，不重建 trigger 整棵子树"""
@@ -632,7 +638,7 @@ class TestSelectTriggerTheme:
         s._handle_mouse_enter(None)
         assert s._trigger is trigger_before
         assert s._trigger_text is text_before
-        assert s._trigger.border_color == theme_manager.current_theme.primary
+        assert s._trigger.border_color == theme_manager.current_theme.primary_hover
 
         s._handle_mouse_leave(None)
         assert s._trigger is trigger_before
@@ -693,15 +699,18 @@ class TestSelectAnchoredOverlay:
 
         overlay = select._overlay
         panel = overlay._dropdown_panel
+        panel_pad = select_metrics(select.size)["panel_padding"]
+        content_width = panel.width - panel_pad * 2
         assert overlay._option_rows
         for row in overlay._option_rows:
-            assert row.width == panel.width
+            assert row.width == content_width
 
         theme = theme_manager.current_theme
-        # 选中行背景覆盖整行（宽度 = 面板宽度）；背景色由 ``_OptionRow.render``
+        # 选中行背景覆盖整行（宽度 = 面板内容宽度）；背景色由 ``_OptionRow.render``
         # 按插值绘制，静态底色保存在 ``_base_bg``（hover 过渡改造，批次 1-C）
         selected_row = overlay._option_rows[0]
         assert selected_row._base_bg == theme.primary_bg
+        assert selected_row.effective_border_radius == select_metrics(select.size)["option_border_radius"]
 
         # hover 行背景同样覆盖整行；颜色过渡（lerp_color）由行内 MotionValue 驱动
         select._hovered_index = 1
@@ -711,7 +720,7 @@ class TestSelectAnchoredOverlay:
         assert win is not None
         _settle_panel(win, runner)
         assert hovered_row.hover_progress == 1.0
-        assert hovered_row.width == panel.width
+        assert hovered_row.width == content_width
         # 稳定帧重绘：hover 行背景已插值到 fill_tertiary
         runner.pump_frame()
         fills = [c["fill"] for c in runner.context.calls if c["method"] == "draw_rectangle"]
@@ -745,7 +754,8 @@ class TestSelectAnchoredOverlay:
         assert panel.height == 120 - 8
         assert 4 <= py <= 120 - 8 - panel.height + 4
         assert py + panel.height <= 120 - 4
-        assert select._overlay._options_list.height == panel.height
+        panel_pad = select_metrics(select.size)["panel_padding"]
+        assert select._overlay._options_list.height == panel.height - panel_pad * 2
 
     def test_flip_above_when_no_space_below(self, headless_runner):
         select = Select(options=self._options())

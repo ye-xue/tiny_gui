@@ -43,7 +43,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     "input_number": ("stepper_width",),
     # Input 专属几何（control 提供高度 / 字号 / 内边距；这里是组件语义 key）
-    "input": ("border_radius", "ring_spread", "ring_alpha"),
+    "input": ("border_radius", "ring_spread", "ring_alpha", "clear_icon_size"),
     "text": ("font_size",),
     "tag": ("height", "font_size", "padding_x", "padding_y", "close_size"),
     "alert": ("padding_v", "padding_h"),
@@ -58,12 +58,16 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "chip_padding_x",
         "chip_gap",
         "chip_close_gap",
+        "chip_height",
         "clear_slot",
         "clear_icon_size",
         "icon_gap",
         "empty_padding",
         "border_radius",
         "panel_border_radius",
+        # antd ``.ant-select-dropdown { padding: paddingXXS }`` + 选项行 ``borderRadiusSM``
+        "panel_padding",
+        "option_border_radius",
         "arrow_size",
         "chip_radius",
         "option_group_font_size",
@@ -530,7 +534,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     # Phase 2.4：补齐此前无组件级 schema 的公开组件
     "form": ("spacing", "padding", "label_width"),
-    "form_item": ("label_gap", "body_gap", "help_gap", "horizontal_gap"),
+    "form_item": ("label_gap", "body_gap", "help_gap", "horizontal_gap", "label_height", "help_font_size"),
     "form_list": ("spacing",),
     "image": ("border_width",),
     "preview_group": (
@@ -724,6 +728,13 @@ _COMPONENT_CONTROL_PADDING_X: Dict[str, Dict[ComponentSize, int]] = {
     "Select": {_SMALL: 7, _MEDIUM: 11, _LARGE: 11},
 }
 
+# 控件字号的组件特化（antd ComponentToken）。
+# - Button：``contentFontSizeSM ?? fontSize``（antd 未覆盖 ``contentFontSizeSM``，
+#   故小档字号继承 ``fontSize(14)``，并非 ``fontSizeSM(12)``）；中大档同 control。
+_COMPONENT_CONTROL_FONT_SIZE: Dict[str, Dict[ComponentSize, int]] = {
+    "Button": {_SMALL: 14},
+}
+
 _CHECKBOX_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
 _RADIO_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
 #: antd Switch（``es/switch/style/index.ts`` ``prepareComponentToken``）：
@@ -741,9 +752,11 @@ SWITCH_HANDLE_STRETCH = 0.3#: antd Slider：railSize 固定 4、dotSize 8（均�
 _SLIDER_RAIL_SIZE = 4
 _SLIDER_DOT_SIZE = 8
 _RATE_SIZE = {
-    _SMALL: {"star": 16, "gap": 4},
+    # antd Rate：starSize = controlHeight * 0.625（SM 24→15 / MD 32→20 / LG 40→25）；
+    # 星间距固定 marginXS = 8（与档位无关）。
+    _SMALL: {"star": 15, "gap": 8},
     _MEDIUM: {"star": 20, "gap": 8},
-    _LARGE: {"star": 24, "gap": 12},
+    _LARGE: {"star": 25, "gap": 8},
 }
 _PROGRESS_SIZE = {
     # antd：环形 small = 60 / 默认 = 120（es/progress/utils.js getSize）
@@ -980,7 +993,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "padding_x": theme.control_padding_horizontal_sm,
             "padding_y": theme.control_padding_vertical,
             "icon_gap": 4,
-            "addon_pad_x": 8,
+            # antd Input group addon paddingInline：
+            # small = controlPaddingHorizontalSM(8) - lineWidth = 7，
+            # 默认 / large = paddingSM(12) - lineWidth = 11。
+            "addon_pad_x": 7,
             "resize_handle_size": 12,
         },
         medium: {
@@ -989,7 +1005,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "padding_x": theme.control_padding_horizontal,
             "padding_y": theme.control_padding_vertical,
             "icon_gap": 4,
-            "addon_pad_x": 8,
+            "addon_pad_x": 11,
             "resize_handle_size": 12,
         },
         large: {
@@ -998,7 +1014,7 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "padding_x": theme.control_padding_horizontal_lg,
             "padding_y": theme.control_padding_vertical,
             "icon_gap": 4,
-            "addon_pad_x": 8,
+            "addon_pad_x": 11,
             "resize_handle_size": 12,
         },
     }
@@ -1034,16 +1050,20 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # antd activeShadow：0 0 0 2px rgba(color, 0.1)
                 "ring_spread": 2,
                 "ring_alpha": 26,
+                # antd allowClear = fontSizeIcon(12)
+                "clear_icon_size": theme.font_size_sm,
             },
             medium: {
                 "border_radius": theme.border_radius,
                 "ring_spread": 2,
                 "ring_alpha": 26,
+                "clear_icon_size": theme.font_size_sm,
             },
             large: {
                 "border_radius": theme.border_radius_lg,
                 "ring_spread": 2,
                 "ring_alpha": 26,
+                "clear_icon_size": theme.font_size_sm,
             },
         },
         "input_number": {medium: {"stepper_width": 22}},
@@ -1197,43 +1217,58 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 **_control_common(small),
                 "padding_x": _COMPONENT_CONTROL_PADDING_X["Select"][small],
                 "item_height": _OPTION_HEIGHT[small],
-                "option_padding_x": 10,
+                # antd ``optionPadding: "... controlPaddingHorizontal(12)px"``
+                "option_padding_x": 12,
                 "group_indent": 12,
                 "chip_padding_x": 6,
                 "chip_gap": 4,
                 "chip_close_gap": 2,
+                # antd ``multipleItemHeightSM = min(CH_SM - 2*paddingXXS, CH_SM - 2*lineWidth)``
+                "chip_height": 16,
                 "clear_slot": 18,
-                "clear_icon_size": 14,
+                # antd clear 图标 = ``fontSizeIcon``（12）、色 = ``colorTextQuaternary``
+                "clear_icon_size": 12,
                 "icon_gap": 6,
                 "empty_padding": 10,
+                # antd ``.ant-select-dropdown { padding: paddingXXS }``
+                "panel_padding": 4,
+                # antd ``.ant-select-item { borderRadius: borderRadiusSM }``
+                "option_border_radius": theme.border_radius_sm,
             },
             medium: {
                 **_control_common(medium),
                 "padding_x": _COMPONENT_CONTROL_PADDING_X["Select"][medium],
                 "item_height": _OPTION_HEIGHT[medium],
-                "option_padding_x": 10,
+                "option_padding_x": 12,
                 "group_indent": 12,
                 "chip_padding_x": 6,
                 "chip_gap": 4,
                 "chip_close_gap": 2,
+                "chip_height": 24,
                 "clear_slot": 18,
-                "clear_icon_size": 14,
+                "clear_icon_size": 12,
                 "icon_gap": 6,
                 "empty_padding": 10,
+                "panel_padding": 4,
+                "option_border_radius": theme.border_radius_sm,
             },
             large: {
                 **_control_common(large),
                 "padding_x": _COMPONENT_CONTROL_PADDING_X["Select"][large],
                 "item_height": _OPTION_HEIGHT[large],
-                "option_padding_x": 10,
+                "option_padding_x": 12,
                 "group_indent": 12,
                 "chip_padding_x": 6,
                 "chip_gap": 4,
                 "chip_close_gap": 2,
+                # antd ``multipleItemHeightLG = min(CH_LG - 2*paddingXXS, CH_LG - 2*lineWidth)``
+                "chip_height": 32,
                 "clear_slot": 18,
-                "clear_icon_size": 14,
+                "clear_icon_size": 12,
                 "icon_gap": 6,
                 "empty_padding": 10,
+                "panel_padding": 4,
+                "option_border_radius": theme.border_radius_sm,
             },
         },
         "picker": {
@@ -1655,10 +1690,13 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "grid_view": {medium: {"spacing": 12, "run_spacing": 12}},
         "empty": {
             medium: {
-                "icon_size": 48,
-                "padding": theme.spacing_md,
+                # antd emptyImgHeight = controlHeightLG(40) × 2.5 = 100；
+                # 描述字号 = fontSize(14)，颜色 colorTextDescription(text_tertiary)；
+                # 外层仅 marginInline = marginXS(8)，无四边大内边距。
+                "icon_size": 100,
+                "padding": theme.spacing_xs,
                 "gap": theme.spacing_xs,
-                "description_font_size": theme.font_size_lg,
+                "description_font_size": theme.font_size_base,
                 "details_font_size": theme.font_size_sm,
                 "border_width": theme.line_width,
                 "graphic_radius": theme.border_radius_sm,
@@ -1694,12 +1732,30 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             }
         },
         "button": {
+            # antd ``es/button/style/index.js``：
+            # - ``iconGap: marginXS(8)``（prepareComponentToken）；
+            # - 圆角按档位：默认 ``borderRadius(6)`` / ``-sm borderRadiusSM(4)`` /
+            #   ``-lg borderRadiusLG(8)``；
+            # - ``contentFontSizeSM = contentFontSizeSM ?? fontSize``（antd 默认
+            #   未覆盖 contentFontSizeSM，即小档字号继承 14 而非 fontSizeSM 12）。
+            small: {
+                "icon_gap": theme.spacing_xs,
+                "loading_gap": 6,
+                "loading_icon_size": 12,
+                "border_radius": theme.border_radius_sm,
+            },
             medium: {
-                "icon_gap": 4,
+                "icon_gap": theme.spacing_xs,
                 "loading_gap": 6,
                 "loading_icon_size": 12,
                 "border_radius": theme.border_radius,
-            }
+            },
+            large: {
+                "icon_gap": theme.spacing_xs,
+                "loading_gap": 6,
+                "loading_icon_size": 12,
+                "border_radius": theme.border_radius_lg,
+            },
         },
         "collapse": {
             medium: {
@@ -2287,6 +2343,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "body_gap": theme.spacing_xxs,
             "help_gap": theme.spacing_xs,
             "horizontal_gap": theme.spacing_sm,
+            # antd：label > label height = controlHeight(32)；
+            # help / extra 字号 = fontSize(14)、色 = colorTextDescription(text_tertiary)
+            "label_height": theme.height_default,
+            "help_font_size": theme.font_size_base,
         },
         "form_list": {"spacing": theme.spacing_xxs},
         "image": {"border_width": theme.line_width},
@@ -2376,8 +2436,15 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "line_height": theme.line_height_sm,
         }
     }
-    # Empty：图标随 compact 收缩（48 → 40，保持 4px 网格），容器内边距 16 → 12
-    tables["empty"] = {medium: {**tables["empty"][medium], "icon_size": 40, "padding": 12}}
+    # Empty：图标随 compact 收缩（antd compact controlHeightLG 35 × 2.5 ≈ 88；
+    # 外层 marginInline 同步按 sizeXS 收紧到 4）
+    tables["empty"] = {
+        medium: {
+            **tables["empty"][medium],
+            "icon_size": int(round(theme.height_large * 2.5)),
+            "padding": theme.spacing_xs // 2,
+        }
+    }
     # 展示组件 compact 补档（F-DA-28）：Avatar / Card / Progress / Badge / Divider。
     # 收缩值保持 2px / 4px 网格；非 compact 基线零变化。
     # Avatar：三档尺寸 24/32/40 → 20/28/36（-4，下限 20）；字号继续随主题字号阶梯派生。
@@ -2819,22 +2886,33 @@ def _apply_overrides(table: _Metrics, schema_name: str, component: str, theme: T
 
 
 def _with_component_control_padding(name: str, component: str, table: _Metrics) -> _Metrics:
-    """控件水平内边距的组件特化（antd ComponentToken，见模块常量注释）。
+    """控件水平内边距 / 字号的组件特化（antd ComponentToken，见模块常量注释）。
 
     只作用于 ``control`` schema；未登记的组件返回原表（零开销）。特化结果按
     「表对象 identity + 组件名」缓存：``control`` 表随主题缓存在 ``_metrics_cache``，
     因此 id 稳定且不会被复用，不必每次读取都复制字典。
     """
-    padding = _COMPONENT_CONTROL_PADDING_X.get(component) if name == "control" else None
-    if not padding:
+    if name != "control":
+        return table
+    padding = _COMPONENT_CONTROL_PADDING_X.get(component)
+    font_size = _COMPONENT_CONTROL_FONT_SIZE.get(component)
+    if not padding and not font_size:
         return table
     cache_key = (id(table), component)
     cached = _component_control_cache.get(cache_key)
     if cached is not None and cached[0] is table:
         return cached[1]
+
+    def _specialize(size: ComponentSize, row: Dict[str, int]) -> Dict[str, int]:
+        row = dict(row)
+        if padding and size in padding:
+            row["padding_x"] = padding[size]
+        if font_size and size in font_size:
+            row["font_size"] = font_size[size]
+        return row
+
     specialized: _Metrics = {
-        size: ({**row, "padding_x": padding[size]} if size in padding else row)
-        for size, row in table.items()
+        size: _specialize(size, row) for size, row in table.items()
     }
     _component_control_cache[cache_key] = (table, specialized)
     return specialized
@@ -2874,9 +2952,13 @@ def build_component_tokens(
         if row:
             row = dict(row)
             if schema_name == "control":
+                # 与 ``_table`` 的组件特化保持同一来源（padding_x / font_size）
                 padding_x = _COMPONENT_CONTROL_PADDING_X.get(component, {}).get(size)
                 if padding_x is not None:
                     row["padding_x"] = padding_x
+                font_size = _COMPONENT_CONTROL_FONT_SIZE.get(component, {}).get(size)
+                if font_size is not None:
+                    row["font_size"] = font_size
             tokens.update(row)
     from ._component_tokens import prepare_component_colors
 
@@ -3234,10 +3316,10 @@ def console_metrics() -> Dict[str, int]:
     return _table("console", "Console")[_MEDIUM]
 
 
-def button_metrics() -> Dict[str, int]:
-    """Button 默认：图标 / loading 间距、loading 图标尺寸与圆角（无 size 档位；
-    Phase 1 起 ``border_radius`` 由 ``theme.border_radius`` 派生）。"""
-    return _table("button", "Button")[_MEDIUM]
+def button_metrics(size: ComponentSize = _MEDIUM) -> Dict[str, int]:
+    """Button 三档：``icon_gap`` / ``loading_gap`` / ``loading_icon_size`` /
+    ``border_radius``（antd Button ``iconGap = marginXS``、圆角按档 4/6/8）。"""
+    return _table("button", "Button")[size]
 
 
 def collapse_metrics() -> Dict[str, int]:

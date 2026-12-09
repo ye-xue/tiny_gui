@@ -115,7 +115,7 @@ class TestStateColorTransition:
         bg, _, _ = button._color_transition._current
         assert bg is not None
         theme = theme_manager.current_theme
-        assert 0 < bg.a <= theme.fill_secondary.a
+        assert 0 < bg.a <= theme.primary_bg_hover.a
 
 
 class TestLoadingIconTransition:
@@ -160,7 +160,8 @@ class TestLoadingIconTransition:
         # 占位宽度按进度增长：文字右移让出 loading 图标位置
         assert x1 > x0
         opacities = [c["opacity"] for c in _method_calls(ctx1, "set_opacity")]
-        assert opacities == [pytest.approx(0.5)]
+        # 外层 0.65（Button loading 整体 opacityLoading）+ 内层 0.5（图标入场进度）
+        assert opacities == [pytest.approx(0.65), pytest.approx(0.5)]
 
 
 class TestHeadlessButtonMotion:

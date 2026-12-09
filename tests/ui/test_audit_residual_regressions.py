@@ -289,7 +289,7 @@ class _RecordingContext:
         pass
 
     # 绘制（只记录几何）
-    def draw_rectangle(self, rect, fill_color=None, border_color=None, border_width=0, radius=0):
+    def draw_rectangle(self, rect, fill_color=None, border_color=None, border_width=0, radius=0, dash=False):
         self.rects.append(rect)
 
     def draw_text(self, text, rect, font, color=None):

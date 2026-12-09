@@ -127,6 +127,7 @@ class InputColors:
     icon: Color
     icon_active: Color
     icon_hover_bg: Color
+    clear_icon: Color
     count: Color
     selection_bg: Color
     cursor: Color
@@ -172,6 +173,7 @@ class SelectColors:
 
     selector_bg: Color
     selector_border: Color
+    selector_border_hover: Color
     selector_border_active: Color
     disabled_bg: Color
     disabled_border: Color
@@ -354,16 +356,17 @@ def _button_matrix(
 
     if variant == "text":
         text = theme.text if color_key == "default" else variants["base"]
-        # 普通可点击件（文本按钮）hover = colorBgTextHover（fill_secondary 6%）；
-        # pressed 再降回 controlItemBgHover（fill_tertiary 4%，GUIDE_design §3.2）。
+        # antd ``variant.js`` text 变体：``bg-color-hover = color-light``
+        # （default color → colorFillTertiary 4%）、``bg-color-active = color-light-active``
+        # （default → colorFill 15%）。早期写反成 hover 6% / active 4%。
         return ButtonColors(
             bg=None,
             border=None,
             text=text,
-            bg_hover=theme.fill_secondary,
+            bg_hover=variants["bg_hover"] if color_key != "default" else theme.fill_tertiary,
             border_hover=None,
             text_hover=text,
-            bg_active=theme.fill_tertiary,
+            bg_active=variants["border"] if color_key != "default" else theme.fill,
             border_active=None,
             text_active=text,
             bg_disabled=None,
@@ -451,7 +454,18 @@ def tag_colors(
     *,
     custom_color: Optional[Color] = None,
 ) -> TagColors:
-    """解析 Tag 配色：color（语义/None=中性）× variant（filled/outlined/solid）。"""
+    """解析 Tag 配色：color（语义/None=中性）× variant（filled/outlined/solid）。
+
+    对齐 antd 6.7.2 ``es/tag/style/{index,statusCmp,presetCmp}.js``：
+
+    - 中性基色 ``defaultBg = colorFillTertiary``（fill_tertiary）、
+      ``defaultColor = colorText``、边框 ``colorBorder``；
+    - ``-filled`` 变体**边框透明**（``borderColor: transparent``），底色取
+      ``tagBorderlessBg``（= defaultBg）；
+    - ``-outlined`` / ``-filled`` 的语义色标签底色都是色板 1 档（``lightColor``），
+      只有边框与 ``color`` 档不同（``lightBorderColor = X3`` / 文字 ``X7``）；
+    - ``-solid`` 底色与边框都是色板 6 档（``darkColor``），文字 ``colorTextLightSolid``。
+    """
     if variant not in ("filled", "outlined", "solid"):
         raise ValueError(f"未知 Tag variant {variant!r}，可用值: filled / outlined / solid")
 
@@ -460,6 +474,8 @@ def tag_colors(
         raise ValueError(
             f"未知 Tag 颜色 {color_key!r}，可用值: default / primary / danger / success / warning / info"
         )
+
+    transparent = _transparent(theme)
 
     if custom_color is not None or color_key != "default":
         variants = _variant_colors(theme, color_key, custom_color)
@@ -473,15 +489,16 @@ def tag_colors(
             )
         elif variant == "outlined":
             colors = TagColors(
-                bg=theme.bg_container,
+                bg=variants["bg"],
                 border=variants["border"],
                 text=base,
                 close_hover_bg=base,
             )
         else:
+            # filled：antd 只设底色与文字色，边框保持 transparent
             colors = TagColors(
                 bg=variants["bg"],
-                border=variants["border"],
+                border=transparent,
                 text=base,
                 close_hover_bg=base,
             )
@@ -495,8 +512,9 @@ def tag_colors(
                 close_hover_bg=theme.text_tertiary,
             )
         elif variant == "outlined":
+            # antd 中性 outlined = 基类规则：defaultBg(fill_tertiary) + colorBorder
             colors = TagColors(
-                bg=theme.bg_container,
+                bg=theme.fill_tertiary,
                 border=theme.border,
                 text=theme.text,
                 close_hover_bg=theme.fill_tertiary,
@@ -504,7 +522,7 @@ def tag_colors(
         else:
             colors = TagColors(
                 bg=theme.fill_tertiary,
-                border=theme.border_secondary,
+                border=transparent,
                 text=theme.text,
                 close_hover_bg=theme.fill_secondary,
             )
@@ -672,11 +690,14 @@ def _default_input_colors(theme: Theme) -> InputColors:
         icon=theme.text_tertiary,
         icon_active=theme.primary,
         icon_hover_bg=theme.fill_tertiary,
+        # antd allowClear：colorTextQuaternary；hover 才到 colorIcon(tertiary)
+        clear_icon=theme.text_quaternary,
         count=theme.text_tertiary,
         selection_bg=theme.text_selection_bg,
         cursor=theme.primary,
         resize_handle=theme.fill,
-        addon_bg=theme.fill_tertiary,
+        # antd Addon：addonBg = colorFillAlter(= colorFillQuaternary 2%)
+        addon_bg=theme.fill_quaternary,
         addon_text=theme.text,
         addon_disabled_text=theme.text_disabled,
     )
@@ -728,13 +749,16 @@ def _default_select_colors(theme: Theme) -> SelectColors:
     return SelectColors(
         selector_bg=theme.bg_container,
         selector_border=theme.border,
+        # antd Select：hoverBorderColor = colorPrimaryHover，
+        # activeBorderColor = colorPrimary（focus / open）
+        selector_border_hover=theme.primary_hover,
         selector_border_active=theme.primary,
         disabled_bg=theme.fill_quaternary,
         disabled_border=theme.border_disabled,
         disabled_text=theme.text_disabled,
         placeholder=theme.text_placeholder,
         arrow=theme.text_quaternary,
-        clear_icon=theme.text_tertiary,
+        clear_icon=theme.text_quaternary,
         icon_hover_bg=theme.fill_tertiary,
         dropdown_bg=theme.bg_elevated,
         option_selected_bg=surface_colors(theme).bg,
@@ -1041,7 +1065,9 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "disabled_track": "fill_tertiary",
         "disabled_thumb": "bg_container",
     },
-    "Rate": {"star": "warning", "star_void": "fill"},
+    # antd Rate：starColor = yellow6(defaultPresetColors.yellow)，
+    # starBg = colorFillContent(= colorFillSecondary 6%)
+    "Rate": {"star": "yellow", "star_void": "fill_secondary"},
     "Progress": {"bg": "primary", "text": "text", "remaining": "fill_secondary"},
     # antd 6.7.2 Segmented：trackBg=colorBgLayout / itemHoverBg=colorFillSecondary /
     # itemSelectedBg=colorBgElevated / itemColor=colorTextLabel(=colorTextSecondary) /
@@ -1083,7 +1109,8 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "bg": "fill_quaternary",
         "border": "border_secondary",
         "graphic": "text_quaternary",
-        "description": "text_secondary",
+        # antd colorTextDescription = colorTextTertiary
+        "description": "text_tertiary",
         "details": "text_tertiary",
     },
     "Icon": {"color": "text", "hover": "primary", "active": "primary_hover"},

@@ -143,8 +143,8 @@ class Rate(FocusableMixin, Component):
             allow_half: 是否允许半星
             read_only: 是否只读
             disabled: 是否禁用
-            color: 星星颜色（None 时使用主题 warning，antd colorWarning）
-            void_color: 未选中星星颜色（None 时使用主题 fill）
+            color: 星星颜色（None 时使用主题预设色板 yellow6，antd starColor）
+            void_color: 未选中星星颜色（None 时使用主题 fill_secondary，antd starBg）
             character: 星星图标字符
             on_change: 评分变化回调，参数为当前评分值
             size: 组件尺寸（ComponentSize 或字符串 small/medium/large），决定星星尺寸/间距的默认值

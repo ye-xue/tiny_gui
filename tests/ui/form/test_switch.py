@@ -1,4 +1,7 @@
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Switch
+
+from ..display._spy_context import SpyContext
 
 
 class TestSwitch:
@@ -49,3 +52,18 @@ class TestSwitch:
         w, h = s.layout(constraints)
         assert w > 0
         assert h > 0
+
+    def test_loading_icon_color_follows_state(self):
+        """antd：关闭态 rgba(0,0,0,.65)，开启态 switchColor(primary)。"""
+        theme = theme_manager.current_theme
+        s = Switch(loading=True)
+        s.layout(BoxConstraints(0, 100, 0, 100))
+        s.render(SpyContext())
+        assert s._loading_icon is not None
+        assert s._loading_icon.color == theme.black.with_alpha(
+            int(round(255 * theme.opacity_loading))
+        )
+
+        s.checked = True
+        s.render(SpyContext())
+        assert s._loading_icon.color == theme.primary

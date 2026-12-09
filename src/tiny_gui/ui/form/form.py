@@ -551,7 +551,7 @@ class FormItem(Component):
         if self._label == value:
             return
         self._label = value
-        self._label_text.text = value or ""
+        self._label_text.text = f"{value}:" if value is not None else ""
         self.request_layout()
 
     @property
@@ -941,7 +941,14 @@ class FormItem(Component):
         (label_width,) = signature
         tokens = resolve_component_tokens("FormItem")
 
-        self._label_text.text = self._label or ""
+        # antd：label 后固定追加冒号（::after content ':'）；help / extra 与正文同字号，
+        # 颜色 colorTextDescription(text_tertiary)。
+        self._label_text.text = f"{self._label}:" if self._label is not None else ""
+        help_font_size = int(tokens["help_font_size"])
+        self._help_text.font_size = help_font_size
+        self._help_text.color = "tertiary"
+        self._extra_text.font_size = help_font_size
+        self._extra_text.color = "tertiary"
         self._required_mark.visible = (
             self.required and self._label is not None and self._required_mark_enabled()
         )
@@ -951,6 +958,8 @@ class FormItem(Component):
             main_axis_size=MainAxisSize.MIN,
             cross_axis_align=CrossAxisAlignment.CENTER,
         )
+        # antd `label > label { height: controlHeight }`：标签占 32px 行高（含垂直居中）
+        label_box_height = int(tokens["label_height"])
         label_row.visible = self._label is not None
 
         self._body = Column(
@@ -961,8 +970,14 @@ class FormItem(Component):
         )
 
         if label_width is None:
+            label_box = Container(
+                child=label_row,
+                height=label_box_height,
+                alignment=ContainerAlignment.CENTER_LEFT,
+            )
+            label_box.visible = self._label is not None
             return Column(
-                children=[label_row, self._body],
+                children=[label_box, self._body],
                 spacing=int(tokens["help_gap"]),
                 cross_axis_align=CrossAxisAlignment.STRETCH,
                 main_axis_size=MainAxisSize.MIN,
@@ -971,8 +986,10 @@ class FormItem(Component):
         label_box = Container(
             child=label_row,
             width=label_width,
-            alignment=ContainerAlignment.TOP_RIGHT,
+            height=label_box_height,
+            alignment=ContainerAlignment.CENTER_RIGHT,
         )
+        label_box.visible = self._label is not None
         return Row(
             children=[label_box, Expanded(child=self._body)],
             spacing=int(tokens["horizontal_gap"]),

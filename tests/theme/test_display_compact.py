@@ -61,11 +61,11 @@ _BADGE_BASELINE = {
     "padding": 4,
 }
 _EMPTY_BASELINE = {
-    "icon_size": 48,
-    "padding": 16,
+    "icon_size": 100,
+    "padding": 8,
     # Phase 3 ComponentToken：图形 / 文案几何与字号
     "gap": 8,
-    "description_font_size": 16,
+    "description_font_size": 14,
     "details_font_size": 12,
     "border_width": 1,
     "graphic_radius": 4,
@@ -261,8 +261,8 @@ class TestCompactDisplayMetrics:
 
     def test_empty_compact_shrinks(self, compact_theme):
         metrics = empty_metrics()
-        assert metrics["icon_size"] == 40
-        assert metrics["padding"] == 12
+        assert metrics["icon_size"] == 88
+        assert metrics["padding"] == 4
         assert metrics["icon_size"] < _EMPTY_BASELINE["icon_size"]
         assert metrics["padding"] < _EMPTY_BASELINE["padding"]
         assert _is_4px_grid(metrics["icon_size"])
@@ -394,11 +394,11 @@ class TestComponentConsumption:
 
     def test_empty_reads_compact_padding(self, compact_theme):
         empty = Empty()
-        assert empty.padding == 12
+        assert empty.padding == 4
         assert empty.spacing == compact_theme.spacing_xs == 8
         image_widget = empty._image_widget
         assert image_widget is not None
-        assert image_widget.size == 40
+        assert image_widget.size == 88
 
     def test_divider_reads_compact_metrics(self, compact_theme):
         divider = Divider()
@@ -454,10 +454,10 @@ class TestNonCompactComponentGeometry:
 
     def test_empty_default_padding(self, default_theme):
         empty = Empty()
-        assert empty.padding == 16
+        assert empty.padding == 8
         image_widget = empty._image_widget
         assert image_widget is not None
-        assert image_widget.size == 48
+        assert image_widget.size == 100
 
     def test_divider_default_geometry(self, default_theme):
         divider = Divider()

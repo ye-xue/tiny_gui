@@ -198,7 +198,7 @@ class TestTableFontTokens:
             assert error_calls[0].args[2].size == 15
 
     def test_empty_tip_font_follows_empty_metrics(self):
-        """compact 主题下空态图标字号收缩到 ``empty_metrics()["icon_size"]``（48 → 40）。
+        """compact 主题下空态图标字号收缩到 ``empty_metrics()["icon_size"]``（100 → 88）。
 
         与 ``Empty`` / ``draw_empty_state`` 同一口径（审计附录 D 空态通道统一）。
         """
@@ -211,7 +211,7 @@ class TestTableFontTokens:
             icon_calls = [call for call in ctx.draw_text.call_args_list if call.args[0] == "X"]
             assert len(icon_calls) == 1
             assert icon_calls[0].args[2].size == empty_metrics()["icon_size"]
-            assert icon_calls[0].args[2].size == 40
+            assert icon_calls[0].args[2].size == 88
             assert icon_calls[0].args[2].size != 24
 
 

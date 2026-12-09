@@ -308,11 +308,11 @@ class TestFormComponentColorParams:
 
     def test_rate_default_colors(self):
         r = Rate()
-        # antd 语义：星星 colorWarning，void 用 fill
+        # antd 语义：starColor = yellow6，starBg = colorFillSecondary
         assert r.color is None
-        assert r.effective_color == theme_manager.current_theme.warning
+        assert r.effective_color == theme_manager.current_theme.yellow
         assert r.void_color is None
-        assert r.effective_void_color == theme_manager.current_theme.fill
+        assert r.effective_void_color == theme_manager.current_theme.fill_secondary
         assert isinstance(r.effective_color, Color)
 
     def test_rate_custom_colors(self):

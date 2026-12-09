@@ -141,7 +141,7 @@ class TestTagStateTransition:
 
 
 class TestTagCloseIconTransition:
-    def test_close_icon_color_transitions_to_white(self, headless_runner):
+    def test_close_icon_color_transitions_to_text(self, headless_runner):
         theme = theme_manager.current_theme
         tag = Tag(text="标签", closable=True)
         win = Window(title="t", width=200, height=100, child=tag)
@@ -149,7 +149,8 @@ class TestTagCloseIconTransition:
         runner.pump_frame()
 
         ctx = runner.pump_frame()
-        assert all(c["color"] == theme.text for c in _diagonal_lines(ctx))
+        # antd：关闭图标默认 colorIcon(text_tertiary)
+        assert all(c["color"] == theme.text_tertiary for c in _diagonal_lines(ctx))
 
         tag._close_hovered = True
         tag.request_repaint()
@@ -159,11 +160,11 @@ class TestTagCloseIconTransition:
             win.animation_manager._process_frame(1 / 60)
 
         ctx = runner.pump_frame()
-        assert all(c["color"] == theme.white for c in _diagonal_lines(ctx))
-        # 悬停圆底淡入完成：类型色圆底（中性 tag = fill_secondary）
+        # hover 只变色到 colorTextHeading(text)，不画彩色圆底
+        assert all(c["color"] == theme.text for c in _diagonal_lines(ctx))
         close_radius = tag.effective_close_size // 2
         circles = [c for c in _method_calls(ctx, "draw_rectangle") if c["radius"] == close_radius]
-        assert circles and circles[-1]["fill"] == theme.fill_secondary
+        assert not circles
         assert win._needs_layout is False
 
     def test_close_icon_target_snaps_without_manager(self):

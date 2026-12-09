@@ -34,7 +34,8 @@ def _preferred_height(comp) -> float:
 
 class TestButtonSize:
     def test_tiers(self):
-        assert (Button(size="small").effective_height, Button(size="small").effective_font_size) == (24, 12)
+        # antd contentFontSizeSM ?? fontSize：小档未覆盖 contentFontSizeSM → 14
+        assert (Button(size="small").effective_height, Button(size="small").effective_font_size) == (24, 14)
         assert (Button().effective_height, Button().effective_font_size) == (32, 14)
         assert (Button(size=ComponentSize.LARGE).effective_height, Button(size=ComponentSize.LARGE).effective_font_size) == (
             40,
@@ -232,9 +233,9 @@ class TestSliderSize:
 
 class TestRateSize:
     def test_tiers(self):
-        assert (Rate(size="small").effective_star_size, Rate(size="small").effective_gap) == (16, 4)
+        assert (Rate(size="small").effective_star_size, Rate(size="small").effective_gap) == (15, 8)
         assert (Rate().effective_star_size, Rate().effective_gap) == (20, 8)
-        assert (Rate(size="large").effective_star_size, Rate(size="large").effective_gap) == (24, 12)
+        assert (Rate(size="large").effective_star_size, Rate(size="large").effective_gap) == (25, 8)
 
     def test_concrete_overrides_size(self):
         r = Rate(size="large", star_size=32, gap=2)

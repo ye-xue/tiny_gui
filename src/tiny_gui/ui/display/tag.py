@@ -484,13 +484,13 @@ class Tag(FocusableMixin, Component):
         )
 
     def _checked_hover_bg(self, theme: Theme) -> Color:
-        """选中态 hover 底色（antd checkable-checked:hover ≈ colorPrimaryHover 派生）。"""
+        """选中态 hover 底色（antd checkable-checked:hover = colorPrimaryHover）。"""
         if self._custom_color is not None or self.color_token is not None:
             solid = tag_colors(
                 theme, self.color_token, "solid", custom_color=self._custom_color
             )
             return make_variants(solid.bg, theme=theme).hover
-        return theme.fill_secondary
+        return theme.primary_hover
 
     def on_mount(self):
         """挂载时接回动效基元（复用同一实例再挂载：Card / Alert 主题重建）。"""
@@ -525,11 +525,28 @@ class Tag(FocusableMixin, Component):
         bg_color = base.bg
         border_color = base.border
         text_color = base.text
+        transparent = theme.black.with_alpha(0)
+        if self.checkable:
+            # antd `.ant-tag-checkable`：未选中态完全透明（无底色 / 无边框），
+            # 选中时由下面的 checked 进度渐变到 colorPrimary 实底。
+            bg_color = transparent
+            border_color = transparent
+            if self.color_token is None and self._custom_color is None:
+                text_color = theme.text
         disabled = self.disabled
         if disabled:
-            # disabled 视觉（F-DA-29）：中性表面 / 边框；语义色只保留文字色，不整体灰化
-            bg_color = theme.fill_quaternary
-            border_color = theme.border_disabled
+            # disabled 视觉（F-DA-29）：中性表面 / 边框；语义色只保留文字色，不整体灰化。
+            # antd colorBgContainerDisabled = colorFillTertiary(4%)，不是 quaternary。
+            if self.checkable and not self.checked:
+                bg_color = transparent
+                border_color = transparent
+            else:
+                bg_color = theme.fill_tertiary
+                border_color = (
+                    theme.border_disabled
+                    if self.variant is TagVariant.OUTLINED and not self.checkable
+                    else transparent
+                )
             if self._custom_color is None and self.color_token is None:
                 text_color = theme.text_disabled
         else:
@@ -578,22 +595,12 @@ class Tag(FocusableMixin, Component):
 
         if self.closable:
             if self._close_icon:
-                # 关闭图标 color 0.2s：默认跟随文字色，悬停/按下淡入类型色圆底并变白
+                # antd：关闭图标无彩色圆底；colorIcon(text_tertiary) → hover colorTextHeading(text)
                 close_progress = 0.0 if disabled else max(0.0, min(1.0, self._close_motion.value))
-                hover_bg = self._get_close_hover_bg()
-                if self._close_pressed:
-                    # EP 语义：按下 = 类型色圆底加深 + 白色图标
-                    hover_bg = hover_bg.mix(theme.black, 0.2)
-                if close_progress > 0.0:
-                    cx, cy, cw, ch = self._close_rect
-                    context.draw_rectangle(
-                        Rect(cx, cy, cw, ch),
-                        fill_color=hover_bg.with_alpha(int(hover_bg.a * close_progress)),
-                        border_color=None,
-                        border_width=0,
-                        radius=int(cw) // 2,
-                    )
-                icon_color = lerp_color(text_color, theme.white, close_progress)
+                if disabled:
+                    icon_color = theme.text_disabled
+                else:
+                    icon_color = lerp_color(theme.text_tertiary, theme.text, close_progress)
                 self._close_icon.color = icon_color
                 self._close_icon.paint(context)
 

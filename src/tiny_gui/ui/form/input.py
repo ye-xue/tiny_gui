@@ -1333,6 +1333,11 @@ class Input(Component):
     def _btn_size(self) -> int:
         return max(14, self.effective_font_size)
 
+    @property
+    def _clear_btn_size(self) -> int:
+        """清除按钮视觉尺寸（antd allowClear = fontSizeIcon 12，与密码眼睛 14 分离）。"""
+        return int(input_metrics(self.size)["clear_icon_size"])
+
     def _word_limit_text(self) -> str:
         """字数统计文本（show_word_limit 且 max_length > 0 时非空）。"""
         if not (self.show_count and self.max_length is not None):
@@ -1425,7 +1430,7 @@ class Input(Component):
 
         # 清除按钮槽位（始终预留；可见性由 _clear_btn_rect 判断）
         if self.allow_clear:
-            size = float(self._btn_size())
+            size = float(self._clear_btn_size)
             placed["clear"] = (right - size, size)
 
         return [
@@ -2915,7 +2920,8 @@ class Input(Component):
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
-        icon_color = tokens["icon"]
+        # antd allowClear：默认 colorTextQuaternary，hover 到 colorIcon(text_tertiary)
+        icon_color = tokens["icon"] if self._clear_btn_hovered else tokens["clear_icon"]
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
         half = btn_size // 2 - 2

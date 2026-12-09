@@ -3,6 +3,8 @@ from tiny_gui.theme import generate_palette, theme_manager
 from tiny_gui.ui import BoxConstraints, Tag
 from tiny_gui.ui.enums import ButtonColor, TagVariant
 
+from ._spy_context import SpyContext
+
 
 class TestTag:
     def test_default(self):
@@ -89,14 +91,16 @@ class TestTagVariants:
         colors = t._get_colors()
         theme = theme_manager.current_theme
         assert colors["bg"] == theme.primary_bg
-        assert colors["border"] == theme.primary_border
+        # antd filled Tag：borderColor transparent
+        assert colors["border"].a == 0
         assert colors["text"] == theme.primary
 
     def test_outlined_primary_colors(self):
         t = Tag(text="x", color="primary", variant="outlined")
         colors = t._get_colors()
         theme = theme_manager.current_theme
-        assert colors["bg"] == theme.bg_container
+        # antd outlined：色板 1 档底色 + X3 边框
+        assert colors["bg"] == theme.primary_bg
         assert colors["border"] == theme.primary_border
         assert colors["text"] == theme.primary
 
@@ -108,17 +112,14 @@ class TestTagVariants:
         assert colors["text"] == theme.white
 
     def test_custom_color_filled_uses_antd_palette(self):
-        from tiny_gui.ui._semantic_colors import make_variants
-
         c = Color.from_hex("#123456")
         theme = theme_manager.current_theme
         palette = generate_palette(c.to_hex(), is_dark=theme.is_dark)
         t = Tag(text="x", color=c)
         colors = t._get_colors()
         assert colors["bg"] == palette[1]
-        # antd filled tag 边框取 X_border（与底色不同，1px 边框可见）
-        assert colors["border"] == make_variants(c, theme=theme).border
-        assert colors["border"] != colors["bg"]
+        # antd filled tag：边框透明
+        assert colors["border"].a == 0
         assert colors["text"] == c
 
     def test_custom_color_solid_text_is_white(self):
@@ -133,6 +134,23 @@ class TestTagVariants:
         assert t._get_close_hover_bg() == theme.primary
         t_solid = Tag(text="x", color="primary", closable=True, variant="solid")
         assert t_solid._get_close_hover_bg() == theme.primary_active
+
+    def test_checkable_unchecked_renders_transparent(self):
+        """antd CheckableTag：未选中态无底色 / 无边框。"""
+        t = Tag(text="x", checkable=True)
+        t.layout(BoxConstraints.tight(80, 22))
+        ctx = SpyContext()
+        t.render(ctx)
+        rects = [c for c in ctx.calls if c["method"] == "draw_rectangle"]
+        assert rects
+        assert rects[0]["fill"].a == 0
+        assert rects[0]["border"].a == 0
+
+    def test_checkable_checked_hover_uses_primary_hover(self):
+        """antd checkable-checked:hover = colorPrimaryHover。"""
+        theme = theme_manager.current_theme
+        t = Tag(text="x", checkable=True, checked=True)
+        assert t._checked_hover_bg(theme) == theme.primary_hover
 
 
 class TestTagRender:

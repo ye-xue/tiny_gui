@@ -94,7 +94,7 @@ class TestInputButtonHitArea:
         _window, runner = _mount(headless_runner, inp)
         clear = inp._clear_btn_rect()
         assert clear is not None
-        _assert_min_hit(clear, visual_size=14)
+        _assert_min_hit(clear, visual_size=12)
 
         before = (inp.width, inp.height, inp._right_slots())
         # 视觉矩形上方 3px（视觉矩形外、外扩命中区内）点击 → 清空

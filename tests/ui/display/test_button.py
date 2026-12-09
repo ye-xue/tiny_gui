@@ -179,21 +179,39 @@ def test_button_state_colors_filled_primary():
     assert btn._get_state_colors() == (theme.fill_tertiary, theme.fill_tertiary, theme.text_disabled)
 
 
+def test_button_radius_and_small_font_follow_antd():
+    """antd Button：圆角按档 4/6/8；SM 字号 contentFontSizeSM ?? fontSize = 14。"""
+    assert [Button(size=s).effective_border_radius for s in ("small", "medium", "large")] == [4, 6, 8]
+    assert [Button(size=s).effective_font_size for s in ("small", "medium", "large")] == [14, 14, 16]
+    assert Button().get_preferred_size()[0] > 0
+
+
 def test_button_state_colors_text_variant():
-    """text：文字恒为颜色基色；悬停 fill_secondary（colorBgTextHover），按下降回 fill_tertiary"""
+    """text：默认色 hover colorFillTertiary / active colorFill；语义色用 light 色板。"""
     theme = theme_manager.current_theme
     btn = Button(text="x", type=ButtonType.PRIMARY, variant="text")
     assert btn._get_state_colors() == (None, None, theme.primary)
     btn._hovered = True
     bg, border, text = btn._get_state_colors()
-    assert bg == theme.fill_secondary and border is None and text == theme.primary
+    # antd variant.js：color-light-hover = colorPrimaryBgHover
+    assert bg == theme.primary_bg_hover and border is None and text == theme.primary
     btn._hovered = False
     btn._pressed = True
     bg, border, text = btn._get_state_colors()
-    assert bg == theme.fill_tertiary and border is None and text == theme.primary
+    # color-light-active = colorPrimaryBorder
+    assert bg == theme.primary_border and border is None and text == theme.primary
     btn._pressed = False
     btn.disabled = True
     assert btn._get_state_colors() == (None, None, theme.text_disabled)
+
+    neutral = Button(text="x", variant="text")
+    neutral._hovered = True
+    bg, border, text = neutral._get_state_colors()
+    assert bg == theme.fill_tertiary and border is None and text == theme.text
+    neutral._hovered = False
+    neutral._pressed = True
+    bg, border, text = neutral._get_state_colors()
+    assert bg == theme.fill and border is None and text == theme.text
 
 
 def test_button_state_colors_custom_color_uses_antd_algorithm():

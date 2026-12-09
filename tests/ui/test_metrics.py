@@ -46,15 +46,15 @@ DEFAULT = ComponentSize.MEDIUM
 LARGE = ComponentSize.LARGE
 
 # B0 新增 key 的默认值分组（默认值 = 迁移前字面量，零视觉变化）
-CONTROL_EXTRA = {"icon_gap": 4, "addon_pad_x": 8, "resize_handle_size": 12}
+CONTROL_EXTRA = {"icon_gap": 4, "resize_handle_size": 12}
 SELECT_EXTRA = {
-    "option_padding_x": 10,
+    "option_padding_x": 12,
     "group_indent": 12,
     "chip_padding_x": 6,
     "chip_gap": 4,
     "chip_close_gap": 2,
     "clear_slot": 18,
-    "clear_icon_size": 14,
+    "clear_icon_size": 12,
     "icon_gap": 6,
     "empty_padding": 10,
     # Phase 1 ComponentToken：圆角 / 图标尺寸 / 分组标题字号（Alias 派生）
@@ -64,6 +64,9 @@ SELECT_EXTRA = {
     "arrow_size": 12,
     "chip_radius": 4,
     "option_group_font_size": 12,
+    # antd `.ant-select-dropdown { padding: paddingXXS }` + item borderRadiusSM
+    "panel_padding": 4,
+    "option_border_radius": 4,
 }
 PICKER_EXTRA = {
     "preset_gap": 2,
@@ -263,6 +266,7 @@ class TestControlMetrics:
             "font_size": 12,
             "padding_x": 8,
             "padding_y": 4,
+            "addon_pad_x": 7,
             **CONTROL_EXTRA,
         }
         assert control_metrics(DEFAULT) == {
@@ -270,6 +274,7 @@ class TestControlMetrics:
             "font_size": 14,
             "padding_x": 12,
             "padding_y": 4,
+            "addon_pad_x": 11,
             **CONTROL_EXTRA,
         }
         assert control_metrics(LARGE) == {
@@ -277,6 +282,7 @@ class TestControlMetrics:
             "font_size": 16,
             "padding_x": 16,
             "padding_y": 4,
+            "addon_pad_x": 11,
             **CONTROL_EXTRA,
         }
 
@@ -320,6 +326,7 @@ class TestFormMetrics:
             "padding_x": 7,
             "padding_y": 4,
             "item_height": 24,
+            "chip_height": 16,
             **SELECT_EXTRA,
         }
         assert select_metrics(DEFAULT) == {
@@ -328,6 +335,7 @@ class TestFormMetrics:
             "padding_x": 11,
             "padding_y": 4,
             "item_height": 32,
+            "chip_height": 24,
             **SELECT_EXTRA,
         }
         assert select_metrics(LARGE) == {
@@ -336,6 +344,7 @@ class TestFormMetrics:
             "padding_x": 11,
             "padding_y": 4,
             "item_height": 40,
+            "chip_height": 32,
             **SELECT_EXTRA,
         }
 
@@ -459,9 +468,9 @@ class TestFormMetrics:
             assert slider_metrics(size) == {"thumb_size": 10, "track_height": 4, **extra}
 
         rate_extra = {"border_radius": 4, "border_width": 1}
-        assert rate_metrics(SMALL) == {"star_size": 16, "gap": 4, **rate_extra}
+        assert rate_metrics(SMALL) == {"star_size": 15, "gap": 8, **rate_extra}
         assert rate_metrics(DEFAULT) == {"star_size": 20, "gap": 8, **rate_extra}
-        assert rate_metrics(LARGE) == {"star_size": 24, "gap": 12, **rate_extra}
+        assert rate_metrics(LARGE) == {"star_size": 25, "gap": 8, **rate_extra}
 
 
 class TestDisplayMetrics:
@@ -833,6 +842,7 @@ class TestComponentMetricsOverrides:
                 "font_size": 14,
                 "padding_x": 12,
                 "padding_y": 4,
+                "addon_pad_x": 11,
                 **CONTROL_EXTRA,
             }
         finally:

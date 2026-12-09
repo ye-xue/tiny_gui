@@ -255,7 +255,7 @@ class Button(FocusableMixin, Component):
 
             # 图标尺寸在创建时读 token；存活期几何由 layout 的 tight 约束逐轮重读
             # （主题 / compact / 组件覆盖切换后不冻结，AGENTS §6）。
-            icon = Spin(size=int(button_metrics()["loading_icon_size"]))
+            icon = Spin(size=int(button_metrics(self._size)["loading_icon_size"]))
             self._loading_icon = icon
             self.add_child(icon)
         return self._loading_icon
@@ -393,7 +393,6 @@ class Button(FocusableMixin, Component):
         if self.border_radius is not None:
             return self.border_radius
         return int(button_tokens(self._size)["border_radius"])
-
     @property
     def danger(self) -> bool:
         """危险按钮（红色语义；与显式 color 互斥）。"""
@@ -636,10 +635,10 @@ class Button(FocusableMixin, Component):
         extra = 0
         if self._loading:
             # icon/loading 间距在每次测量 / 布局时读 token（不在构造期快照）
-            metrics = button_metrics()
+            metrics = button_metrics(self._size)
             extra = int(metrics["loading_icon_size"]) + int(metrics["loading_gap"])
         elif self._icon is not None:
-            extra = self._icon_size()[0] + int(button_metrics()["icon_gap"])
+            extra = self._icon_size()[0] + int(button_metrics(self._size)["icon_gap"])
         if self.shape is ButtonShape.CIRCLE:
             size = self.effective_height
             return (size, size)
@@ -710,7 +709,7 @@ class Button(FocusableMixin, Component):
         if self._loading:
             icon = self._ensure_loading_icon()
             # loading 图标尺寸 / 间距逐轮读 token（存活实例随主题 / 覆盖刷新）
-            metrics = button_metrics()
+            metrics = button_metrics(self._size)
             icon_size = int(metrics["loading_icon_size"])
             composite = icon_size + int(metrics["loading_gap"]) + self._text_size[0]
             icon_x = max(0.0, (self.width - composite) / 2)
@@ -719,7 +718,7 @@ class Button(FocusableMixin, Component):
             icon.set_bounds_internal(icon_x, icon_y, icon_size, icon_size)
         elif self._icon is not None:
             icon_w, icon_h = self._icon_size()
-            composite = icon_w + int(button_metrics()["icon_gap"]) + self._text_size[0]
+            composite = icon_w + int(button_metrics(self._size)["icon_gap"]) + self._text_size[0]
             icon_x = max(0.0, (self.width - composite) / 2)
             icon_y = (self.height - icon_h) / 2
             self._icon.layout(BoxConstraints.tight(float(icon_w), float(icon_h)))
@@ -765,6 +764,14 @@ class Button(FocusableMixin, Component):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
         # 状态色过渡（绘制期）：目标态由当前交互状态解析，render 只读插值结果
         bg_color, border_color, text_color = self._color_transition.sync(self._get_state_colors())
+
+        theme = theme_manager.current_theme
+        # antd `&-loading { opacity: opacityLoading }`：整件（底 / 边框 / 文字 / 图标）
+        # 统一降到 65%，不是只淡出 loading 图标。
+        loading_opacity = float(theme.opacity_loading) if self._loading else 1.0
+        if loading_opacity < 1.0:
+            context.save()
+            context.set_opacity(loading_opacity)
 
         # 创建矩形（局部坐标：原点即组件左上角）
         rect = Rect(0, 0, self.width, self.height)
@@ -813,12 +820,12 @@ class Button(FocusableMixin, Component):
         # ✅ 绘制文本（居中；loading 指示器 / icon 与文本组成整体居中）
         if self._loading:
             loading_progress = max(0.0, min(1.0, self._loading_motion.value))
-            metrics = button_metrics()
+            metrics = button_metrics(self._size)
             lead_w = (
                 int(metrics["loading_icon_size"]) + int(metrics["loading_gap"])
             ) * loading_progress
         elif self._icon is not None:
-            lead_w = self._icon_size()[0] + int(button_metrics()["icon_gap"])
+            lead_w = self._icon_size()[0] + int(button_metrics(self._size)["icon_gap"])
         else:
             lead_w = 0
         content_width = text_width + lead_w
@@ -849,11 +856,15 @@ class Button(FocusableMixin, Component):
             )
 
         # focus-visible：统一焦点环（2px 10% 外环 + 1px primary 边框；未聚焦时零绘制）
+        # 焦点环不受 loading 不透明度影响（antd ``opacity`` 只作用于按钮自身盒模型，
+        # focus outline 画在盒外），因此先恢复 opacity 再绘制。
+        if loading_opacity < 1.0:
+            context.restore()
         self.paint_focus_ring(
             context,
             rect,
             radius=self.effective_border_radius,
-            border_width=theme_manager.current_theme.line_width,
+            border_width=theme.line_width,
         )
 
     def paint_bounds(self) -> Tuple[float, float, float, float]:

@@ -76,6 +76,9 @@ class SeedTokens:
     color_warning: str = "#faad14"
     color_error: str = "#ff4d4f"
     color_info: str = "#1677ff"
+    # 预设色板种子（antd ``defaultPresetColors.yellow`` = #FADB14）：
+    # Rate 星色 ``starColor: token.yellow6`` 的唯一来源。
+    color_yellow: str = "#FADB14"
 
     # 中性色种子
     color_bg_base: str = "#FFFFFF"
@@ -177,6 +180,12 @@ class Theme:
     error_text: Color
     error_text_active: Color
 
+    # 预设色板（antd ``defaultPresetColors``）：当前只暴露 Rate 需要的 yellow
+    yellow: Color
+    yellow_hover: Color
+    yellow_active: Color
+    yellow_bg: Color
+
     def __init__(self, seeds: SeedTokens):
         self.name = seeds.name
         self.is_dark = seeds.is_dark
@@ -238,6 +247,8 @@ class Theme:
         warning = generate_palette(seeds.color_warning, is_dark=seeds.is_dark)
         error = generate_palette(seeds.color_error, is_dark=seeds.is_dark)
         info = generate_palette(seeds.color_info, is_dark=seeds.is_dark)
+        # 预设色板 yellow：antd ``defaultPresetColors.yellow``（Rate starColor）
+        yellow = generate_palette(seeds.color_yellow, is_dark=seeds.is_dark)
         neutral = generate_neutral_palette(
             seeds.color_bg_base,
             seeds.color_text_base,
@@ -267,6 +278,13 @@ class Theme:
 
         # === Error 系列（hover 使用 palette[5]，与 AntD colorErrorHover 一致）===
         self._assign_semantic("error", error, hover_index=5)
+
+        # === 预设色板（antd defaultPresetColors；Rate starColor = yellow6）===
+        # 与 primary / success / warning 同构：``yellow`` 即色板 6 档（基色）。
+        self.yellow = yellow[6]
+        self.yellow_hover = yellow[5]
+        self.yellow_active = yellow[7]
+        self.yellow_bg = yellow[1]
 
         # === 中性色（AntD generateNeutralColorPalettes）===
         self.text = neutral["text"]
@@ -390,6 +408,10 @@ class Theme:
         self.control_padding_horizontal_sm = 8
         self.control_padding_horizontal_lg = 16
         self.control_padding_vertical = 4
+
+        # === 不透明度 Alias（antd ``theme/util/alias.js``）===
+        # ``opacityLoading: 0.65``：Button loading 整体 / Switch disabled+loading 共用。
+        self.opacity_loading = 0.65
 
         # 组件专属尺寸/间距已全部归位 ui/_metrics.py（T12c–T12d）
 

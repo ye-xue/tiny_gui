@@ -1061,6 +1061,23 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 >
 > 同理暂缓：Table 表面圆角只作用顶部两角、表头列分隔线常显（`headerSplitColor`）。
 
+**第五批（P0 低风险零散 token；2026-12-10）**
+
+| 组件 | 修正项 | 旧 → 新（antd 来源） |
+|:---|:---|:---|
+| Button | 尺寸 / 间距 / loading / text 变体 | 圆角统一 6→**按档 4/6/8**（`borderRadiusSM` / `borderRadius` / `borderRadiusLG`）；SM 字号 12→**14**（`contentFontSizeSM ?? fontSize`）；`iconGap` 4→**8**（`marginXS`）；loading 整体 **opacity 0.65**（`opacityLoading`，新增 Alias `opacity_loading`）；text 变体默认 hover→**`fill_tertiary`**、active→**`fill`**，语义色 hover→`X_bg_hover`、active→`X_border` |
+| Tag | filled / outlined / checkable / close / disabled | filled 边框→**透明**；outlined 中性底→**`fill_tertiary`**；checkable 未选中→**透明无边框**、checked hover→**`primary_hover`**；关闭件改为**无彩色圆底**，仅 `text_tertiary`→`text`；disabled 底→**`fill_tertiary`**（`colorBgContainerDisabled`） |
+| Select | 面板 / 选项 / 触发器 / clear / chip | 选项水平内边距 10→**12**（`controlPaddingHorizontal`）；面板内边距 0→**4**（`paddingXXS`）并计入面板总高；选项圆角→**`border_radius_sm`**；触发器 hover→**`primary_hover`**（focus 仍 `primary`）；clear 14→**12**、色→**`text_quaternary`**；多选 chip 高 22→**24** |
+| Input | addon / clear | addon 内边距 8→**7/11/11**（`paddingInline`）；addon 底→**`fill_quaternary`**（`colorFillAlter`）；clear 14→**12**、色→**`text_quaternary`** |
+| Switch | loading 图标 | 关闭态→**`rgba(0,0,0,opacityLoading)`**、开启态→**`primary`**（`switchLoadingIconColor` / `switchColor`） |
+| Rate | 星尺寸 / 间距 / 颜色 | SM 16→**15**、LG 24→**25**（`controlHeight×0.625`）；间距统一 **8**（`marginXS`）；星色 warning→**`yellow6`**（新增预设色板 Alias `yellow`）；空星 `fill`→**`fill_secondary`**（`starBg = colorFillContent`） |
+| Empty | 插画 / 文案 / 间距 | 插画 48→**100**（`controlHeightLG×2.5`；compact 88）；描述 16→**14**、`text_secondary`→**`text_tertiary`**；外层内边距 16→**8**（`marginInline = marginXS`） |
+| Form / FormItem | label / help / extra | 每个 label 后追加 **`:`**；label 高度→**`controlHeight(32)`**；help / extra 12→**14**、`text_secondary`→**`text_tertiary`** |
+
+> 说明：上表为 `antd@6.7.2` 逐文件复核后的落地值；P0 只动 token / 度量与局部绘制，
+> 未改变组件公开 API。Switch 按下拉伸（`switchHandleActiveInset: -30%`）与 Drawer
+> 面板 opacity 0.7→1 在此前批次已落地。
+
 ---
 
 ## 8. 验收与回归

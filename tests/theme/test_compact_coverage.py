@@ -95,8 +95,8 @@ def test_icon_default_size_derives_from_font_size_base(default_theme):
     metrics = icon_metrics()
     assert metrics["size"] == default_theme.font_size_base + 2 == 16
     assert _is_4px_grid(metrics["size"])
-    # 空态图标默认 48（4px 网格）
-    assert empty_metrics()["icon_size"] == 48
+    # 空态图标默认 100（controlHeightLG 40 × 2.5，4px 网格）
+    assert empty_metrics()["icon_size"] == 100
     assert _is_4px_grid(empty_metrics()["icon_size"])
 
 
@@ -152,8 +152,9 @@ def test_icon_compact_size_follows_font_size_base(compact_theme):
 
 
 def test_empty_compact_icon_size_shrinks(compact_theme):
-    assert empty_metrics()["icon_size"] == 40
-    assert empty_metrics()["icon_size"] < 48
+    # antd compact：controlHeightLG 35 × 2.5 ≈ 88（4px 网格）
+    assert empty_metrics()["icon_size"] == 88
+    assert empty_metrics()["icon_size"] < 100
     assert _is_4px_grid(empty_metrics()["icon_size"])
 
 
@@ -221,7 +222,7 @@ def test_grid_view_spacing_default_and_explicit_priority(compact_theme):
 def test_empty_default_image_uses_compact_icon_size(compact_theme):
     empty = Empty()
     assert empty._image_widget is not None
-    assert empty._image_widget.size == 40
+    assert empty._image_widget.size == 88
 
 
 def test_perf_overlay_preferred_width_compact(compact_theme):

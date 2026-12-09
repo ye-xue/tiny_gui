@@ -183,11 +183,11 @@ def test_draw_empty_state_centers_and_reads_tokens():
     assert ctx.draw_text.call_count == 3
     # 图形尺寸来自 empty_metrics()，主 / 次文案字号来自主题令牌
     assert _font_of(ctx, EMPTY_IMAGE).size == int(empty_metrics()["icon_size"])
-    assert _font_of(ctx, EMPTY_DESCRIPTION).size == theme.font_size_lg
+    assert _font_of(ctx, EMPTY_DESCRIPTION).size == theme.font_size_base
     assert _font_of(ctx, "下一步说明").size == theme.font_size_sm
     # 颜色取自主题（非硬编码）
     colors = {call.args[0]: call.args[3] for call in ctx.draw_text.call_args_list}
-    assert colors[EMPTY_DESCRIPTION] == theme.text_secondary
+    assert colors[EMPTY_DESCRIPTION] == theme.text_tertiary
     assert colors["下一步说明"] == theme.text_tertiary
     assert colors[EMPTY_IMAGE] == theme.text_quaternary
 
@@ -227,7 +227,7 @@ def test_draw_empty_state_reads_theme_each_call():
     draw_empty_state(ctx_after, Rect(0, 0, 200, 100), description="X")
     color_after = ctx_after.draw_text.call_args.args[3]
 
-    assert color_before == color_after == theme_manager.current_theme.text_secondary
+    assert color_before == color_after == theme_manager.current_theme.text_tertiary
 
 
 def test_draw_empty_state_spy_context_widths_are_centered():

@@ -459,6 +459,7 @@ def test_select_reads_tokens(theme_scope):
             "Select": {
                 "selector_bg": "#111111",
                 "selector_border": "#222222",
+                "selector_border_hover": "#666666",
                 "selector_border_active": "#333333",
                 "placeholder": "#444444",
                 "border_radius": 11,
@@ -478,7 +479,7 @@ def test_select_reads_tokens(theme_scope):
 
     select._hovered = True
     select._sync_trigger()
-    assert select._trigger.border_color == Color.from_hex("#333333")
+    assert select._trigger.border_color == Color.from_hex("#666666")
 
 
 def test_select_option_tokens(theme_scope):

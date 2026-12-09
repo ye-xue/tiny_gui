@@ -35,9 +35,14 @@ class TestRate:
         assert r.effective_star_size == 20
 
     def test_size_tiers(self):
-        assert Rate(size="small").get_preferred_size()[1] == 16
+        assert Rate(size="small").get_preferred_size()[1] == 15
         assert Rate().get_preferred_size()[1] == 20
-        assert Rate(size="large").get_preferred_size()[1] == 24
+        assert Rate(size="large").get_preferred_size()[1] == 25
+
+    def test_gap_is_uniform(self):
+        # antd Rate：星间距固定 marginXS = 8
+        for size in ("small", "medium", "large"):
+            assert Rate(size=size).effective_gap == 8
 
     def test_custom_star_size_overrides_size(self):
         r = Rate(size="large", star_size=32)
@@ -74,8 +79,8 @@ class TestRateDisabledRendering:
         theme = theme_manager.current_theme
         _ctx, calls = self._draw_texts(Rate(value=3, disabled=True))
         assert len(calls) == 5
-        assert all(c["color"] == theme.warning for c in calls[:3])
-        assert all(c["color"] == theme.fill for c in calls[3:])
+        assert all(c["color"] == theme.yellow for c in calls[:3])
+        assert all(c["color"] == theme.fill_secondary for c in calls[3:])
         # 回归：禁用态曾把填充星与空星统一成 fill，导致五颗星同色无法分辨
         assert len({c["color"] for c in calls}) == 2
 
@@ -89,12 +94,12 @@ class TestRateDisabledRendering:
         ctx, calls = self._draw_texts(Rate(value=2.5, allow_half=True, disabled=True))
         # 2 颗填充 + 1 颗半星（void 底 + 裁剪后的 active 覆盖）+ 2 颗空星
         assert [c["color"] for c in calls] == [
-            theme.warning,
-            theme.warning,
-            theme.fill,
-            theme.warning,
-            theme.fill,
-            theme.fill,
+            theme.yellow,
+            theme.yellow,
+            theme.fill_secondary,
+            theme.yellow,
+            theme.fill_secondary,
+            theme.fill_secondary,
         ]
         clips = [c for c in ctx.calls if c["method"] == "clip_rect"]
         assert len(clips) == 1
