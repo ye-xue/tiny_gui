@@ -6,10 +6,11 @@ Drawer 抽屉面板组件
 import math
 from typing import Any, Callable, Optional, Tuple, Union
 
-from ...core import Font, Rect
+from ...core import Curves, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
+from ...theme import theme_manager
 from .._focus_ring import FocusableMixin, paint_focus_ring
 from .._hit_area import contains_hit, expand_hit_rect
 from .._metrics import drawer_metrics, resolve_component_tokens
@@ -66,6 +67,9 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
     # ``duration_slow``（0.3s，antd Drawer 的 motionDurationSlow；动效关闭时由
     # motion_duration() 归零并跳变终值）。不在类属性 / 构造器里快照时长。
     _anim_duration_token = "slow"
+    # antd Drawer motion `transition: all` 使用 CSS `ease`（不是 easeOutCirc）
+    _anim_enter_curve = Curves.ease
+    _anim_leave_curve = Curves.ease
 
     # ── 声明式属性（reactive_attr）──
     placement = reactive_attr(default=DrawerPlacement.RIGHT, invalidates="layout", enum=DrawerPlacement)
@@ -444,6 +448,21 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         anim_dx, anim_dy = self._anim_offset
         return (panel_x + anim_dx, panel_y + anim_dy, panel_w, panel_h)
 
+    def _shadow_offsets(self) -> Tuple[float, float]:
+        """面板阴影方向（antd boxShadowDrawerLeft/Right/Up/Down）。
+
+        左右抽屉阴影沿水平方向外扩、上下抽屉沿垂直方向外扩；偏移量取
+        secondary 档 ``offset_y`` 令牌（6），模糊半径仍由 shadow helper 读取。
+        """
+        offset = float(theme_manager.current_theme.shadow_secondary_offset_y)
+        if self.placement == DrawerPlacement.RIGHT:
+            return (-offset, 0.0)
+        if self.placement == DrawerPlacement.LEFT:
+            return (offset, 0.0)
+        if self.placement == DrawerPlacement.TOP:
+            return (0.0, offset)
+        return (0.0, -offset)
+
     def _close_button_rect(self) -> Tuple[float, float, float]:
         """关闭按钮**视觉**矩形 (x, y, size)，本地坐标（不含滑入偏移）。"""
         metrics = drawer_metrics()
@@ -562,11 +581,14 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
             header_h = self._header_height()
             footer_area = self._footer_area_height()
             inner_w = max(0.0, panel_w - padding_h * 2)
-            content_h = max(0.0, panel_h - header_h - footer_area - padding_v)
+            # antd body `padding: paddingLG(24)` 四边一致：正文上下各留 padding_v
+            content_h = max(0.0, panel_h - header_h - footer_area - padding_v * 2)
 
             if self._child and content_h > 0:
                 child_w, child_h = self._child.layout(BoxConstraints(0, inner_w, 0, content_h))
-                self._child.set_bounds_internal(panel_x + padding_h, panel_y + header_h, child_w, child_h)
+                self._child.set_bounds_internal(
+                    panel_x + padding_h, panel_y + header_h + padding_v, child_w, child_h
+                )
 
             if self._extra is not None:
                 close_space = close_size + close_gap if self._closable else 0.0
@@ -589,8 +611,9 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
                 # antd footer `padding: paddingXS(8) padding(16)`：横纵内边距不同值
                 footer_padding_h = float(metrics["footer_padding_h"])
                 footer_h = max(0.0, footer_area - footer_padding_v * 2)
+                footer_inner_w = max(0.0, panel_w - footer_padding_h * 2)
                 footer_w, footer_real_h = self._footer.layout(
-                    BoxConstraints(0, inner_w, 0, footer_h)
+                    BoxConstraints(0, footer_inner_w, 0, footer_h)
                 )
                 self._footer.set_bounds_internal(
                     panel_x + footer_padding_h,
@@ -630,8 +653,19 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
             close_x, close_y, close_size = self._close_button_rect()
             cx = close_x + close_size / 2
             cy = close_y + close_size / 2
+            if self._close_hovered and not self.disabled:
+                # antd close：hover 底 colorBgTextHover + 圆角 borderRadiusSM
+                context.draw_rectangle(
+                    Rect(close_x, close_y, close_size, close_size),
+                    fill_color=tokens["close_bg"],
+                    border_color=None,
+                    border_width=0,
+                    radius=float(theme_manager.current_theme.border_radius_sm),
+                )
             color = tokens["close_hover"] if self._close_hovered else tokens["close"]
-            half = close_size / 2 - 2
+            # antd close 盒 24、图标字形 16（paddingXS 8 的盒内边距）
+            inset = float(theme_manager.current_theme.spacing_xs) / 2.0
+            half = max(1.0, close_size / 2 - inset)
             context.draw_line(cx - half, cy - half, cx + half, cy + half, color, 1.5)
             context.draw_line(cx + half, cy - half, cx - half, cy + half, color, 1.5)
             # 关闭件 focus-visible：统一焦点环（仅聚焦；绘制期属性，不触发布局）
@@ -639,7 +673,7 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
                 paint_focus_ring(
                     context,
                     Rect(close_x, close_y, close_size, close_size),
-                    radius=float(tokens["border_radius"]),
+                    radius=float(theme_manager.current_theme.border_radius_sm),
                     border_width=float(tokens["border_width"]),
                 )
 
@@ -682,9 +716,16 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
                 context.set_opacity(max(0.0, min(1.0, panel_opacity)))
 
             drawer_rect = Rect(panel_x, panel_y, panel_w, panel_h)
-            # 表面语言 = 次级阴影 + bg_elevated + 表面圆角（不再用直角 / 描边表达层级）
+            # 表面语言 = 次级阴影 + bg_elevated；方向随 placement（antd boxShadowDrawer*）
             panel_radius = float(tokens["border_radius"])
-            paint_shadow_group(context, drawer_rect, panel_radius)
+            shadow_dx, shadow_dy = self._shadow_offsets()
+            paint_shadow_group(
+                context,
+                drawer_rect,
+                panel_radius,
+                offset_x=shadow_dx,
+                offset_y=shadow_dy,
+            )
             context.draw_rectangle(
                 drawer_rect,
                 fill_color=tokens["bg"],
@@ -720,7 +761,10 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
     def paint_bounds(self) -> Tuple[float, float, float, float]:
         """绘制边界：保守包含面板阴影与滑入/滑出时超出布局矩形的绘制区域（AGENTS §18）。"""
         anim_dx, anim_dy = self._anim_offset
-        sx, sy, sw, sh = shadow_group_bounds(self.width, self.height)
+        shadow_dx, shadow_dy = self._shadow_offsets()
+        sx, sy, sw, sh = shadow_group_bounds(
+            self.width, self.height, offset_x=shadow_dx, offset_y=shadow_dy
+        )
         left = sx + min(0.0, anim_dx)
         top = sy + min(0.0, anim_dy)
         return (left, top, sw + abs(anim_dx), sh + abs(anim_dy))

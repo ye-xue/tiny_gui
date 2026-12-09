@@ -12,7 +12,7 @@
 偏移、模糊半径必须来自同一档（GUIDE_design §2.4 / AGENTS §6），禁止跨档拼装。
 """
 
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from ...core import Color, Rect
 from ...platform.hints import bitmap_cache_enabled
@@ -62,18 +62,26 @@ def _shadow_group_tokens(group: str) -> Tuple[Color, float, float]:
 
 
 def shadow_group_bounds(
-    width: float, height: float, group: str = "secondary"
+    width: float,
+    height: float,
+    group: str = "secondary",
+    *,
+    offset_x: Optional[float] = None,
+    offset_y: Optional[float] = None,
 ) -> Tuple[float, float, float, float]:
     """阴影相对组件布局矩形 ``(0, 0, width, height)`` 的保守绘制边界。
 
     供绘制超出布局矩形的组件重写 ``paint_bounds()``（AGENTS §18）：各层最大
-    外扩 ``blur / 2``（CSS blur 语义），整体按 ``offset_y`` 下移（负偏移向上）。
+    外扩 ``blur / 2``（CSS blur 语义），整体按 ``offset_x`` / ``offset_y`` 平移
+    （未显式传入时读取档位 token）。Drawer 按 placement 传入方向偏移。
     """
-    _color, offset_y, blur = _shadow_group_tokens(group)
+    _color, token_offset_y, blur = _shadow_group_tokens(group)
+    dx = 0.0 if offset_x is None else float(offset_x)
+    dy = token_offset_y if offset_y is None else float(offset_y)
     spread = _blur_spread(blur)
-    left = -spread
-    top = -spread + min(0.0, offset_y)
-    return (left, top, width + spread * 2, height + spread * 2 + abs(offset_y))
+    left = -spread + min(0.0, dx)
+    top = -spread + min(0.0, dy)
+    return (left, top, width + spread * 2 + abs(dx), height + spread * 2 + abs(dy))
 
 
 def paint_shadow_group(
@@ -82,6 +90,9 @@ def paint_shadow_group(
     radius: float,
     group: str = "secondary",
     opacity: float = 1.0,
+    *,
+    offset_x: Optional[float] = None,
+    offset_y: Optional[float] = None,
 ) -> None:
     """绘制某一档主题阴影（8 层同心圆角矩形，同档 color/offset/blur）。
 
@@ -92,8 +103,12 @@ def paint_shadow_group(
         group: 阴影档位 ``"light"`` / ``"medium"`` / ``"secondary"``。
         opacity: 整体不透明度（0–1），用于 hover / 显隐过渡期按进度淡入淡出；
             只缩放档位颜色的 alpha，不改变档位令牌本身。
+        offset_x / offset_y: 可选的定向偏移覆盖（None = 读取档位 token）。
+            Drawer 等贴边浮层按 placement 传入方向偏移。
     """
-    color, offset_y, blur = _shadow_group_tokens(group)
+    color, token_offset_y, blur = _shadow_group_tokens(group)
+    dx = 0.0 if offset_x is None else float(offset_x)
+    dy = token_offset_y if offset_y is None else float(offset_y)
     if opacity <= 0.0:
         return
     if opacity < 1.0:
@@ -111,8 +126,8 @@ def paint_shadow_group(
             grow = spread * ratio
             ctx.draw_rectangle(
                 Rect(
-                    surface_x - grow,
-                    surface_y - grow + offset_y * ratio,
+                    surface_x - grow + dx * ratio,
+                    surface_y - grow + dy * ratio,
                     rect.width + grow * 2,
                     rect.height + grow * 2,
                 ),
@@ -124,12 +139,12 @@ def paint_shadow_group(
         _draw_layers(context, rect.x, rect.y)
         return
 
-    # 阴影覆盖区域：各层最大外扩 spread（blur / 2），整体下移 offset_y
+    # 阴影覆盖区域：各层最大外扩 spread（blur / 2），整体按偏移平移
     dest = Rect(
-        rect.x - spread,
-        rect.y - spread + offset_y,
-        rect.width + spread * 2,
-        rect.height + spread * 2,
+        rect.x - spread + min(0.0, dx),
+        rect.y - spread + min(0.0, dy),
+        rect.width + spread * 2 + abs(dx),
+        rect.height + spread * 2 + abs(dy),
     )
     cache_id = (
         f"{_CACHE_TAG}:{group}",
@@ -137,7 +152,8 @@ def paint_shadow_group(
         round(dest.height, 2),
         round(radius, 2),
         round(blur, 2),
-        round(offset_y, 2),
+        round(dx, 2),
+        round(dy, 2),
         color.r,
         color.g,
         color.b,
@@ -151,9 +167,9 @@ def paint_shadow_group(
 
     create_cached = getattr(context, "create_bitmap_cache", None)
     if callable(create_cached):
-        # 离屏位图的原点 = 表面左上角左移 spread、上移 spread - offset_y
+        # 离屏位图的原点 = 表面左上角相对 dest 的偏移（含方向偏移取负侧）
         def _draw_offscreen(ctx) -> None:
-            _draw_layers(ctx, spread, spread - offset_y)
+            _draw_layers(ctx, spread - min(0.0, dx), spread - min(0.0, dy))
 
         if create_cached(cache_id, dest.width, dest.height, _draw_offscreen):
             if callable(draw_cached) and draw_cached(cache_id, dest):

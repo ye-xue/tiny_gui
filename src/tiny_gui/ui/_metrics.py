@@ -1830,15 +1830,17 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             medium: {
                 "width": _DRAWER_WIDTH,
                 "large_width": _DRAWER_LARGE_WIDTH,
-                # antd drawer body `padding: paddingLG(24)`（四边等值）
+                # antd drawer body `padding: paddingLG(24)`，四边一致
                 "padding_h": 24,
                 "padding_v": 24,
                 # antd footer `padding: paddingXS(8) padding(16)`
                 "footer_padding_v": 8,
                 "footer_padding_h": 16,
-                "header_height": 48,
-                "close_size": 16,
-                "close_gap": 12,
+                # antd header = padding(16) + lineHeightLG(24) + padding(16) = 56
+                "header_height": 56,
+                # antd close = fontSizeLG(16) + paddingXS(8) = 24 盒
+                "close_size": 24,
+                "close_gap": 8,
             }
         },
         "perf_overlay": {
@@ -2320,7 +2322,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "drawer": {
             "title_font_size": theme.font_size_lg,
             "title_weight": theme.font_weight_strong,
-            "border_radius": theme.border_radius_lg,
+            # antd Drawer 面板 `-section` 无圆角
+            "border_radius": 0,
             "border_width": theme.line_width,
         },
         "table": {

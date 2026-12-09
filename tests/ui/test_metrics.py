@@ -212,13 +212,14 @@ DRAWER_EXTRA = {
     # antd footer `padding: paddingXS(8) padding(16)`
     "footer_padding_v": 8,
     "footer_padding_h": 16,
-    "header_height": 48,
-    "close_size": 16,
-    "close_gap": 12,
+    "header_height": 56,
+    "close_size": 24,
+    "close_gap": 8,
     # Phase 2 ComponentToken：标题字号 / 字重 / 表面圆角与描边（Alias 派生）
     "title_font_size": 16,
     "title_weight": 600,
-    "border_radius": 8,
+    # antd Drawer `-section` 无圆角
+    "border_radius": 0,
     "border_width": 1,
 }
 NOTIFICATION_EXTRA = {

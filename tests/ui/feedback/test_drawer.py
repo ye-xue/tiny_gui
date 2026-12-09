@@ -116,6 +116,23 @@ class TestDrawerSizeAndHeader:
         d.layout(BoxConstraints(0, 1000, 0, 800))
         assert d._panel_width == 736
 
+    def test_antd_header_body_and_close_metrics(self):
+        """antd：header 56、body 四边 24、close 24 盒 + gap 8。"""
+        from tiny_gui.ui import Text
+        from tiny_gui.ui._metrics import drawer_metrics
+
+        metrics = drawer_metrics()
+        assert metrics["header_height"] == 56
+        assert metrics["padding_h"] == metrics["padding_v"] == 24
+        assert metrics["close_size"] == 24
+        assert metrics["close_gap"] == 8
+
+        body = Text("BODY")
+        d = Drawer(title="T", child=body, open=True)
+        d.layout(BoxConstraints(0, 600, 0, 400))
+        assert body.offset_y == metrics["header_height"] + metrics["padding_v"]
+        assert d._close_button_rect()[2] == 24
+
 
 class TestDrawerCloseButtonAndSlots:
     @staticmethod
@@ -168,7 +185,9 @@ class TestDrawerCloseButtonAndSlots:
         win, runner = self._mount(headless_runner, d)
         try:
             metrics = drawer_metrics()
-            without_footer = d._panel_height - metrics["header_height"] - metrics["padding_v"]
+            without_footer = (
+                d._panel_height - metrics["header_height"] - metrics["padding_v"] * 2
+            )
             assert body.height <= without_footer
             assert d._footer_area_height() > 0
         finally:

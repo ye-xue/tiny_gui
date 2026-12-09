@@ -96,15 +96,16 @@ class TestDurationToken:
         assert Drawer._anim_duration is None
         assert Drawer._anim_duration_token == "slow"
 
-    def test_enter_and_leave_curves_kept(self):
+    def test_enter_and_leave_use_css_ease(self):
         root = _MockRoot()
         drawer = Drawer(title="t")
         drawer.parent = root
         drawer.show()
-        assert drawer._anim_curved._curve is Curves.ease_out_circ
+        # antd Drawer 面板 `transition: all` → CSS ease（非 easeOutCirc）
+        assert drawer._anim_curved._curve is Curves.ease
         _drive(drawer._anim_ctrl, drawer._anim_ctrl.duration + 0.01)
         drawer.hide()
-        assert drawer._anim_curved._curve is Curves.ease_in_out_circ
+        assert drawer._anim_curved._curve is Curves.ease
 
 
 class TestSlideHitSync:
@@ -146,21 +147,32 @@ class TestSlideHitSync:
         from tiny_gui.ui.feedback._shadow import shadow_group_bounds
 
         drawer = self._prepared("right")
-        sx, sy, sw, sh = shadow_group_bounds(drawer.width, drawer.height)
+        offset = float(theme_manager.current_theme.shadow_secondary_offset_y)
+        sx, sy, sw, sh = shadow_group_bounds(
+            drawer.width, drawer.height, offset_x=-offset, offset_y=0.0
+        )
         left, top, width, height = drawer.paint_bounds()
         assert (left, top) == pytest.approx((sx, sy))
         assert width == pytest.approx(sw + 378 * 0.5)
         assert height == pytest.approx(sh)
 
         left_drawer = self._prepared("left")
+        lsx, lsy, lsw, lsh = shadow_group_bounds(
+            left_drawer.width, left_drawer.height, offset_x=offset, offset_y=0.0
+        )
         left, top, width, height = left_drawer.paint_bounds()
-        assert left == pytest.approx(sx - 378 * 0.5)
-        assert width == pytest.approx(sw + 378 * 0.5)
+        assert left == pytest.approx(lsx - 378 * 0.5)
+        assert top == pytest.approx(lsy)
+        assert width == pytest.approx(lsw + 378 * 0.5)
+        assert height == pytest.approx(lsh)
 
         bottom_drawer = self._prepared("bottom", size=120)
+        bsx, bsy, bsw, bsh = shadow_group_bounds(
+            bottom_drawer.width, bottom_drawer.height, offset_x=0.0, offset_y=-offset
+        )
         _left, top, _width, height = bottom_drawer.paint_bounds()
-        assert top == pytest.approx(sy)
-        assert height == pytest.approx(sh + 120 * 0.5)
+        assert top == pytest.approx(bsy)
+        assert height == pytest.approx(bsh + 120 * 0.5)
 
     def test_subtree_culling_disabled(self):
         assert Drawer._allows_subtree_culling is False

@@ -144,7 +144,7 @@ class TestMetricsDefaults:
         drawer = drawer_metrics()
         # antd Drawer body `padding: paddingLG(24)` 四边等值；footer `paddingXS(8) padding(16)`
         assert (drawer["padding_h"], drawer["padding_v"], drawer["footer_padding_v"]) == (24, 24, 8)
-        assert (drawer["header_height"], drawer["close_size"], drawer["close_gap"]) == (48, 16, 12)
+        assert (drawer["header_height"], drawer["close_size"], drawer["close_gap"]) == (56, 24, 8)
         notification = notification_metrics()
         # antd `notificationPadding: paddingMD(20) paddingContentHorizontalLG(24)`
         assert (
@@ -296,10 +296,10 @@ class TestDrawerMetrics:
         drawer = Drawer(title="T", child=probe, placement="left", open=True)
         drawer.layout(BoxConstraints(0, 400, 0, 300))
         assert probe.offset_x == pytest.approx(24)  # padding_h
-        assert probe.offset_y == pytest.approx(48)  # header_height
+        assert probe.offset_y == pytest.approx(56 + 24)  # header_height + padding_v
         assert probe.received.max_width == pytest.approx(378 - 2 * 24)  # panel - 2*padding_h
         # antd drawer body padding = paddingLG(24) 四边等值
-        assert probe.received.max_height == pytest.approx(300 - 48 - 24)  # panel - header - padding_v
+        assert probe.received.max_height == pytest.approx(300 - 56 - 2 * 24)
 
         extra = Text("EX")
         footer = Text("FOOT")
@@ -307,8 +307,8 @@ class TestDrawerMetrics:
             title="T", child=_LayoutProbe(), extra=extra, footer=footer, placement="left", open=True
         )
         drawer2.layout(BoxConstraints(0, 400, 0, 300))
-        assert extra.offset_x == pytest.approx(378 - 24 - (16 + 12) - extra.width)
-        assert extra.offset_y == pytest.approx((48 - extra.height) / 2)
+        assert extra.offset_x == pytest.approx(378 - 24 - (24 + 8) - extra.width)
+        assert extra.offset_y == pytest.approx((56 - extra.height) / 2)
         # antd footer `padding: paddingXS(8) padding(16)`
         assert footer.offset_x == pytest.approx(16)
         assert footer.offset_y == pytest.approx(300 - (footer.height + 2 * 8) + 8)
@@ -336,9 +336,9 @@ class TestDrawerMetrics:
             )
             drawer2.layout(BoxConstraints(0, 400, 0, 300))
             assert probe.offset_x == pytest.approx(30)
-            assert probe.offset_y == pytest.approx(60)
+            assert probe.offset_y == pytest.approx(60 + 20)
             assert probe.received.max_width == pytest.approx(378 - 2 * 30)
-            assert probe.received.max_height == pytest.approx(300 - 60 - 20)
+            assert probe.received.max_height == pytest.approx(300 - 60 - 2 * 20)
             assert extra.offset_x == pytest.approx(378 - 30 - (24 + 30) - extra.width)
             # antd footer 横内边距来自独立 token（padding=16），不随 padding_h 覆盖
             assert footer.offset_x == pytest.approx(16)
