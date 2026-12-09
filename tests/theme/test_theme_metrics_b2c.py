@@ -506,9 +506,10 @@ def _make_cascader(**kwargs) -> Cascader:
 class TestCascaderMetrics:
     def test_defaults_lock_trigger_and_panel_geometry(self):
         metrics = cascader_metrics(ComponentSize.MEDIUM)
-        assert (metrics["row_padding_x"], metrics["row_gap"]) == (8, 6)
+        assert (metrics["row_padding_x"], metrics["row_gap"]) == (12, 8)
         assert (metrics["panel_padding"], metrics["search_gap"], metrics["icon_gap"]) == (4, 4, 4)
         assert (metrics["tag_gap"], metrics["icon_size"]) == (4, 12)
+        assert (metrics["menu_width"], metrics["trigger_width"], metrics["max_height"]) == (111, 184, 180)
 
         cascader = _make_cascader()
         cascader.layout(BoxConstraints.tight(240.0, 32.0))
@@ -519,8 +520,8 @@ class TestCascaderMetrics:
         panel = cascader._panel
         assert panel is not None
         rows = panel._column_rows[0]
-        assert rows[0].padding == (8, 0, 8, 0)
-        assert rows[0]._children[0].spacing == 6
+        assert rows[0].padding == (12, 0, 12, 0)
+        assert rows[0]._children[0].spacing == 8
 
     def test_component_overrides_drive_trigger_and_panel(self):
         with _seeded_theme(
@@ -737,6 +738,7 @@ class TestInputSegmentedTreeSelectInputNumberMetrics:
         tree_select = tree_select_metrics()
         assert (tree_select["icon_gap"], tree_select["tag_gap"], tree_select["icon_size"]) == (4, 4, 12)
         assert tree_select["trigger_width"] == 220
+        assert (tree_select["panel_padding_v"], tree_select["panel_padding_h"]) == (8, 4)
 
         inp = Input(value="secret", type=InputType.PASSWORD, allow_clear=True, visibility_toggle=True, show_count=True)
         inp.layout(BoxConstraints.tight(320.0, 32.0))

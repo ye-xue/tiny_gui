@@ -653,6 +653,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "padding_y",
         "item_height",
         "menu_width",
+        "trigger_width",
         "max_height",
         "checkbox_size",
         "row_padding_x",
@@ -665,7 +666,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     "tree_select": (
         "max_height",
-        "panel_padding",
+        "panel_padding_v",
+        "panel_padding_h",
         "min_width",
         "icon_gap",
         "tag_gap",
@@ -2036,7 +2038,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "tree_select": {
             medium: {
                 "max_height": 320,
-                "panel_padding": 4,
+                # antd tree-select dropdown 垂直 paddingXS(8) / 水平 paddingXXS(4)
+                "panel_padding_v": 8,
+                "panel_padding_h": 4,
                 "min_width": 200,
                 "icon_gap": 4,
                 "tag_gap": 4,
@@ -2151,11 +2155,14 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             small: {
                 **_control_common(small),
                 "item_height": _OPTION_HEIGHT[small],
-                "menu_width": 180,
-                "max_height": 320,
+                # antd controlItemWidth = 111（最小列宽）/ dropdownHeight = 180
+                "menu_width": 111,
+                "trigger_width": 184,
+                "max_height": 180,
                 "checkbox_size": 16,
-                "row_padding_x": 8,
-                "row_gap": 6,
+                # antd optionPadding horizontal = paddingSM(12)
+                "row_padding_x": 12,
+                "row_gap": 8,
                 "panel_padding": 4,
                 "search_gap": 4,
                 "icon_gap": 4,
@@ -2165,11 +2172,12 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             medium: {
                 **_control_common(medium),
                 "item_height": _OPTION_HEIGHT[medium],
-                "menu_width": 180,
-                "max_height": 320,
+                "menu_width": 111,
+                "trigger_width": 184,
+                "max_height": 180,
                 "checkbox_size": 16,
-                "row_padding_x": 8,
-                "row_gap": 6,
+                "row_padding_x": 12,
+                "row_gap": 8,
                 "panel_padding": 4,
                 "search_gap": 4,
                 "icon_gap": 4,
@@ -2179,11 +2187,12 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             large: {
                 **_control_common(large),
                 "item_height": _OPTION_HEIGHT[large],
-                "menu_width": 180,
-                "max_height": 320,
+                "menu_width": 111,
+                "trigger_width": 184,
+                "max_height": 180,
                 "checkbox_size": 16,
-                "row_padding_x": 8,
-                "row_gap": 6,
+                "row_padding_x": 12,
+                "row_gap": 8,
                 "panel_padding": 4,
                 "search_gap": 4,
                 "icon_gap": 4,
@@ -2667,7 +2676,13 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
         for size in (small, medium, large)
     }
     tables["tree_select"] = {
-        medium: {**tables["tree_select"][medium], "max_height": 280, "panel_padding": 4, "min_width": 180}
+        medium: {
+            **tables["tree_select"][medium],
+            "max_height": 280,
+            "panel_padding_v": 4,
+            "panel_padding_h": 4,
+            "min_width": 180,
+        }
     }
     # Chart：compact 收缩标题 / 副标题 / 图例高度与轴标签间距、图例色块尺寸
     # （字号已随主题字号阶梯收缩；布局类收缩值保持 4px 网格，paint_margin 维持

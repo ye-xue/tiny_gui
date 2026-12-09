@@ -51,19 +51,20 @@ class _TreeSelectPanel(AnchoredPanel):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         metrics = tree_select_metrics()
-        pad = float(metrics["panel_padding"])
+        pad_v = float(metrics["panel_padding_v"])
+        pad_h = float(metrics["panel_padding_h"])
         anchor_width = self._tree_select.width
         width = max(float(metrics["min_width"]), anchor_width)
         width = min(width, constraints.max_width)
         tree = self._tree_select._tree
         pref_h = tree.get_preferred_size()[1] if tree is not None else 0.0
-        height = min(float(metrics["max_height"]), pref_h + 2 * pad)
+        height = min(float(metrics["max_height"]), pref_h + 2 * pad_v)
         self.width, self.height = constraints.constrain(width, height)
         if tree is not None:
-            inner_w = max(10.0, self.width - 2 * pad)
-            inner_h = max(10.0, self.height - 2 * pad)
+            inner_w = max(10.0, self.width - 2 * pad_h)
+            inner_h = max(10.0, self.height - 2 * pad_v)
             tree.layout(BoxConstraints.tight(inner_w, inner_h))
-            tree.set_bounds_internal(pad, pad, inner_w, inner_h)
+            tree.set_bounds_internal(pad_h, pad_v, inner_w, inner_h)
         return (self.width, self.height)
 
     def _render_content(self, context: IGraphicsContext):

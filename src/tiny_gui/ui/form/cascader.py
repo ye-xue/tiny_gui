@@ -228,7 +228,13 @@ class _CascaderPanel(AnchoredPanel):
                 )
             )
         row_children.append(
-            Text(text=option.label, font_size=font_size, color=label_color, selectable=False)
+            Text(
+                text=option.label,
+                font_size=font_size,
+                color=label_color,
+                selectable=False,
+                strong=is_active,
+            )
         )
         has_children = bool(option.children) or (
             option.children is None
@@ -236,7 +242,7 @@ class _CascaderPanel(AnchoredPanel):
             and cascader.load_data is not None
         )
         if has_children:
-            row_children.append(Right(size=float(metrics["icon_size"]), color=t.text_quaternary))
+            row_children.append(Right(size=float(metrics["icon_size"]), color=t.text_tertiary))
 
         base_bg = (
             surface_colors(t, "primary").bg
@@ -250,6 +256,7 @@ class _CascaderPanel(AnchoredPanel):
             width=int(metrics["menu_width"]),
             height=int(row_h),
             color=base_bg,
+            border_radius=t.border_radius_sm,
             padding=(row_padding_x, 0, row_padding_x, 0),
             child=Row(
                 children=row_children,
@@ -291,6 +298,7 @@ class _CascaderPanel(AnchoredPanel):
         return Container(
             width=int(metrics["menu_width"]),
             height=int(metrics["item_height"]),
+            border_radius=t.border_radius_sm,
             padding=(metrics["row_padding_x"], 0, metrics["row_padding_x"], 0),
             child=Text(
                 text=text,
@@ -321,6 +329,7 @@ class _CascaderPanel(AnchoredPanel):
         row = Container(
             width=int(metrics["menu_width"]),
             height=int(metrics["item_height"]),
+            border_radius=t.border_radius_sm,
             padding=(metrics["row_padding_x"], 0, metrics["row_padding_x"], 0),
             child=Row(
                 children=row_children,
@@ -1433,14 +1442,14 @@ class Cascader(ThemeListenerMixin):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         metrics = cascader_metrics(self._size)
-        return (200.0, float(metrics["height"]))
+        return (float(metrics["trigger_width"]), float(metrics["height"]))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         metrics = cascader_metrics(self._size)
         height = float(metrics["height"])
         pad_x = float(metrics["padding_x"])
         finite = constraints.max_width != float("inf") and constraints.max_width > 0
-        width = float(constraints.max_width) if finite else 200.0
+        width = float(constraints.max_width) if finite else float(metrics["trigger_width"])
 
         right = width - pad_x
         icon_size = float(metrics["icon_size"])

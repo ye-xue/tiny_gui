@@ -72,7 +72,7 @@ class TestTreeSelectEmptyState:
         assert panel.height >= MIN_EMPTY_PANEL_HEIGHT
         # 非 8px 回归护栏：空态面板不再只有 panel_padding 的高度
         metrics = tree_select_metrics()
-        assert panel.height > 2 * metrics["panel_padding"]
+        assert panel.height > 2 * metrics["panel_padding_v"]
         assert panel.height <= metrics["max_height"]
 
     def test_non_empty_tree_hides_empty_state(self, headless_runner):
