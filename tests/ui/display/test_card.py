@@ -1,6 +1,57 @@
 from tiny_gui.ui import BoxConstraints, Card, CardVariant, Text
 
 
+class TestCardHeaderGeometry:
+    def test_header_height_uses_line_height_and_seed_padding(self):
+        """antd `headerHeight = fontSizeLG × lineHeightLG + padding × 2`。
+
+        `padding` 是 seed padding(16)，不是横向 `headerPadding`(24)；早期实现用
+        「字号 + 上下 header_padding」把头部高度算成 64（正确 56）。
+        """
+        from tiny_gui.theme import theme_manager
+        from tiny_gui.ui._metrics import card_metrics
+
+        theme = theme_manager.current_theme
+        card = Card(title="标题")
+        card.layout(BoxConstraints.tight(300, 200))
+        expected = theme.font_size_lg * (theme.line_height_lg / theme.font_size_lg) + (
+            card_metrics()["header_vertical_pad"] * 2
+        )
+        assert card._get_header_height() == expected
+        assert expected == 56
+
+    def test_subtitle_adds_one_line_and_gap(self):
+        from tiny_gui.ui._metrics import card_metrics
+
+        title_only = Card(title="标题")
+        with_sub = Card(title="标题", subtitle="副标题")
+        for card in (title_only, with_sub):
+            card.layout(BoxConstraints.tight(300, 200))
+        metrics = card_metrics()
+        assert with_sub._get_header_height() == (
+            title_only._get_header_height() + metrics["subtitle_font_size"] + metrics["header_gap"]
+        )
+
+    def test_compact_header_tightens_with_padding(self):
+        from tiny_gui.theme import SeedTokens, Theme, theme_manager
+        from tiny_gui.ui._metrics import card_metrics
+
+        original = theme_manager.current_theme.name
+        theme_manager.register(Theme(SeedTokens(name="_card_compact_header", compact=True)))
+        theme_manager.set_theme("_card_compact_header")
+        try:
+            card = Card(title="标题")
+            card.layout(BoxConstraints.tight(300, 200))
+            theme = theme_manager.current_theme
+            expected = theme.font_size_lg * (theme.line_height_lg / theme.font_size_lg) + (
+                card_metrics()["header_vertical_pad"] * 2
+            )
+            assert card._get_header_height() == expected
+            assert card_metrics()["header_vertical_pad"] < 16
+        finally:
+            theme_manager.set_theme(original)
+
+
 class TestCard:
     def test_default(self):
         c = Card()

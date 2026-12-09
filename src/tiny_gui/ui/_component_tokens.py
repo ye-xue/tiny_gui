@@ -694,17 +694,28 @@ def _default_card_colors(theme: Theme) -> CardColors:
 
 
 def _default_table_colors(theme: Theme) -> TableColors:
-    """Table 表面配色默认值（零视觉迁移）。"""
+    """Table 表面配色默认值（对齐 antd 6.7.2 ``es/table/style/index.js``）。
+
+    antd：``headerBg`` / ``footerBg`` 是 ``colorFillAlterSolid``
+    （= ``colorFillQuaternary`` 2%），``rowSelectedBg = controlItemBgActive``，
+    ``borderColor / headerSplitColor`` 是 ``colorBorderSecondary``。
+    表尾此前误用 12% 的 ``fill_secondary``，比表头深得多。
+
+    **有意偏差**：``antd`` 的 ``rowHoverBg`` 同样是 2%，但斑马纹（本仓扩展，
+    antd 无对应）已占用最弱的 ``fill_quaternary``；两者同色会让带条纹的行
+    hover 完全不可见。故悬停保留 ``fill_tertiary``（4%），保证悬停反馈可辨。
+    """
     return TableColors(
         bg=theme.bg_container,
         text=theme.text,
         header_bg=theme.fill_quaternary,
         header_color=theme.text,
-        row_hover_bg=theme.fill_tertiary,
+        # antd：rowHoverBg = colorFillAlterSolid（= 2%，与表头同色档）
+        row_hover_bg=theme.fill_quaternary,
         row_selected_bg=surface_colors(theme).bg,
         stripe_bg=theme.fill_quaternary,
         border=theme.border_secondary,
-        summary_bg=theme.fill_secondary,
+        summary_bg=theme.fill_quaternary,
         summary_color=theme.text,
         progress_track=theme.fill_secondary,
         muted=theme.text_secondary,
@@ -788,7 +799,11 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "panel_bg": "bg_elevated",
         "panel_border": "border_secondary",
         "item_color": "text",
-        "item_hover_bg": "fill_tertiary",
+        # antd `itemHoverBg: colorBgTextHover` = colorFillSecondary（6%），
+        # `itemHoverColor: colorText`（垂直 / 内联菜单）；水平菜单才用主色。
+        "item_hover_bg": "fill_secondary",
+        "item_hover_color": "text",
+        "horizontal_item_hover_color": "primary",
         "item_selected_bg": _surface_bg(),
         "item_selected_color": "primary",
         "item_disabled_color": "text_disabled",
@@ -800,7 +815,8 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "shortcut_disabled": "text_disabled",
     },
     "Tabs": {
-        "card_bg": "fill_tertiary",
+        # antd Tabs cardBg = colorFillAlter（= colorFillQuaternary 2%）
+        "card_bg": "fill_quaternary",
         "card_bg_active": "bg_container",
         "card_border": "border_secondary",
         "item_color": "text",
@@ -840,16 +856,26 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "close": "text_placeholder",
         "close_hover": "text_tertiary",
     },
+    # antd 6.7.2 Steps 默认 `variant="filled"`（es/steps/style/status.js:190-239）：
+    # - wait：bg = colorFillTertiary(4%)、border transparent、text = colorTextLabel；
+    # - process / finish：bg = colorPrimaryBg、border transparent、text = colorPrimary；
+    # - error：bg = colorErrorBg、border transparent、text = colorError。
+    # 早期用「primary 实心 + 白勾」，属于 antd v4 的 outlined 语义。
     "Steps": {
-        "finish_bg": "primary",
-        "finish_text": "white",
+        "finish_bg": "primary_bg",
+        "finish_text": "primary",
+        "active_bg": "primary_bg",
         "active_border": "primary",
-        "wait_bg": "fill_secondary",
+        "wait_bg": "fill_tertiary",
         "wait_text": "text_secondary",
         "title": "text",
         "title_hover": "primary",
-        "description": "text_secondary",
+        # antd：等待步骤标题 = colorTextDescription（45%）
+        "wait_title": "text_tertiary",
+        # antd：item-content color = colorTextDescription
+        "description": "text_tertiary",
         "line": "border_secondary",
+        "error_bg": "error_bg",
         "error_border": "error",
     },
     "Timeline": {
@@ -861,7 +887,8 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
     },
     "Pagination": {
         "item_bg": _transparent,
-        "item_border": "border_secondary",
+        # antd：未激活项 border 透明，只有 -active 才是 colorPrimary
+        "item_border": _transparent,
         "item_color": "text",
         "item_active_color": "primary",
         "item_hover_color": "primary",
@@ -871,7 +898,8 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
     },
     "Tree": {
         "text": "text",
-        "selected_color": "primary",
+        # antd：nodeSelectedColor = colorText（选中靠底色区分，文字不变主色）
+        "selected_color": "text",
         "disabled_text": "text_disabled",
         "arrow": "text_tertiary",
         "hover_bg": "fill_tertiary",
@@ -882,10 +910,12 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "check_mark": "white",
     },
     "Upload": {
-        "drop_bg": "bg_container",
+        # antd Dragger：background = colorFillAlter（fill_quaternary）、
+        # border = 1px dashed colorBorder、hover border = colorPrimaryHover
+        "drop_bg": "fill_quaternary",
         "drop_bg_hover": "fill_quaternary",
-        "drop_border": "border_secondary",
-        "drop_border_hover": "primary",
+        "drop_border": "border",
+        "drop_border_hover": "primary_hover",
         "text": "text_secondary",
         "row_bg": "fill_quaternary",
         "progress_track": "fill_secondary",
@@ -899,13 +929,15 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
     },
     "Transfer": {
         "panel_bg": "bg_container",
-        "panel_border": "border_secondary",
-        "header_bg": "bg_layout",
+        # antd：面板 border = colorBorder；header 背景 = colorBgContainer（与面板同色）
+        "panel_border": "border",
+        "header_bg": "bg_container",
         "title": "text",
         "item_color": "text",
         "item_disabled": "text_disabled",
         "item_selected_bg": _surface_bg(),
-        "item_selected_color": "primary",
+        # antd：选中行只改底色，文字色仍为 colorText
+        "item_selected_color": "text",
         "item_hover_bg": "fill_tertiary",
         "check_border": "border_secondary",
         "check_bg": "primary",
@@ -957,10 +989,12 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
         "border_hover": "primary",
         "checked_bg": "primary",
         "checked_bg_hover": _surface_hover(),
-        "dot": "primary",
-        "dot_hover": _surface_hover(),
+        # antd：选中态是「主色实心圆 + 白色小圆点」（radioColor = colorWhite）
+        "dot": "white",
+        "dot_hover": "white",
         "disabled_bg": "fill_tertiary",
-        "disabled_border": "text_disabled",
+        # antd：disabled 边框用 colorBorder（不灰化到 text_disabled）
+        "disabled_border": "border",
         "disabled_dot": "text_disabled",
         "label": "text",
         "label_disabled": "text_disabled",
@@ -990,35 +1024,52 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
     },
     "Slider": {
         "rail": "fill_tertiary",
-        "track": "primary",
-        "thumb_bg": "bg_container",
-        "thumb_border": "primary",
-        "mark": "text_quaternary",
-        "mark_label": "text_secondary",
+        # antd：trackBg = colorPrimaryBorder（不是主色本身）
+        "track": "primary_border",
+        # 组件强调色（handle 激活 / 光圈）；antd handleActiveColor = colorPrimary
+        "accent": "primary",
+        # antd：handle 为 colorBgElevated 底 + `0 0 0 2px handleColor(colorPrimaryBorder)`；
+        # hover/active 时 `0 0 0 3px colorPrimary` + `outline 6px colorPrimary@0.2`
+        "thumb_bg": "bg_elevated",
+        "thumb_border": "primary_border",
+        "thumb_border_hover": "primary",
+        "mark_label": "text_tertiary",
+        "mark_dot": "bg_elevated",
+        "mark_dot_border": "border_secondary",
         "value_text": "text",
         "disabled_rail": "fill_tertiary",
-        "disabled_thumb": "fill",
+        "disabled_track": "fill_tertiary",
+        "disabled_thumb": "bg_container",
     },
     "Rate": {"star": "warning", "star_void": "fill"},
     "Progress": {"bg": "primary", "text": "text", "remaining": "fill_secondary"},
+    # antd 6.7.2 Segmented：trackBg=colorBgLayout / itemHoverBg=colorFillSecondary /
+    # itemSelectedBg=colorBgElevated / itemColor=colorTextLabel(=colorTextSecondary) /
+    # itemHoverColor=colorText / itemSelectedColor=colorText。
     "Segmented": {
-        "track_bg": "fill_tertiary",
+        "track_bg": "bg_layout",
         "track_bg_disabled": "fill_quaternary",
         "item_hover_bg": "fill_secondary",
-        "thumb_bg": "bg_container",
+        "thumb_bg": "bg_elevated",
         "thumb_shadow": "shadow_light_color",
+        "item_text": "text_secondary",
+        "item_hover_text": "text",
+        "item_selected_text": "text",
     },
     # ==================== Phase 3.1：display 域 ====================
-    "Avatar": {"bg": "primary", "text": "white"},
+    # antd 6.7.2 Avatar：avatarBg = colorTextPlaceholder、avatarColor = colorTextLightSolid
+    "Avatar": {"bg": "text_placeholder", "text": "white"},
     "Badge": {"bg": "error", "text": "white", "ring": "bg_container"},
     "Collapse": {
-        "header_bg": "bg_container",
-        "header_bg_hover": "fill_tertiary",
+        # antd：headerBg = colorFillAlter（= fill_quaternary 2%）
+        "header_bg": "fill_quaternary",
+        "header_bg_hover": "fill_quaternary",
         "header_bg_disabled": "fill_quaternary",
         "header_text": "text",
         "header_text_disabled": "text_disabled",
         "arrow": "text_tertiary",
-        "border": "border_secondary",
+        # antd：border = colorBorder（不是 colorBorderSecondary）
+        "border": "border",
     },
     "Divider": {"line": "border_secondary", "title": "text"},
     "Carousel": {

@@ -447,7 +447,9 @@ class TestMenuHorizontal:
         m = self._make_menu()
         w, h = m.get_preferred_size()
         assert w > 0
-        assert h == m._get_item_height()
+        # 水平栏高 = antd horizontalLineHeight（controlHeightLG × 1.15 = 46）
+        assert h == m._get_bar_height()
+        assert h > m._get_item_height()
 
     def test_bar_layout_covers_items(self):
         m = self._make_menu()
@@ -1330,8 +1332,10 @@ class TestMenuBarOverflow:
 
         ax, ay = panel.get_absolute_position()
         item_h = menu_metrics()["item_height"]
+        # 溢出起始索引随 item_pad_x / bar 宽度变化，取面板首项而不是硬编码 key
+        first_key = menu._overflow_item.children[0].key  # type: ignore[union-attr]
         runner.click(int(ax + 20), int(ay + item_h / 2))
-        assert menu.active_key == "3"
+        assert menu.active_key == first_key
         assert menu.popup_open is False
 
     def test_wide_bar_keeps_all_items(self, headless_runner):
@@ -2091,7 +2095,7 @@ class TestMenuVerticalMode:
             mode=MenuMode.VERTICAL,
             **kwargs,
         )
-        win = Window(title="T", width=400, height=300, child=menu)
+        win = Window(title="T", width=560, height=300, child=menu)
         runner = headless_runner(win)
         runner.pump_frame()
         return menu, win, runner

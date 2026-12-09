@@ -203,7 +203,6 @@ class TestBadgeStatusAndContrast:
 
 class TestBadgeGeometry:
     def test_dot_and_count_share_vertical_baseline(self):
-        theme = theme_manager.current_theme
         count = Badge(count=8)
         count.layout(BoxConstraints.tight(24, 24))
         count_ctx = _render(count)
@@ -217,9 +216,10 @@ class TestBadgeGeometry:
         dot_center_y = dot_ellipse.y + dot_ellipse.height / 2
 
         assert count_center_y == pytest.approx(dot_center_y)
-        # 偏移量来自主题 spacing token（spacing_xxs / 2），非字面量
-        assert count_center_y == pytest.approx(float(theme.spacing_xxs // 2))
-        assert count._badge_inset == theme.spacing_xxs // 2
+        # antd：`top:0; right:0; transform: translate(50%,-50%)` —— 角标中心落在锚点
+        # 右上角，内缩为 0（不再是 offset // 2）
+        assert count_center_y == pytest.approx(0.0)
+        assert count._badge_inset == 0
 
     def test_count_and_dot_have_bg_container_ring(self):
         theme = theme_manager.current_theme

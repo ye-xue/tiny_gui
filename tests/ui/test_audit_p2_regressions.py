@@ -817,7 +817,7 @@ class TestTokensAndServices:
     def test_menu_and_scrollbar_metrics(self):
         from tiny_gui.ui._metrics import menu_metrics, scrollbar_metrics
 
-        assert menu_metrics()["item_pad_x"] == 12
+        assert menu_metrics()["item_pad_x"] == 16  # antd itemPaddingInline = padding(16)
         assert scrollbar_metrics()["size"] == 8
         assert scrollbar_metrics()["min_thumb_size"] == 20
 
@@ -1169,15 +1169,20 @@ class TestContainerFormChoice:
 class TestFinalTails:
     def test_avatar_color_normalization_and_font_scale(self):
         from tiny_gui.core import Color
+        from tiny_gui.theme import theme_manager
         from tiny_gui.ui import Avatar
 
         avatar = Avatar(text="张", color="#112233", text_color=(255, 0, 0))
         assert avatar.color == Color.from_hex("#112233")
         assert avatar.text_color == Color(255, 0, 0)
         assert avatar.font_size is None
+        # antd：textFontSize 三档统一 fontSize(14)，字号不随头像档位变化
+        theme = theme_manager.current_theme
         small = Avatar(text="张", size="small")
         large = Avatar(text="张", size="large")
-        assert small.effective_font_size < large.effective_font_size
+        assert small.effective_font_size == large.effective_font_size == theme.font_size_base
+        # 显式像素尺寸仍按头像尺寸等比缩放（F-DA-25 保留）
+        assert Avatar(text="张", size=64).effective_font_size > theme.font_size_base
 
     def test_loading_base_visible_setter_relayouts(self, monkeypatch):
         from tiny_gui.ui import Spin

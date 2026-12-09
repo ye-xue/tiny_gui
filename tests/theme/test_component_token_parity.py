@@ -317,14 +317,16 @@ _PICKER_EXTRA = {
     "panel_gap": 8,
 }
 _PAGINATION_EXTRA = {
-    "gap": 4,
+    # antd itemSpacing：默认 = marginXS(8)
+    "gap": 8,
     "simple_label_pad": 8,
     "total_gap": 16,
     "jump_gap": 6,
     "extra_gap": 4,
     "arrow_size": 12,
     "size_select_width": 92,
-    "jump_input_width": 48,
+    # antd quickJumperInputWidth = controlHeightLG × 1.25 = 50
+    "jump_input_width": 50,
     # Phase 2 ComponentToken（固定值部分；theme 派生值在 _expected_metrics 内合并）
     "font_weight": 400,
     "active_font_weight": 600,
@@ -337,7 +339,8 @@ _TABS_EXTRA = {
     "min_tab_width": 40,
     # Phase 2 ComponentToken（固定值部分）
     "font_weight": 400,
-    "selected_font_weight": 600,
+    # antd：选中 tab 只改颜色，不改字重
+    "selected_font_weight": 400,
     "card_border_width": 1,
     "add_icon_size": 10,
 }
@@ -386,10 +389,10 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             LARGE: {**_control_common(control, LARGE), **tag_extra, "height": 28, "close_size": 10},
         },
         "select": {
-            # antd Select 触发器水平内边距（paddingInline - lineWidth）
+            # antd Select 触发器水平内边距（paddingInline - lineWidth）：大档不覆盖 → 11
             SMALL: {**_control_common(control, SMALL), "padding_x": 7, "item_height": 24, **_SELECT_EXTRA},
             DEFAULT: {**_control_common(control, DEFAULT), "padding_x": 11, "item_height": 32, **_SELECT_EXTRA},
-            LARGE: {**_control_common(control, LARGE), "padding_x": 15, "item_height": 40, **_SELECT_EXTRA},
+            LARGE: {**_control_common(control, LARGE), "padding_x": 11, "item_height": 40, **_SELECT_EXTRA},
         },
         "picker": {
             SMALL: {
@@ -459,7 +462,8 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
         },
         "switch": {
             SMALL: {
-                "width": 32,
+                # antd：trackMinWidthSM = handleSizeSM×2 + trackPadding×2 = 12×2+4 = 28
+                "width": 28,
                 "height": 16,
                 "thumb_size": 12,
                 "font_size": theme.font_size_sm,
@@ -488,29 +492,36 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
         },
         "slider": {
             SMALL: {
-                "thumb_size": 12,
-                "track_height": 3,
+                # antd：rail 固定 4、handle 固定 10（hover 12）、dot 8、mark 字号 14
+                "thumb_size": 10,
+                "thumb_size_hover": 12,
+                "track_height": 4,
+                "dot_size": 8,
                 "value_gap": 8,
                 "value_text_width": 80,
-                "mark_font_size": theme.font_size_sm,
+                "mark_font_size": theme.font_size_base,
                 "thumb_border_width": theme.line_width_bold,
                 "font_size": theme.font_size_base,
             },
             DEFAULT: {
-                "thumb_size": 14,
+                "thumb_size": 10,
+                "thumb_size_hover": 12,
                 "track_height": 4,
+                "dot_size": 8,
                 "value_gap": 8,
                 "value_text_width": 80,
-                "mark_font_size": theme.font_size_sm,
+                "mark_font_size": theme.font_size_base,
                 "thumb_border_width": theme.line_width_bold,
                 "font_size": theme.font_size_base,
             },
             LARGE: {
-                "thumb_size": 16,
-                "track_height": 6,
+                "thumb_size": 10,
+                "thumb_size_hover": 12,
+                "track_height": 4,
+                "dot_size": 8,
                 "value_gap": 8,
                 "value_text_width": 80,
-                "mark_font_size": theme.font_size_sm,
+                "mark_font_size": theme.font_size_base,
                 "thumb_border_width": theme.line_width_bold,
                 "font_size": theme.font_size_base,
             },
@@ -536,58 +547,67 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
             },
         },
         "progress": {
-            SMALL: {"bar_height": 6, "circle_size": 80, "info_gap": 8, "info_pad": 4},
+            SMALL: {"bar_height": 6, "circle_size": 60, "info_gap": 8, "info_pad": 4},
             DEFAULT: {"bar_height": 8, "circle_size": 120, "info_gap": 8, "info_pad": 4},
             LARGE: {"bar_height": 12, "circle_size": 160, "info_gap": 8, "info_pad": 4},
         },
         "avatar": {
+            # antd：方形圆角 sm=borderRadiusSM / md=borderRadius / lg=borderRadiusLG；
+            # textFontSize 三档统一 fontSize(14)
             SMALL: {
                 "size": 24,
                 "border_radius": theme.border_radius_sm,
                 "text_weight": theme.font_weight_strong,
+                "font_size": theme.font_size_base,
             },
             DEFAULT: {
                 "size": 32,
-                "border_radius": theme.border_radius_sm,
+                "border_radius": theme.border_radius,
                 "text_weight": theme.font_weight_strong,
+                "font_size": theme.font_size_base,
             },
             LARGE: {
                 "size": 40,
-                "border_radius": theme.border_radius_sm,
+                "border_radius": theme.border_radius_lg,
                 "text_weight": theme.font_weight_strong,
+                "font_size": theme.font_size_base,
             },
         },
         "pagination": {
-            # F-NAV-23：small 档字号与 medium 同用 font_size_sm（antd 最小正文 12）
+            # antd：small 档 12（最小正文）/ 默认与 large 用 font_size_base(14)
             SMALL: {
                 "btn_size": 24,
                 "font_size": theme.font_size_sm,
-                "item_border_radius": theme.border_radius_sm,
+                "item_border_radius": theme.border_radius,
                 **_PAGINATION_EXTRA,
+                "gap": theme.spacing_xxs,
+                "jump_input_width": 48,
             },
             DEFAULT: {
                 "btn_size": 32,
-                "font_size": theme.font_size_sm,
-                "item_border_radius": theme.border_radius_sm,
+                "font_size": theme.font_size_base,
+                "item_border_radius": theme.border_radius,
                 **_PAGINATION_EXTRA,
             },
             LARGE: {
                 "btn_size": 40,
                 "font_size": theme.font_size_base,
-                "item_border_radius": theme.border_radius_sm,
+                "item_border_radius": theme.border_radius,
                 **_PAGINATION_EXTRA,
+                "gap": theme.spacing_sm,
             },
         },
         "tabs": {
             SMALL: {
                 "tab_height": 32,
                 "indicator_height": 2,
-                "font_size": theme.font_size_sm,
+                "font_size": theme.font_size_base,
                 **_TABS_SPACING,
                 **_TABS_EXTRA,
-                "card_border_radius": theme.border_radius_sm,
+                "card_border_radius": theme.border_radius_lg,
                 "close_icon_size": theme.font_size_sm,
                 "close_gap": theme.spacing_xs,
+                **_tabs_geometry(theme),
             },
             DEFAULT: {
                 "tab_height": 40,
@@ -595,9 +615,10 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
                 "font_size": theme.font_size_base,
                 **_TABS_SPACING,
                 **_TABS_EXTRA,
-                "card_border_radius": theme.border_radius_sm,
+                "card_border_radius": theme.border_radius_lg,
                 "close_icon_size": theme.font_size_sm,
                 "close_gap": theme.spacing_xs,
+                **_tabs_geometry(theme),
             },
             LARGE: {
                 "tab_height": 48,
@@ -605,11 +626,22 @@ def _expected_metrics(theme: Theme) -> Dict[str, Dict[ComponentSize, Dict[str, i
                 "font_size": theme.font_size_lg,
                 **_TABS_SPACING,
                 **_TABS_EXTRA,
-                "card_border_radius": theme.border_radius_sm,
+                "card_border_radius": theme.border_radius_lg,
                 "close_icon_size": theme.font_size_sm,
                 "close_gap": theme.spacing_xs,
+                **_tabs_geometry(theme),
             },
         },
+    }
+
+
+def _tabs_geometry(theme: Theme) -> Dict[str, int]:
+    """antd `horizontalMargin` / `verticalItemPadding` / `verticalItemMargin`。"""
+    return {
+        "horizontal_margin": theme.spacing_md,
+        "vertical_pad_y": theme.spacing_xs,
+        "vertical_pad_x": theme.spacing_lg,
+        "vertical_gap": theme.spacing_md,
     }
 
 
@@ -701,9 +733,11 @@ def test_alert_spacing_parity(theme_name):
     row = root._children[0]
     assert row.spacing == 0
     assert row.padding == 0
+    # antd：有描述时图标间距 = marginSM(12)
     assert row._children[1].preferred_width == 12
     assert row._children[3].preferred_width == 8
-    assert row._children[4].size == 14
+    # antd：关闭件 fontSize = fontSizeIcon(12)
+    assert row._children[4].size == 12
 
     column = row._children[2]._children[0]
     assert column.spacing == 4

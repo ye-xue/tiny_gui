@@ -448,7 +448,15 @@ class Card(FocusableMixin, Component):
                     main_axis_size="max",
                     cross_axis_align="center",
                 )
-            header_container = Container(child=header_body, padding=self.effective_header_padding)
+            # antd：头部 `padding: 0 24px` —— 只有**水平**内边距，垂直由内容居中撑开；
+            # 早期实现把 header_padding(24) 当四边用，头部比 antd 高约 16px。
+            metrics = card_metrics()
+            header_h_pad = self.effective_header_padding
+            header_v_pad = int(metrics["header_vertical_pad"])
+            header_container = Container(
+                child=header_body,
+                padding=(header_h_pad, header_v_pad, header_h_pad, header_v_pad),
+            )
             column_children.append(header_container)
             # antd Card 头部分隔线与内容贴合，无上下间距
             column_children.append(Divider(margin_vertical=0))
@@ -558,12 +566,17 @@ class Card(FocusableMixin, Component):
         if not self._title and not self._subtitle:
             return 0
         tokens = card_tokens()
-        header_gap = card_metrics()["header_gap"]
-        h = float(tokens["header_font_size"]) + self.effective_header_padding * 2
+        metrics = card_metrics()
+        # antd `headerHeight = fontSizeLG × lineHeightLG + padding × 2`
+        # （es/card/style/index.js prepareComponentToken）。注意公式里的 `padding` 是
+        # seed `padding`(16)，不是横向的 `headerPadding`(24)——头部垂直内边距由
+        # `header_vertical_pad` 单独承载，早期误用 header_padding 让头部高 8px。
+        theme = theme_manager.current_theme
+        ratio = float(theme.line_height_lg) / float(theme.font_size_lg)
+        h = float(tokens["header_font_size"]) * ratio + float(metrics["header_vertical_pad"]) * 2
         if self._subtitle:
-            h += float(tokens["subtitle_font_size"]) + header_gap
+            h += float(tokens["subtitle_font_size"]) + float(metrics["header_gap"])
         return h
-
     def get_preferred_size(self) -> Tuple[float, float]:
         """回退首选尺寸（内容驱动测量用）：走 ``card_metrics()``，不再写死 300×200。"""
         metrics = card_metrics()

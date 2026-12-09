@@ -128,11 +128,13 @@ class TestMetricsDefaults:
             # antd contentPadding = 20px 24px（竖 / 横两档）
             "padding_v": 20,
             "padding_h": 24,
-            "header_gap": 12,
+            # antd `headerMarginBottom = marginXS(8)` / `footerMarginTop = marginSM(12)`
+            "header_gap": 8,
             "title_icon_gap": 8,
-            "content_gap": 16,
+            "content_gap": 12,
             "footer_gap": 8,
-            "close_size": 14,
+            # antd `modalCloseBtnSize = controlHeight(32)`，图标字号 fontSizeLG(16)
+            "close_size": 16,
             # Phase 2 ComponentToken：字号 / 图标尺寸 / 表面圆角（Alias 派生）
             "title_font_size": 16,
             "content_font_size": 14,
@@ -140,24 +142,28 @@ class TestMetricsDefaults:
             "border_radius": 8,
         }
         drawer = drawer_metrics()
-        assert (drawer["padding_h"], drawer["padding_v"], drawer["footer_padding_v"]) == (24, 12, 12)
+        # antd Drawer body `padding: paddingLG(24)` 四边等值；footer `paddingXS(8) padding(16)`
+        assert (drawer["padding_h"], drawer["padding_v"], drawer["footer_padding_v"]) == (24, 24, 8)
         assert (drawer["header_height"], drawer["close_size"], drawer["close_gap"]) == (48, 16, 12)
         notification = notification_metrics()
+        # antd `notificationPadding: paddingMD(20) paddingContentHorizontalLG(24)`
         assert (
             notification["padding_top"],
             notification["padding_bottom"],
             notification["padding_left"],
-        ) == (12, 12, 12)
+        ) == (20, 20, 24)
         # padding_right 是废弃别名（组件从未读取）；规范 key 为 group_right。
         assert "padding_right" not in notification
-        assert (notification["icon_size"], notification["close_size"]) == (24, 16)
+        # antd `notificationCloseButtonSize = controlHeightLG × 0.55` = 22
+        assert (notification["icon_size"], notification["close_size"]) == (24, 22)
         assert (notification["group_left"], notification["group_right"]) == (12, 24)
         assert (notification["desc_gap"], notification["close_inset"]) == (8, 16)
         popconfirm = popconfirm_metrics()
         assert (popconfirm["icon_gap"], popconfirm["desc_gap"], popconfirm["icon_size"]) == (8, 4, 16)
         popover = popover_metrics()
         assert (popover["title_gap"], popover["divider_gap"], popover["line_spacing"]) == (8, 4, 4)
-        assert tooltip_metrics()["min_width"] == 10
+        # antd：minWidth = borderRadius×2 + sizePopupArrow(16) = 28
+        assert tooltip_metrics()["min_width"] == 28
         assert loading_metrics()["gap"] == 8
 
     def test_navigation_defaults_match_pre_migration_literals(self):
@@ -186,9 +192,10 @@ class TestMetricsDefaults:
             "indent": 20,
             "base_indent": 20,
             "bar_item_min_width": 40,
-            "popup_min_width": 120,
-            "arrow_size": 12,
-            "divider_height": 9,
+            "popup_min_width": 160,
+            # antd menuArrowSize = fontSize/7×5 = 10；divider = lineWidth×3 = 3
+            "arrow_size": 10,
+            "divider_height": 3,
         }
         context_menu = context_menu_metrics()
         assert (
@@ -225,7 +232,7 @@ class TestMetricsDefaults:
             pagination["arrow_size"],
             pagination["size_select_width"],
             pagination["jump_input_width"],
-        ) == (4, 8, 6, 12, 92, 48)
+        ) == (8, 8, 6, 12, 92, 50)
 
 
 def _medium_size():
@@ -245,12 +252,14 @@ class TestModalMetrics:
         assert modal._modal_body_frame.padding == (24, 20, 24, 20)
         assert body.padding == 0
         # children: [header, SizedBox(header_gap), Text, SizedBox(content_gap), footer]
-        assert body._children[1].preferred_height == 12
-        assert body._children[3].preferred_height == 16
+        # antd `headerMarginBottom = marginXS(8)` / `footerMarginTop = marginSM(12)`
+        assert body._children[1].preferred_height == 8
+        assert body._children[3].preferred_height == 12
         header = body._children[0]
         inner_header = header._children[0]
         assert inner_header._children[1].preferred_width == 8  # title_icon_gap
-        assert header._children[1].size == 14  # close_size
+        # antd 关闭图标字号 = fontSizeLG(16)
+        assert header._children[1].size == 16  # close_size
         footer = body._children[4]
         assert footer._children[1].preferred_width == 8  # footer_gap
 
@@ -289,7 +298,8 @@ class TestDrawerMetrics:
         assert probe.offset_x == pytest.approx(24)  # padding_h
         assert probe.offset_y == pytest.approx(48)  # header_height
         assert probe.received.max_width == pytest.approx(378 - 2 * 24)  # panel - 2*padding_h
-        assert probe.received.max_height == pytest.approx(300 - 48 - 12)  # panel - header - padding_v
+        # antd drawer body padding = paddingLG(24) 四边等值
+        assert probe.received.max_height == pytest.approx(300 - 48 - 24)  # panel - header - padding_v
 
         extra = Text("EX")
         footer = Text("FOOT")
@@ -299,9 +309,10 @@ class TestDrawerMetrics:
         drawer2.layout(BoxConstraints(0, 400, 0, 300))
         assert extra.offset_x == pytest.approx(378 - 24 - (16 + 12) - extra.width)
         assert extra.offset_y == pytest.approx((48 - extra.height) / 2)
-        assert footer.offset_x == pytest.approx(24)
-        assert footer.offset_y == pytest.approx(300 - (footer.height + 2 * 12) + 12)
-        assert drawer2._footer_area_height() == pytest.approx(footer.height + 2 * 12)
+        # antd footer `padding: paddingXS(8) padding(16)`
+        assert footer.offset_x == pytest.approx(16)
+        assert footer.offset_y == pytest.approx(300 - (footer.height + 2 * 8) + 8)
+        assert drawer2._footer_area_height() == pytest.approx(footer.height + 2 * 8)
 
     def test_drawer_component_overrides(self):
         components = {
@@ -329,7 +340,8 @@ class TestDrawerMetrics:
             assert probe.received.max_width == pytest.approx(378 - 2 * 30)
             assert probe.received.max_height == pytest.approx(300 - 60 - 20)
             assert extra.offset_x == pytest.approx(378 - 30 - (24 + 30) - extra.width)
-            assert footer.offset_x == pytest.approx(30)
+            # antd footer 横内边距来自独立 token（padding=16），不随 padding_h 覆盖
+            assert footer.offset_x == pytest.approx(16)
             assert drawer2._footer_area_height() == pytest.approx(footer.height + 2 * 20)
             assert footer.offset_y == pytest.approx(300 - (footer.height + 2 * 20) + 20)
 
@@ -352,15 +364,16 @@ class TestNotificationMetrics:
     def test_notification_default_item_geometry(self, headless_runner):
         view, item = _mounted_notification(headless_runner)
         assert item.icon is not None
-        assert item.icon.offset_x == pytest.approx(12)  # padding_left
-        assert item.icon.offset_y == pytest.approx(12)  # padding_top
+        # antd notificationPadding: paddingMD(20) / paddingContentHorizontalLG(24)
+        assert item.icon.offset_x == pytest.approx(24)  # padding_left
+        assert item.icon.offset_y == pytest.approx(20)  # padding_top
         assert item.icon.width == pytest.approx(24)  # icon_size
-        assert view._get_item_height(item) == pytest.approx(12 + 24 + 12 + 8 + 24)
+        assert view._get_item_height(item) == pytest.approx(20 + 24 + 20 + 8 + 24)
 
     def test_notification_component_overrides(self, headless_runner):
         components = {
             "Notification": {
-                "padding_top": 20,
+                "padding_top": 16,
                 "padding_bottom": 10,
                 "padding_left": 21,
                 "icon_size": 36,
@@ -371,9 +384,9 @@ class TestNotificationMetrics:
             view, item = _mounted_notification(headless_runner)
             assert item.icon is not None
             assert item.icon.offset_x == pytest.approx(21)
-            assert item.icon.offset_y == pytest.approx(20)
+            assert item.icon.offset_y == pytest.approx(16)
             assert item.icon.width == pytest.approx(36)
-            assert view._get_item_height(item) == pytest.approx(20 + 36 + 10 + 14 + 24)
+            assert view._get_item_height(item) == pytest.approx(16 + 36 + 10 + 14 + 24)
 
 
 # ==================== P2-9 Popconfirm / Popover / Tooltip ====================
@@ -490,8 +503,8 @@ class TestMenuMetrics:
 
         bar = Menu(items=[MenuItem("a", "A", icon="*")], mode="horizontal")
         context = _render(bar, 300, 300)
-        # 图标后文字起点 = bar_pad_x(8) + item_pad_x(12) + font_size(14) + 4 + icon_gap(6)
-        assert _text_rect(context, "A").x == pytest.approx(8 + 12 + 14 + 4 + 6)
+        # 图标后文字起点 = bar_pad_x(8) + item_pad_x(16) + font_size(14) + 4 + icon_gap(6)
+        assert _text_rect(context, "A").x == pytest.approx(8 + 16 + 14 + 4 + 6)
 
     def test_menu_component_overrides_indent_and_icon_gap(self):
         components = {"Menu": {"indent": 30, "base_indent": 20, "icon_gap": 18}}
@@ -505,7 +518,7 @@ class TestMenuMetrics:
             bar = Menu(items=[MenuItem("a", "A", icon="*")], mode="horizontal")
             bar_context = _render(bar, 300, 300)
         assert _text_rect(context, "Child").x == pytest.approx(30 + 20 + 14 + 8)
-        assert _text_rect(bar_context, "A").x == pytest.approx(8 + 12 + 14 + 4 + 18)
+        assert _text_rect(bar_context, "A").x == pytest.approx(8 + 16 + 14 + 4 + 18)
 
 
 class TestContextMenuMetrics:
@@ -641,9 +654,10 @@ class TestPaginationMetrics:
     def test_pagination_default_gap(self):
         pagination = Pagination(total=100)
         assert pagination.gap is None
-        assert pagination.effective_gap == 4
+        # antd itemSpacing：默认档 marginXS(8)
+        assert pagination.effective_gap == 8
         rects = pagination._get_pager_rects()
-        assert rects[1][1] == pytest.approx(pagination.effective_btn_size + 4)
+        assert rects[1][1] == pytest.approx(pagination.effective_btn_size + 8)
 
     def test_pagination_component_override_gap(self):
         with _seeded_theme({"Pagination": {"gap": 20}}):

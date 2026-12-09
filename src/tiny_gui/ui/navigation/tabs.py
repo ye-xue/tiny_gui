@@ -1041,6 +1041,10 @@ class Tabs(FocusableMixin, Component):
 
         add_w = float(tabs_metrics(self._size)["add_button_width"]) if self._add_button is not None else 0.0
         title_gap = self._tab_gap()
+        # antd `horizontalMargin: 0 0 margin(16)px 0`：仅水平（line / card）nav 生效
+        margin_below = (
+            float(tabs_metrics(self._size)["horizontal_margin"]) if horizontal_bar else 0.0
+        )
         self._title_rects.clear()
         if horizontal_bar:
             extra_gap = float(tabs_metrics(self._size)["extra_gap"])
@@ -1055,18 +1059,36 @@ class Tabs(FocusableMixin, Component):
             title_right = pen_x
             if self._add_button is not None:
                 self._add_button.layout(BoxConstraints.tight(add_w, bar))
-            content_max_h = constraints.max_height - bar if constraints.max_height != float("inf") else float("inf")
+            # antd `horizontalMargin: 0 0 margin(16)px 0`：line 型 nav 与内容之间留 16px
+            content_max_h = (
+                constraints.max_height - bar - margin_below
+                if constraints.max_height != float("inf")
+                else float("inf")
+            )
             content_max_w = self.width
             content_x = 0.0
-            content_y = bar
+            content_y = bar + margin_below
         else:
+            metrics = tabs_metrics(self._size)
             bar_w = min(160.0, max(80.0, self.width * 0.3))
+            # antd `verticalItemPadding: paddingXS(8)px paddingLG(24)px` +
+            # `verticalItemMargin: margin(16)px 0 0 0`：竖向标签左右留白、项间 16px 间距
             title_h = bar
+            vgap = float(metrics["vertical_gap"])
+            vpad_x = float(metrics["vertical_pad_x"])
+            vpad_y = float(metrics["vertical_pad_y"])
             for i, title in enumerate(self._tab_titles):
                 title.layout(BoxConstraints.tight(bar_w, title_h))
                 title_x = 0.0 if position is TabPosition.LEFT else self.width - bar_w
-                title.set_bounds_internal(title_x, i * title_h, bar_w, title_h)
-                self._title_rects[i] = (title_x, i * title_h, bar_w, title_h)
+                title.set_bounds_internal(
+                    title_x + vpad_x, i * (title_h + vgap) + vpad_y, bar_w - vpad_x * 2, title_h
+                )
+                self._title_rects[i] = (
+                    title_x + vpad_x,
+                    i * (title_h + vgap) + vpad_y,
+                    bar_w - vpad_x * 2,
+                    title_h,
+                )
             if self._add_button is not None:
                 self._add_button.layout(BoxConstraints.tight(bar_w, bar))
             content_max_h = constraints.max_height

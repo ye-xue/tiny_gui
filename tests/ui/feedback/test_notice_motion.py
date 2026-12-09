@@ -2,8 +2,8 @@
 
 覆盖 ``_notice_motion.py`` 的三块共享能力：
 
-- ``NoticeMotion``：时长在启动期读 ``motion_duration("slow")``（antd
-  ``motionDurationSlow``），可中断 ``move_to``，动效关闭 / 无窗口同步落终值并
+- ``NoticeMotion``：时长在启动期读 ``motion_duration("base")``（antd
+  ``motionDurationMid``），可中断 ``move_to``，动效关闭 / 无窗口同步落终值并
   触发完成回调；
 - ``stack_fold_pose``：v6 折叠堆叠的单条目 scale / clip / opacity 推导；
 - ``NoticeListHeight``：v6 列表容器高度过渡（``2 × slow`` + ``base`` 延迟），
@@ -72,13 +72,14 @@ def _frame(controller, total, step=1 / 60):
 
 
 class TestNoticeMotionTokens:
-    def test_duration_read_at_start_from_slow_token(self):
+    def test_duration_read_at_start_from_base_token(self):
         root = _Root()
         owner = _Owner(root)
         motion = NoticeMotion(owner, NoticePose(0.0, 0.0))
         motion.move_to(NoticePose(0.0, 120.0))
-        assert motion.controller.duration == pytest.approx(motion_duration("slow"))
-        assert motion.controller.duration == pytest.approx(theme_manager.current_theme.duration_slow)
+        # antd Message/Notification 条目 transition 用 motionDurationMid(0.2s)
+        assert motion.controller.duration == pytest.approx(motion_duration("base"))
+        assert motion.controller.duration == pytest.approx(theme_manager.current_theme.duration_base)
         root.animation_manager.register.assert_called_once_with(motion.controller)
         assert motion.is_animating is True
 
@@ -87,17 +88,17 @@ class TestNoticeMotionTokens:
         owner = _Owner(root)
         motion = NoticeMotion(owner, NoticePose(0.0, 0.0))
         theme = theme_manager.current_theme
-        original = theme.duration_slow
-        theme.duration_slow = 0.42
+        original = theme.duration_base
+        theme.duration_base = 0.42
         try:
             motion.move_to(NoticePose(0.0, 100.0))
             assert motion.controller.duration == pytest.approx(0.42)
         finally:
-            theme.duration_slow = original
+            theme.duration_base = original
 
     def test_curve_is_antd_motion_ease_in_out(self):
         assert NoticeMotion.CURVE is Curves.ease_in_out_cubic
-        assert NoticeMotion.DURATION_TOKEN == "slow"
+        assert NoticeMotion.DURATION_TOKEN == "base"
         assert NoticeMotion.DISTANCE == NOTICE_MOTION_OFFSET == 64.0
 
     def test_move_is_interruptible_from_current_pose(self):

@@ -477,7 +477,7 @@ class TestMenuPanelShadow:
             assert left + width >= sx + sw - 1e-6
             assert top + height >= sy + sh - 1e-6
 
-    def test_active_item_weight_is_600(self, headless_runner):
+    def test_active_item_weight_stays_normal(self, headless_runner):
         with _restore_theme():
             _win, runner, menu = self._open_menu(headless_runner)
             menu.selected_keys = ["c0"]
@@ -486,7 +486,8 @@ class TestMenuPanelShadow:
                 call for call in ctx.calls if call["method"] == "draw_text" and call["text"] == "子项0"
             ]
             assert active_calls
-            assert active_calls[-1]["font"].weight == 600
+            # antd Menu 选中项只改颜色（itemSelectedColor），不改字重
+            assert active_calls[-1]["font"].weight == 400
 
 
 class TestDropdownShadow:
@@ -581,14 +582,14 @@ class TestMenuInlineWeight:
         runner.pump_frame()
         return runner.pump_frame()
 
-    def test_horizontal_active_weight_is_600(self, headless_runner):
+    def test_horizontal_active_weight_stays_normal(self, headless_runner):
         with _restore_theme():
             ctx = self._render_active(headless_runner, MenuMode.HORIZONTAL)
             calls = [c for c in ctx.calls if c["method"] == "draw_text" and c["text"] == "A项"]
-            assert calls and calls[-1]["font"].weight == 600
+            assert calls and calls[-1]["font"].weight == 400
 
-    def test_inline_active_weight_is_600(self, headless_runner):
+    def test_inline_active_weight_stays_normal(self, headless_runner):
         with _restore_theme():
             ctx = self._render_active(headless_runner, MenuMode.INLINE)
             calls = [c for c in ctx.calls if c["method"] == "draw_text" and c["text"] == "A项"]
-            assert calls and calls[-1]["font"].weight == 600
+            assert calls and calls[-1]["font"].weight == 400

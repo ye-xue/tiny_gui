@@ -108,8 +108,9 @@ class NoticeMotion:
     每帧只 ``request_repaint()``（分层渲染下只更新浮层条目表面）。
     """
 
-    #: antd ``motionDurationSlow = 0.3s``，启动期经 ``motion_duration`` 解析。
-    DURATION_TOKEN = "slow"
+    #: 默认 antd Message 条目 ``transition ... motionDurationMid = 0.2s``；
+    #: Notification 条目同为 0.2s。启动期经 ``motion_duration`` 解析（不缓存主题值）。
+    DURATION_TOKEN = "base"
     #: antd ``motionEaseInOut = cubic-bezier(0.645, 0.045, 0.355, 1)``。
     CURVE = Curves.ease_in_out_cubic
     #: antd v6 ``notificationMotionOffset = 64``（Message 固定位移；保留旧引用）。

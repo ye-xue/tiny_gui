@@ -425,18 +425,8 @@ class Steps(FocusableMixin, Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 禁用态用绘制期透明度整体弱化（不覆盖语义色，红线 12）
-        if self.disabled:
-            context.save()
-            context.set_opacity(0.45)
-            try:
-                if self.orientation == StepsOrientation.HORIZONTAL:
-                    self._render_horizontal(context)
-                else:
-                    self._render_vertical(context)
-            finally:
-                context.restore()
-            return
+        # disabled 只禁交互，不覆盖语义色（AGENTS 红线 12）：状态圈仍按语义色绘制，
+        # 仅把可点击 hover 反馈闸掉。antd Steps 无 disabled 变体，此处也不做整体压暗。
         if self.orientation == StepsOrientation.HORIZONTAL:
             self._render_horizontal(context)
         else:
@@ -460,7 +450,6 @@ class Steps(FocusableMixin, Component):
         number_size = float(metrics["number_size"])
         icon_slot = float(metrics["icon_slot"])
         line_width = float(tokens["line_width"])
-        active_width = float(tokens["active_border_width"])
         check_width = float(tokens["check_line_width"])
         font_num = Font(size=int(tokens["number_font_size"]), weight=int(tokens["number_weight"]))
         font_title = Font(size=int(tokens["title_font_size"]), weight=int(tokens["title_weight"]))
@@ -471,11 +460,13 @@ class Steps(FocusableMixin, Component):
         # ✓、active 主色描边 + 数字（不填充）、waiting 中性 fill_secondary/text_secondary
         primary_color = tokens["finish_bg"]
         active_color = tokens["active_border"]
-        white_color = tokens["finish_text"]
+        finish_text = tokens["finish_text"]
         wait_fill = tokens["wait_bg"]
         wait_text = tokens["wait_text"]
         pending_line = tokens["line"]
         error_color = tokens["error_border"]
+        error_bg = tokens["error_bg"]
+        active_bg = tokens["active_bg"]
         # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
         hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
@@ -485,16 +476,15 @@ class Steps(FocusableMixin, Component):
             cy = circle_r + circle_gap
 
             circle_rect = Rect(cx - circle_r, cy - circle_r, circle_r * 2, circle_r * 2)
+            # antd 6.7.2 默认 `variant="filled"`：三种状态都是**实心浅底 + 语义色内容**，无描边
             if status == "finished":
                 context.draw_ellipse(circle_rect, fill_color=primary_color)
-                icon_color = white_color
+                icon_color = finish_text
             elif status == "active":
-                # 进行中：主色描边圆环（不填充），数字用主色——与 finished 区分（F-NAV-21）
-                context.draw_arc(circle_rect, 0, 360, active_color, active_width)
+                context.draw_ellipse(circle_rect, fill_color=active_bg)
                 icon_color = active_color
             elif status == "error":
-                # error：语义红描边 + × 图标（antd Steps status="error"）
-                context.draw_arc(circle_rect, 0, 360, error_color, active_width)
+                context.draw_ellipse(circle_rect, fill_color=error_bg)
                 icon_color = error_color
             else:
                 context.draw_ellipse(circle_rect, fill_color=wait_fill)
@@ -504,8 +494,8 @@ class Steps(FocusableMixin, Component):
                 icon_rect = Rect(cx - icon_slot / 2, cy - font_sm / 2, icon_slot, font_sm)
                 context.draw_text(item.icon, icon_rect, font_num, icon_color)
             elif status == "finished":
-                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, check_width)
-                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, check_width)
+                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, finish_text, check_width)
+                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, finish_text, check_width)
             elif status == "error":
                 context.draw_line(cx - check_size, cy - check_size, cx + check_size, cy + check_size, error_color, check_width)
                 context.draw_line(cx + check_size, cy - check_size, cx - check_size, cy + check_size, error_color, check_width)
@@ -518,10 +508,15 @@ class Steps(FocusableMixin, Component):
                 context.draw_text(num_text, num_rect, font_num, icon_color)
 
             # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
+            # antd：等待步骤标题 = colorTextDescription；其余状态 = colorText
             title_color = (
                 error_color
                 if status == "error"
-                else (tokens["title_hover"] if i == hovered_step else tokens["title"])
+                else (
+                    tokens["title_hover"]
+                    if i == hovered_step
+                    else (tokens["title"] if status != "wait" else tokens["wait_title"])
+                )
             )
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx - title_w / 2, cy + circle_r + title_gap, title_w, title_h)
@@ -557,7 +552,6 @@ class Steps(FocusableMixin, Component):
         number_size = float(metrics["number_size"])
         icon_slot = float(metrics["icon_slot"])
         line_width = float(tokens["line_width"])
-        active_width = float(tokens["active_border_width"])
         check_width = float(tokens["check_line_width"])
         font_num = Font(size=int(tokens["number_font_size"]), weight=int(tokens["number_weight"]))
         font_title = Font(size=int(tokens["title_font_size"]), weight=int(tokens["title_weight"]))
@@ -568,11 +562,13 @@ class Steps(FocusableMixin, Component):
         #（不填充）、waiting 中性 fill_secondary/text_secondary
         primary_color = tokens["finish_bg"]
         active_color = tokens["active_border"]
-        white_color = tokens["finish_text"]
+        finish_text = tokens["finish_text"]
         wait_fill = tokens["wait_bg"]
         wait_text = tokens["wait_text"]
         pending_line = tokens["line"]
         error_color = tokens["error_border"]
+        error_bg = tokens["error_bg"]
+        active_bg = tokens["active_bg"]
         # F-NAV-27：仅「可点击」（存在 on_change）且未禁用时给 hover 反馈
         hovered_step = self._hovered_step if self._hover_feedback_enabled else -1
 
@@ -582,14 +578,15 @@ class Steps(FocusableMixin, Component):
             cy = step_h * i + circle_r + circle_gap
 
             circle_rect = Rect(cx - circle_r, cy - circle_r, circle_r * 2, circle_r * 2)
+            # antd 6.7.2 默认 `variant="filled"`：三种状态都是实心浅底 + 语义色内容
             if status == "finished":
                 context.draw_ellipse(circle_rect, fill_color=primary_color)
-                icon_color = white_color
+                icon_color = finish_text
             elif status == "active":
-                context.draw_arc(circle_rect, 0, 360, active_color, active_width)
+                context.draw_ellipse(circle_rect, fill_color=active_bg)
                 icon_color = active_color
             elif status == "error":
-                context.draw_arc(circle_rect, 0, 360, error_color, active_width)
+                context.draw_ellipse(circle_rect, fill_color=error_bg)
                 icon_color = error_color
             else:
                 context.draw_ellipse(circle_rect, fill_color=wait_fill)
@@ -599,8 +596,8 @@ class Steps(FocusableMixin, Component):
                 icon_rect = Rect(cx - icon_slot / 2, cy - font_sm / 2, icon_slot, font_sm)
                 context.draw_text(item.icon, icon_rect, font_num, icon_color)
             elif status == "finished":
-                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, white_color, check_width)
-                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, white_color, check_width)
+                context.draw_line(cx - check_size, cy, cx - 1, cy + check_size, finish_text, check_width)
+                context.draw_line(cx - 1, cy + check_size, cx + check_size, cy - check_size, finish_text, check_width)
             elif status == "error":
                 context.draw_line(cx - check_size, cy - check_size, cx + check_size, cy + check_size, error_color, check_width)
                 context.draw_line(cx + check_size, cy - check_size, cx - check_size, cy + check_size, error_color, check_width)
@@ -613,10 +610,15 @@ class Steps(FocusableMixin, Component):
                 context.draw_text(num_text, num_rect, font_num, icon_color)
 
             # antd 语义：标题各状态均为 colorText；可点击 hover 时转 primary 作为反馈
+            # antd：等待步骤标题 = colorTextDescription；其余状态 = colorText
             title_color = (
                 error_color
                 if status == "error"
-                else (tokens["title_hover"] if i == hovered_step else tokens["title"])
+                else (
+                    tokens["title_hover"]
+                    if i == hovered_step
+                    else (tokens["title"] if status != "wait" else tokens["wait_title"])
+                )
             )
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx + circle_r + vertical_text_gap, cy - title_h / 2 - desc_gap, title_w, title_h)

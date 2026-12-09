@@ -136,7 +136,8 @@ class TestDividerPreferredSize:
     def test_vertical_no_text_min_height(self):
         d = Divider(orientation=DividerOrientation.VERTICAL)
         _, ph = d.get_preferred_size()
-        assert ph == _theme().line_height_base
+        # antd：垂直分割线 height = 0.9em（随正文字号）
+        assert ph == round(_theme().font_size_base * 0.9)
         assert ph > d.line_width
 
     def test_vertical_with_text_width(self):
@@ -187,7 +188,7 @@ class TestDividerLayout:
         d = Divider(orientation=DividerOrientation.VERTICAL)
         w, h = d.layout(BoxConstraints(0, 500, 0, float("inf")))
         assert w == 17
-        assert h == _theme().line_height_base
+        assert h == round(_theme().font_size_base * 0.9)  # antd: 0.9em
         assert h > d.line_width
 
     def test_vertical_infinite_height_with_text(self):
@@ -284,7 +285,7 @@ class TestDividerAntdStyle:
 
         font = ctx.draw_text.call_args.args[2]
         assert font.size == _theme().font_size_lg
-        assert font.weight == 600
+        assert font.weight == 500  # antd: -with-text fontWeight 500
 
     def test_plain_title_style(self):
         d = Divider(title="标题", plain=True)

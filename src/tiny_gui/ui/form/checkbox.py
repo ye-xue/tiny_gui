@@ -28,10 +28,12 @@ from ..layouts import Column
 from ..motion import MotionValue, dispose_motion_values, lerp_color, revive_motion_values
 
 # antd v6 Checkbox 规格：
-# - 勾选 mark ``scale(0→1)``：0.1s ease-in-back + 0.1s transition-delay；
+# - 勾选 mark ``scale(0→1)``：``transition: all motionDurationMid(0.2s) motionEaseOutBack
+#   motionDurationFast(0.1s)``，即 0.1s delay + 0.2s ease-out-back（总 0.3s）；
 # - 框底色 / 边框过渡：0.3s（motionDurationSlow）。
 # 本仓动画曲线不接受 delay，用「前段恒定 0」的复合曲线等效 CSS transition-delay。
-_CHECK_HOLD_RATIO = 0.5  # 0.1s delay / 0.2s 总时长
+_CHECK_MARK_DURATION = 0.3  # 0.1s delay + 0.2s 过渡（antd 总时长）
+_CHECK_HOLD_RATIO = 1.0 / 3.0  # 0.1s delay / 0.3s 总时长
 
 
 class _DelayedCurve(Curve):
@@ -403,16 +405,18 @@ class Checkbox(FocusableMixin, Component):
     def _sync_motion_targets(self) -> None:
         """按 (checked / indeterminate) 同步绘制期进度目标。
 
-        - mark：选中时 0.1s delay + 0.1s ease-in-back 弹入（_DelayedCurve）；
+        - mark：选中 / 半选时 0.1s delay + 0.2s ease-out-back 弹入（_DelayedCurve）；
           取消时立即收起（antd 无退场动画，避免停在中间态）；
-        - 框底色：0.3s 过渡。
+        - 框底色：仅 ``checked`` 过渡（0.3s）。antd 半选 **不改框底色 / 边框**，
+          只叠加一个居中的主色实心方块（见 :meth:`_draw_indeterminate`）。
         """
-        selected = bool(self._checked or self._indeterminate)
-        if selected:
+        if self._checked:
+            self._mark.set_target(1.0)
+        elif self._indeterminate:
             self._mark.set_target(1.0)
         else:
             self._mark.snap_to(0.0)
-        self._bg.set_target(1.0 if selected else 0.0)
+        self._bg.set_target(1.0 if self._checked else 0.0)
 
     # size 保留手写 property：Optional 枚举（None = 从 CheckboxGroup 继承）
     _size: Optional[ComponentSize]
@@ -474,8 +478,8 @@ class Checkbox(FocusableMixin, Component):
         self._mark = MotionValue(
             self,
             initial=0.0,
-            duration="base",
-            curve=_DelayedCurve(Curves.ease_in_back, _CHECK_HOLD_RATIO),
+            duration=_CHECK_MARK_DURATION,
+            curve=_DelayedCurve(Curves.ease_out_back, _CHECK_HOLD_RATIO),
         )
         self._bg = MotionValue(self, initial=0.0, duration="slow")
         self._motion_values = [self._mark, self._bg]
@@ -672,7 +676,8 @@ class Checkbox(FocusableMixin, Component):
 
         mark_scale = self._mark.value
         if self.indeterminate:
-            self._draw_indeterminate(context, box_rect, check_color, mark_scale)
+            # antd 半选标记恒为主色实心方块，与自定义勾选色无关
+            self._draw_indeterminate(context, box_rect, theme_color, mark_scale)
         elif self.checked:
             self._draw_checkmark(context, box_rect, check_color, mark_scale)
 
@@ -727,17 +732,23 @@ class Checkbox(FocusableMixin, Component):
         context.restore()
 
     def _draw_indeterminate(self, context: IGraphicsContext, box_rect: Rect, color: Color, scale: float = 1.0):
-        """绘制半选标记（横线，scale 为 0→1 弹入进度）"""
+        """绘制半选标记（antd：居中的主色实心小方块，边长 = 方框一半，scale 0→1 弹入）"""
         if scale <= 0.0:
             return
         cx = box_rect.x + box_rect.width / 2
         cy = box_rect.y + box_rect.height / 2
-        s = box_rect.width * 0.3
+        side = max(2.0, box_rect.width / 2)
 
         context.save()
         context.translate(cx, cy)
         context.scale(scale, scale)
-        context.draw_line(-s, 0.0, s, 0.0, color, 2)
+        context.draw_rectangle(
+            Rect(-side / 2, -side / 2, side, side),
+            fill_color=color,
+            border_color=None,
+            border_width=0,
+            radius=0,
+        )
         context.restore()
 
     def on_mount(self):

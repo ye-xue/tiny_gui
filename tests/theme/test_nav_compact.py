@@ -34,15 +34,21 @@ _MEDIUM = ComponentSize.MEDIUM
 #: 非 compact 基线（迁移前字面量 / task-42 前的默认值）
 _PAGINATION_BASELINE = {
     "btn_size": {ComponentSize.SMALL: 24, ComponentSize.MEDIUM: 32, ComponentSize.LARGE: 40},
-    "font_size": {ComponentSize.SMALL: 12, ComponentSize.MEDIUM: 12, ComponentSize.LARGE: 14},
-    "gap": 4,
+    # antd：small 12（最小正文）/ 默认 14 / large 14
+    "font_size": {ComponentSize.SMALL: 12, ComponentSize.MEDIUM: 14, ComponentSize.LARGE: 14},
+    # antd itemSpacing：small marginXXS(4) / 默认 marginXS(8) / large marginSM(12)
+    "gap": {ComponentSize.SMALL: 4, ComponentSize.MEDIUM: 8, ComponentSize.LARGE: 12},
     "simple_label_pad": 8,
     "total_gap": 16,
     "jump_gap": 6,
     "extra_gap": 4,
     "arrow_size": 12,
     "size_select_width": 92,
-    "jump_input_width": 48,
+    "jump_input_width": {
+        ComponentSize.SMALL: 48,
+        ComponentSize.MEDIUM: 50,
+        ComponentSize.LARGE: 50,
+    },
 }
 
 _STEPS_BASELINE = {
@@ -59,15 +65,15 @@ _STEPS_BASELINE = {
     "check_size": 4,
     "number_size": 8,
     "icon_slot": 20,
-    # Phase 2 ComponentToken：字号 / 字重 / 线宽（Alias 派生）
+    # antd Steps：titleFontSize=fontSizeLG / iconFontSize=fontSize(14)；
+    # 标题无 fontWeight 声明（400）；rail-size=lineWidth(1)
     "title_font_size": 16,
     "desc_font_size": 14,
-    "number_font_size": 12,
-    "title_weight": 600,
+    "number_font_size": 14,
+    "title_weight": 400,
     "number_weight": 600,
     "desc_weight": 400,
-    "line_width": 2,
-    "active_border_width": 2,
+    "line_width": 1,
     "check_line_width": 2,
 }
 
@@ -113,16 +119,17 @@ class TestNonCompactBaseline:
             assert metrics["btn_size"] == _PAGINATION_BASELINE["btn_size"][size]
             assert metrics["font_size"] == _PAGINATION_BASELINE["font_size"][size]
             for key in (
-                "gap",
                 "simple_label_pad",
                 "total_gap",
                 "jump_gap",
                 "extra_gap",
                 "arrow_size",
                 "size_select_width",
-                "jump_input_width",
             ):
                 assert metrics[key] == _PAGINATION_BASELINE[key], key
+            # per-size 维度（antd itemSpacing / quickJumperInputWidth）
+            for key in ("gap", "jump_input_width"):
+                assert metrics[key] == _PAGINATION_BASELINE[key][size], (key, size)
 
     def test_steps_baseline_unchanged(self, default_theme):
         metrics = steps_metrics()
@@ -151,17 +158,19 @@ class TestCompactPagination:
             assert set(metrics) == set(_SCHEMA_KEYS["pagination"])
             assert metrics["btn_size"] < _PAGINATION_BASELINE["btn_size"][size]
             for key in (
-                "gap",
                 "simple_label_pad",
                 "total_gap",
                 "jump_gap",
                 "extra_gap",
                 "arrow_size",
                 "size_select_width",
-                "jump_input_width",
             ):
                 assert metrics[key] < _PAGINATION_BASELINE[key], key
                 assert _is_2px_grid(metrics[key]), key
+            # per-size 维度（antd itemSpacing / quickJumperInputWidth）
+            for key in ("gap", "jump_input_width"):
+                assert metrics[key] < _PAGINATION_BASELINE[key][size], (key, size)
+                assert _is_2px_grid(metrics[key]), (key, size)
 
     def test_compact_pagination_values(self, compact_theme):
         expected = {

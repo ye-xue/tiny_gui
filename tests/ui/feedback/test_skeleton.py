@@ -48,7 +48,13 @@ class TestSkeletonDefaults:
         w, h = sk.layout(BoxConstraints(0, 500, 0, 500))
         metrics = skeleton_metrics()
         assert w == 500
-        expected_h = metrics["title_height"] + metrics["row_gap"] + 3 * metrics["row_height"] + 2 * metrics["row_gap"]
+        # antd：标题 → 段落首行用 title_gap(controlHeightSM)，段落内部行间用 row_gap(controlHeightXS)
+        expected_h = (
+            metrics["title_height"]
+            + metrics["title_gap"]
+            + 3 * metrics["row_height"]
+            + 2 * metrics["row_gap"]
+        )
         assert h == pytest.approx(expected_h)
         # 标题 + 3 行段落
         assert len(sk._blocks) == 4
@@ -72,10 +78,12 @@ class TestSkeletonDefaults:
         assert w == 500
         assert len(sk._blocks) == 5
         avatar_block = sk._blocks[0]
-        assert avatar_block[2] == 48 and avatar_block[3] == 48
+        # antd：默认 avatar size='large' = controlHeightLG(40)
+        avatar_size = skeleton_metrics()["avatar_size"]
+        assert avatar_block[2] == avatar_size and avatar_block[3] == avatar_size
         assert avatar_block[5] is True  # circle
         # 文字块从头像右侧开始
-        assert sk._blocks[1][0] == pytest.approx(48 + 16)
+        assert sk._blocks[1][0] == pytest.approx(avatar_size + 16)
 
     def test_nothing_enabled(self):
         sk = Skeleton(title=False, paragraph=False)
@@ -126,6 +134,28 @@ class TestSkeletonConfigs:
             Skeleton(paragraph={"rowz": 1})
         with pytest.raises(ValueError):
             Skeleton(avatar={"size": 40, "shape": "triangle"})
+
+    def test_title_gap_is_separate_from_row_gap(self):
+        """antd：标题 → 段落首行用 `controlHeightSM`，段落内部行距用 `controlHeightXS`。"""
+        metrics = skeleton_metrics()
+        assert metrics["title_gap"] != metrics["row_gap"]
+        sk = Skeleton(paragraph={"rows": 2})
+        _, h, _ = sk._content_plan(400)
+        assert h == pytest.approx(
+            metrics["title_height"] + metrics["title_gap"] + 2 * metrics["row_height"] + metrics["row_gap"]
+        )
+
+    def test_title_gap_override(self):
+        sk = Skeleton(paragraph={"rows": 2, "title_gap": 30})
+        _, h, _ = sk._content_plan(400)
+        metrics = skeleton_metrics()
+        assert h == pytest.approx(
+            metrics["title_height"] + 30 + 2 * metrics["row_height"] + metrics["row_gap"]
+        )
+
+    def test_title_gap_rejects_negative(self):
+        with pytest.raises(ValueError):
+            Skeleton(paragraph={"title_gap": -1})
 
     def test_runtime_update(self):
         sk = Skeleton()

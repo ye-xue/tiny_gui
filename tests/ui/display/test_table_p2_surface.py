@@ -66,8 +66,9 @@ def _filled_rects(ctx) -> List[Dict]:
 # ==================== F-TB-11 · 表面 token 角色 ====================
 
 
-def test_summary_row_uses_fill_secondary_not_page_background(headless_runner):
-    """表尾是「表内填充」：底色取 fill_secondary，不再用页面级 bg_layout。"""
+def test_summary_row_uses_footer_token_not_page_background(headless_runner):
+    """表尾是「表内填充」：底色取 antd ``footerBg = colorFillAlterSolid``（2%），
+    不再是页面级 bg_layout，也不是更深的 fill_secondary。"""
     theme = theme_manager.current_theme
     table = Table(
         columns=_columns(),
@@ -82,8 +83,9 @@ def test_summary_row_uses_fill_secondary_not_page_background(headless_runner):
         for call in _filled_rects(ctx)
         if abs(call["rect"].y - summary_y) < 0.5 and abs(call["rect"].height - table._summary_height) < 0.5
     ]
-    assert theme.fill_secondary in summary_fills
+    assert theme.fill_quaternary in summary_fills
     assert theme.bg_layout not in summary_fills
+    assert theme.fill_secondary not in summary_fills
 
 
 def test_progress_track_uses_fill_secondary_not_page_background(headless_runner):

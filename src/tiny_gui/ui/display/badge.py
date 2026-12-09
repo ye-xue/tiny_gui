@@ -26,6 +26,8 @@ from ..motion import animation_manager_of, motion_curve, motion_duration
 #   4 × ``theme.duration_slow``（默认 0.3s × 4 = 1.2s）；动效关闭时
 #   ``motion_duration()`` 返回 0 → 不注册循环，只显示静态状态点。
 _PROCESSING_RING_SLOW_CYCLES = 4
+# antd：`0% { transform: scale(0.8); opacity: 0.5 }` → `100% { transform: scale(2.4); opacity: 0 }`
+_PROCESSING_RING_MIN_SCALE = 0.8
 _PROCESSING_RING_MAX_SCALE = 2.4
 _PROCESSING_RING_MAX_ALPHA = 0.5
 _BADGE_ZOOM_MAX_SCALE = 1.12
@@ -249,8 +251,12 @@ class Badge(Component, Animatable):
 
     @property
     def _badge_inset(self) -> int:
-        """角标中心相对右上角的偏移 = ``badge_metrics()["offset"] // 2``（默认 2，dot 与 count 共用）。"""
-        return max(1, int(badge_metrics()["offset"]) // 2)
+        """角标中心相对右上角的偏移。
+
+        antd：``top: 0; right: 0; transform: translate(50%, -50%)`` —— 角标**中心正好
+        落在锚点右上角**，故内缩为 0（不再用 offset // 2）。
+        """
+        return 0
 
     def _effective_status_text(self) -> str:
         """status 模式的有效文案（用户文本优先；无文本时按 status 给默认短文案）。"""
@@ -540,7 +546,10 @@ class Badge(Component, Animatable):
         if not self._processing_active:
             return
         progress = max(0.0, min(1.0, self._processing_curved.value))
-        scale = 1.0 + (_PROCESSING_RING_MAX_SCALE - 1.0) * progress
+        # antd 关键帧：0% scale(0.8) / opacity .5 → 100% scale(2.4) / opacity 0
+        scale = _PROCESSING_RING_MIN_SCALE + (
+            _PROCESSING_RING_MAX_SCALE - _PROCESSING_RING_MIN_SCALE
+        ) * progress
         alpha = int(_PROCESSING_RING_MAX_ALPHA * 255 * (1.0 - progress))
         if alpha <= 0:
             return

@@ -17,6 +17,7 @@ from ..enums import NotificationPosition, NotificationType
 from ..overlay.component import OverlayComponent
 from ._items import NotificationItem
 from ._notice_motion import (
+    NOTICE_MOTION_OFFSET,
     STACK_VISIBLE_COUNT,
     NoticeListHeight,
     NoticeMotion,
@@ -187,19 +188,20 @@ class Notification(OverlayComponent):
         return self.placement in (NotificationPosition.TOP_RIGHT, NotificationPosition.BOTTOM_RIGHT)
 
     def _slide_offset(self, width: float, height: float) -> Tuple[float, float]:
-        """进场起点相对目标位置的位移（按卡片尺寸，对齐 antd v5 ``translate3d(±100%)``）。
+        """进场起点相对目标位置的位移（antd v6 ``notificationMotionOffset = 64``）。
 
-        v6 共享列表的 ``notificationMotionOffset = 64`` 只保留给 Message 的固定
-        位移（见 ``_notice_motion.NOTICE_MOTION_OFFSET``）；Notification 从边缘
-        整体滑入：左右位置按卡片宽度、上下位置按卡片高度位移。
+        v6 把 Message 与 Notification 统一到同一套列表动效：位移固定为
+        ``notificationMotionOffset``（64px），不再按卡片宽 / 高整体滑入
+        （这是 v5 ``translate3d(±100%)`` 的做法）。
         """
+        offset = NOTICE_MOTION_OFFSET
         if self._left:
-            return (-width, 0.0)
+            return (-offset, 0.0)
         if self._right:
-            return (width, 0.0)
+            return (offset, 0.0)
         if self._top:
-            return (0.0, -height)
-        return (0.0, height)
+            return (0.0, -offset)
+        return (0.0, offset)
 
     def _active_items(self) -> List[NotificationItem]:
         return [item for item in reversed(self._items) if not item.closing and item.visible]
@@ -294,11 +296,13 @@ class Notification(OverlayComponent):
 
     @staticmethod
     def _close_hit_rect(close_cx: float, close_cy: float, close_size: float) -> Tuple[float, float, float, float]:
-        """关闭件命中矩形：视觉 16 不变，命中以中心横向外扩、纵向**向上**外扩到 24。
+        """关闭件命中矩形：视觉 close_size（antd 22）不变，命中保证 ≥24×24。
 
         关闭图标位于卡片右上角：若纵向对称外扩，24 高命中区下缘会伸入卡片正文，
         折叠堆叠时前一张卡片正文区的点会被误判为关闭件（既有 folded-stack 命中
-        契约）。因此纵向 slack 全部放在视觉矩形上方，命中区仍为 24×24。
+        契约）。因此纵向 slack 全部放在视觉矩形**上方**，命中区仍为 24 高。
+        视觉尺寸本身就 ≥24 时（antd closeSize 22 + 主题差异）横向不再额外外扩，
+        只保留纵向向上对齐，避免命中区横向溢出卡片。
         """
         visual_x = close_cx - close_size / 2
         visual_y = close_cy - close_size / 2

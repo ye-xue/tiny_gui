@@ -55,7 +55,9 @@ class TestTransferGlyphCullingAfterScroll:
         win = Window(title="T", width=400, height=300, child=Column(children=[spacer, transfer]))
         runner = headless_runner(win)
 
-        # 第一次绘制：Transfer 本身上沿在视口内，但按钮字形在视口 + 余量之外 → 剔除
+        # Transfer 高度 200（antd listHeight），用更长的 spacer 把它推出视口
+        spacer.preferred_height = 320
+        transfer.request_repaint()
         ctx = runner.pump_frame()
         assert ctx.method_count("draw_path") == 0
 

@@ -992,6 +992,75 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 > P0 = 缺状态导致内容不可理解；P1 = 与 antd 并排明显不一致或可访问性不足；
 > P2 = 一致性/精致度问题，可排期。
 
+### 7.1 2026-12-09 逐组件 antd v6.7.2 对账（已落地）
+
+对 `es/<component>/style/*.js` 逐文件复核组件 token 与动效，按 antd 源码修正如下
+（每条都有回归测试；原值以「旧 → 新」标注）：
+
+| 组件 | 修正项 | 旧 → 新（antd 来源） |
+|:---|:---|:---|
+| Segmented | 轨道 / 选中项表面；未选中项 hover 文字色；文字色过渡 | `track_bg` fill_tertiary→`bg_layout`；`thumb_bg` bg_container→`bg_elevated`；新增 `item_text` / `item_hover_text` / `item_selected_text`；补 0.2s 文字色过渡 |
+| Alert | 描述字号；图标间距；关闭件 | 描述 12→14（`fontSize`）；图标间距按有无描述 8/12（`marginXS`/`marginSM`）；关闭件 14→12（`fontSizeIcon`），hover → `colorText` |
+| Message | 内边距 / 图标 / 动效 | padding 8/8→**9/12**（contentPadding 9 + paddingSM 12）；icon 18→16（`fontSizeLG`）；icon_gap 4→8（`marginXS`）；条目动效 0.3s→**0.2s**（`motionDurationMid`） |
+| Notification | 入场位移 / 条目动效 | 位移「整卡宽/高」→**固定 64**（`notificationMotionOffset`）；条目动效 0.3s→**0.2s** |
+| Tooltip | 字号 / 圆角 / 最小尺寸 / 最大宽 | 12→14（`fontSize`）；4→6（`borderRadius`）；min_width 10→**28**（`borderRadius×2 + sizePopupArrow16`）；新增 min_height 32 / max_width 250 |
+| Avatar | 默认底色 / 文字字号 / 方形圆角 | bg primary→**`text_placeholder`**（`avatarBg = colorTextPlaceholder`）；三档字号统一 14（`textFontSize* = fontSize`）；方形圆角 4/4/4→**4/6/8** |
+| Radio | 选中态填充与圆点 | 填充 bg_container→**主色实心**，圆点 primary→**白色**（`radioColor = colorWhite`）；圆点直径 `dot×0.45`→**`dot − (4+lineWidth)×2`**；disabled 边框 `text_disabled`→`border` |
+| Checkbox | 半选态；勾选曲线；disabled 边框 | 半选不再填主色框 + 横线，改为**未选外观 + 居中主色实心方块**（`colorBgContainer` + `colorBorder` + `8×8` primary）；勾选曲线 `ease_in_back`→**`ease_out_back`**（0.1s delay + 0.2s）；disabled 边框→`border` |
+| Divider | 标题字重；垂直高度 | 标题 600→**500**（`fontWeight: 500`）；垂直无标题高度 `line_height_base`→**0.9em** |
+| Badge | 字重 / 内缩 / 呼吸环 | 字重 600→**400**（`textFontWeight: 'normal'`）；角标内缩 `offset//2`→**0**（`translate(50%,-50%)`）；呼吸环起始 scale 1.0→**0.8** |
+| Statistic | 标题字号 / 颜色 | 12→14（`titleFontSize = fontSize`）；`secondary`→**`tertiary`**（`colorTextDescription`） |
+| Timeline | 正文字号 | 12→14（继承 `fontSize`） |
+| Tree | 选中文字色 | `primary`→**`text`**（`nodeSelectedColor = colorText`，选中靠底色区分） |
+| Tabs | 选中字重 / card 表面 | 选中 600→**400**（antd 选中只改颜色）；card 未选中底 4%→**2%**（`cardBg = colorFillAlter`）；card 圆角 4→**8**（`borderRadiusLG`） |
+| Pagination | 间距 / 字号 / 圆角 / 边框 | `gap` 固定 4→**4/8/12**（`itemSpacing` small/默认/large）；默认字号 12→**14**；item 圆角 4→**6**；未激活边框 `border_secondary`→**透明**；跳页框 48→**50**（`controlHeightLG×1.25`） |
+
+**第二批（结构性对齐）**
+
+| 组件 | 修正项 | 旧 → 新（antd 来源） |
+|:---|:---|:---|
+| Slider | 轨道 / 手柄尺寸与 hover 模型 | `rail` 3/4/6→**固定 4**（`railSize`）；`handle` 12/14/16→**固定 10**、hover 放大到 **12**（`handleSizeHover`）；轨道色 `primary`→**`primary_border`**（`trackBg`）；强调色单列 `accent`(=primary)；hover 改为「放大 + 3px 实环 + 6px @20% 外带」而非改填充色；刻度点 2×3 短线→**8×8 圆形**；刻度文字 12→**14**、`text_secondary`→`text_tertiary` |
+| Collapse | 箭头位置 / 表头 / 内容内边距 | 展开图标由**右侧移到左侧**（`&-icon` 前置 + `arrow_gap` 12）；表头底 `bg_container`→**`fill_quaternary`**（`headerBg`）、hover 不再变色；边框 `border_secondary`→**`border`**；圆角 4→**8**（`borderRadiusLG`）；表头字重 600→**400**；表头高度 40→**46**（`12+22+12`）；新增**内容 `contentPadding` 16 四边**（布局 / 裁剪 / 命中同步） |
+| Card | 表头内边距 | 表头原为四边 24，改为**仅水平 24 + 垂直 `header_vertical_pad`**（antd `padding: 0 24px` + `min-height 56`），有标题卡片头部由 ≈70 收到 ≈54 |
+| Steps | disabled 语义 | 移除整层 `set_opacity(0.45)`（违反红线 12），状态圈按语义色绘制，仅闸掉 hover 反馈 |
+| Transfer | 面板 / 表头 / 行 / 颜色 | `header_height` 36→**40**、`item_height` 28→**32**（`controlHeightLG`/`controlHeight`）；面板圆角 4→**8**，勾选框 / 按钮圆角单列 `check_border_radius`=**4**；边框 `border_secondary`→**`border`**；表头底 `bg_layout`→**`bg_container`**；表头字重 600→**400**；选中行文字 `primary`→**`text`**（只靠底色表达选中）；新增固定面板 **`list_width` 180 / `list_height` 200**，首选尺寸 480×280→**404×200** |
+
+> 说明：上表是**对账后的落地值**，与 §7 早期快照冲突时以本表为准。仍未对齐、
+> 需要视觉确认后再动的项见 §7 剩余条目与各审计报告（Table 行高派生 / Table 顶部
+> 圆角 / Table 表头分隔线 / Progress 不确定态擦除动画 / Form 标签冒号 /
+> Select 面板内边距与选项圆角 / Switch 手柄阴影等）。
+
+**第三批（导航 / 数据展示 / 媒体）**
+
+| 组件 | 修正项 | 旧 → 新（antd 来源） |
+|:---|:---|:---|
+| Menu | 箭头 / 分割线 | `arrow_size` 12→**10**（`menuArrowSize = fontSize/7×5`）；`divider_height` 9→**3**（`marginBlock: lineWidth` ⇒ 1px 线 + 上下各 1） |
+| Descriptions | 内边距 / 字号 / label 色 / 边框 | `padding_h` 8/12/16→**16/24/24**（bordered 各档 `paddingXS/paddingSM/padding` + `paddingLG`）；label / content 字号统一 **14**（antd 与 size 档无关）；label 色 `secondary`→**`tertiary`**（`labelColor = colorTextTertiary`）；label 底带 6%→**2%**（`labelBg = colorFillAlter`）；bordered 边框 `border`→**`border_secondary`**（`colorSplit`）、圆角 0→**8** |
+| Tree | 选中高亮 / 勾选框 / 箭头 | 高亮由**整行直角**改为**内缩 8px 圆角 6** 的 wrapper（`node-content-wrapper` 的 `paddingInline: 8` + `borderRadius: 6`）；勾选框 14→**16**（`controlInteractiveSize = controlHeight/2`）；switcher 字形 12→**10** |
+| Image | 预览遮罩 | 硬编码 `mask_opacity=0.85`→**`ModalMask` 默认 `bg_mask`(0.45)**（`colorBgMask`），消除字面量违规 |
+| Upload | 拖放区边框 / 底色 / 圆角 | 实线→**虚线**（`border: 1px dashed`）；边框色 `border_secondary`→**`border`**（`colorBorder`）；底色 `bg_container`→**`fill_quaternary`**（`colorFillAlter`）；hover 边框 `primary`→**`primary_hover`**；外框圆角 4→**8**（`borderRadiusLG`，行圆角仍 4） |
+| Progress | 环形尺寸 / 描边 | 小号环形 80→**60**（`getSize` small）；圆环描边 `max(4, size/10)`→**`max(6, round(size×0.06))`**（`max(3/width×100, 6)`）；compact 环形改为**从基线派生 −8**（消除硬编码 72/112/152） |
+
+> 说明：上表是**对账后的落地值**，与 §7 早期快照冲突时以本表为准。仍未对齐、
+> 需要视觉确认后再动的项见 §7 剩余条目与各审计报告（Table 行高派生 / Table 顶部
+> 圆角 / Progress 不确定态擦除动画 / Form 标签冒号 / Select 面板内边距与选项圆角
+> / Switch 手柄阴影 / Empty 插画尺寸等）。
+
+**第四批（Table 低风险项；行高派生暂缓）**
+
+| 组件 | 修正项 | 旧 → 新（antd 来源） |
+|:---|:---|:---|
+| Table | 行 hover 底色 | `fill_tertiary`(4%)→**`fill_quaternary`**(2%)（`rowHoverBg = colorFillAlterSolid`，与表头同档） |
+| Table | 选择列宽度 | 字面量 **48**→**`selection_column_width` = controlHeight(32)**（`tableSelectionColumnWidth`），并消除 `table.py` 硬编码 |
+
+> **行高派生暂缓**：antd 行高 = `2 × cellPaddingBlock + lineHeight`（默认 54 / MD 46 / SM 38），
+> 但本仓 `ListView` 直接复用 `table_metrics()["row_height"]` 作为行视觉高度，改动会级联到
+> 虚拟滚动的行索引、命中、摘要高度与 `ListView` 全部几何断言（约 30 处）。已在
+> `_metrics.py` 就地留 `TODO(antd 对齐)` 注释，需独立「行密度」批次处理（含 ListView 分离
+> 出独立 schema）。
+>
+> 同理暂缓：Table 表面圆角只作用顶部两角、表头列分隔线常显（`headerSplitColor`）。
+
 ---
 
 ## 8. 验收与回归

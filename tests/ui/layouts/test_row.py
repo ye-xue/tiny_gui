@@ -420,7 +420,8 @@ class TestRowCrossAxisAlignment:
         row.layout(BoxConstraints(0, 500, 0, float("inf")))
 
         divider = row._children[0]
-        assert divider.height == theme_manager.current_theme.line_height_base
+        # antd：垂直分割线 height = 0.9em
+        assert divider.height == round(theme_manager.current_theme.font_size_base * 0.9)
         assert divider.height > divider.line_width
 
 

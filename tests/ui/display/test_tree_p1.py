@@ -4,6 +4,7 @@ import time
 
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import InputVariant, Tree, TreeNode, Window
+from tiny_gui.ui._metrics import tree_metrics
 
 
 def _nodes():
@@ -109,7 +110,9 @@ class TestTreeSearch:
             assert search_input.width == tree.width
             row_rects = [r for r in ctx.rects() if abs(r.height - tree.effective_row_height) < 0.01]
             assert row_rects, "选中行应有底色矩形"
-            assert all(r.width == search_input.width for r in row_rects)
+            # antd：高亮是内缩 8px 的圆角块（node-content-wrapper），不是整行
+            inset = tree_metrics()["highlight_inset_x"]
+            assert all(r.width == tree.width - inset * 2 for r in row_rects)
         finally:
             runner.teardown()
 

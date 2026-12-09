@@ -627,7 +627,12 @@ class Transfer(FocusableMixin, Component):
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (480, 280)
+        # antd Transfer：两个面板各 listWidth(180)，中间是穿梭按钮区
+        metrics = transfer_metrics()
+        return (
+            float(metrics["list_width"] * 2 + metrics["gap_width"]),
+            float(metrics["list_height"]),
+        )
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -760,11 +765,11 @@ class Transfer(FocusableMixin, Component):
         disabled_color = tokens["item_disabled"]
         sel_bg_color = tokens["item_selected_bg"]
         hover_bg_color = tokens["item_hover_bg"]
-        # 勾选框圆角跟随组件 token（antd Checkbox 无组件 token，§0.1 B-1）
-        check_radius = float(tokens["border_radius"])
+        # 勾选框圆角用独立 key（面板圆角是 borderRadiusLG，勾选框是 borderRadiusSM）
+        row_metrics = transfer_metrics()
+        check_radius = float(row_metrics["check_border_radius"])
         check_border_color = tokens["check_border"]
         check_border_width = int(tokens["check_border_width"])
-        row_metrics = transfer_metrics()
         check_padding_x = float(row_metrics["check_padding_x"])
         label_offset_x = float(row_metrics["label_offset_x"])
 
@@ -903,7 +908,8 @@ class Transfer(FocusableMixin, Component):
                 btn_rect,
                 fill_color=bg_color,
                 border_color=None,
-                radius=float(tokens["border_radius"]),
+                # antd：穿梭按钮圆角 = borderRadiusSM
+                radius=float(transfer_metrics()["check_border_radius"]),
             )
 
             arrow_s = 14

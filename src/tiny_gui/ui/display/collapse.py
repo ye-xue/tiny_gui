@@ -381,6 +381,7 @@ class Collapse(FocusableMixin, Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         header_h = self._get_header_height()
+        content_pad = float(collapse_metrics()["content_padding"])
         total_h = 0.0
         max_child_w = 0.0
 
@@ -389,14 +390,14 @@ class Collapse(FocusableMixin, Component):
             if item.children:
                 child_constraints = BoxConstraints(
                     min_width=0,
-                    max_width=constraints.max_width,
+                    max_width=max(0.0, constraints.max_width - content_pad * 2),
                     min_height=0,
                     max_height=float("inf"),
                 )
                 child_w, child_h = item.children.layout(child_constraints)
-                item.children.set_bounds_internal(0, total_h, child_w, child_h)
-                total_h += child_h * item._progress
-                max_child_w = max(max_child_w, child_w)
+                item.children.set_bounds_internal(content_pad, total_h, child_w, child_h)
+                total_h += (child_h + content_pad * 2) * item._progress
+                max_child_w = max(max_child_w, child_w + content_pad * 2)
 
         self.width = max(constraints.min_width, min(max(max_child_w, 300), constraints.max_width))
         self.height = max(constraints.min_height, min(total_h, constraints.max_height))
@@ -406,22 +407,23 @@ class Collapse(FocusableMixin, Component):
         for item in self._items:
             if item.extra is not None:
                 extra_w, extra_h = item.extra.get_preferred_size()
-                arrow_reserve = float(
-                    metrics["arrow_reserve"] if item.show_arrow else metrics["arrow_reserve_no_arrow"]
-                )
                 extra_w = min(float(extra_w), max(0.0, self.width * 0.4))
                 item.extra.layout(BoxConstraints.loose(extra_w, header_h))
                 extra_x = max(
-                    float(metrics["extra_gap"]), self.width - arrow_reserve - extra_w
+                    float(metrics["extra_gap"]),
+                    self.width - float(metrics["text_pad_x"]) - extra_w,
                 )
                 item.extra.set_bounds_internal(
                     extra_x, y_offset + (header_h - extra_h) / 2, extra_w, extra_h
                 )
             if item.children:
                 item.children.set_bounds_internal(
-                    0, y_offset + header_h, item.children.width, item.children.height
+                    content_pad,
+                    y_offset + header_h + content_pad,
+                    item.children.width,
+                    item.children.height,
                 )
-                y_offset += header_h + item.children.height * item._progress
+                y_offset += header_h + (item.children.height + content_pad * 2) * item._progress
             else:
                 y_offset += header_h
 
@@ -450,6 +452,7 @@ class Collapse(FocusableMixin, Component):
 
     def render(self, context: IGraphicsContext):
         header_h = self._get_header_height()
+        content_pad = float(collapse_metrics()["content_padding"])
         y_offset = 0.0
 
         for i, item in enumerate(self._items):
@@ -457,11 +460,14 @@ class Collapse(FocusableMixin, Component):
             y_offset += header_h
             if item.children and item._progress > 0 and item.children.visible:
                 child_h = item.children.height
+                # antd：面板内容 padding = contentPadding（16px 四边），按展开进度裁剪
                 context.save_clip()
-                context.clip_rect(0, y_offset, self.width, child_h * item._progress)
+                context.clip_rect(
+                    0, y_offset, self.width, (child_h + content_pad * 2) * item._progress
+                )
                 item.children.paint(context)
                 context.restore_clip()
-                y_offset += child_h * item._progress
+                y_offset += (child_h + content_pad * 2) * item._progress
 
         # focus-visible：聚焦表头绘制统一焦点环（未聚焦零绘制）
         self._render_focus_ring(context)
@@ -517,25 +523,25 @@ class Collapse(FocusableMixin, Component):
         font_size = int(tokens["header_font_size"])
         font = Font(size=font_size, weight=int(tokens["header_font_weight"]))
         metrics = collapse_metrics()
-        arrow_reserve = float(
-            metrics["arrow_reserve"] if item.show_arrow else metrics["arrow_reserve_no_arrow"]
-        )
         text_pad_x = float(metrics["text_pad_x"])
+        arrow_s = float(metrics["arrow_size"])
+        arrow_gap = float(metrics["arrow_gap"])
+        # antd：展开图标在标题**左侧**（`&-icon` 前置，marginInlineEnd = marginSM 12）
+        arrow_x = text_pad_x
+        arrow_y = y_offset + (header_h - arrow_s) / 2
+        label_x = text_pad_x + ((arrow_s + arrow_gap) if item.show_arrow else 0.0)
         extra_w = 0.0
         if item.extra is not None and item.extra.visible:
             extra_w = item.extra.width + float(metrics["extra_gap"])
             item.extra.paint(context)
         text_rect = Rect(
-            text_pad_x,
+            label_x,
             header_y + (header_h - font_size) / 2,
-            max(0.0, self.width - arrow_reserve - extra_w - text_pad_x),
+            max(0.0, self.width - extra_w - label_x - text_pad_x),
             font_size,
         )
         context.draw_text(item.label, text_rect, font, text_color)
 
-        arrow_s = float(metrics["arrow_size"])
-        arrow_x = self.width - float(metrics["arrow_right_margin"])
-        arrow_y = y_offset + (header_h - arrow_s) / 2
         arrow_color = tokens["arrow"]
         expanded = self._is_expanded(item)
         if item.show_arrow and self._expand_icon is not None:

@@ -14,7 +14,7 @@ from ...theme import theme_manager
 from .._color import ColorLike
 from .._focus_ring import FocusableMixin
 from .._hit_area import contains_hit, expand_hit_rect
-from .._metrics import resolve_component_tokens, switch_metrics
+from .._metrics import SWITCH_HANDLE_STRETCH, resolve_component_tokens, switch_metrics
 from .._semantic_colors import make_variants
 from ..attributes import color_attr, reactive_attr
 from ..core import BoxConstraints, Component
@@ -26,6 +26,37 @@ from ..motion import MotionValue, dispose_motion_values, lerp_color, revive_moti
 #   消费 ``theme.duration_base``（0.2s）+ Curves.ease_in_out；
 # - loading 图标尺寸 = fontSizeSM（12），内嵌拇指中，线宽按 12px 图标取 1。
 _LOADING_ICON_LINE_WIDTH = 1
+
+#: 拇指投影层数（同心椭圆叠出柔和外扩；antd `handleShadow` 为 `0 2px 4px 0`）
+_SHADOW_LAYERS = 4
+
+
+def _paint_thumb_shadow(context: IGraphicsContext, thumb: Rect) -> None:
+    """绘制开关拇指投影（圆形同心椭圆近似，同档成组取 ``light`` 阴影色）。
+
+    antd 的 ``handleShadow`` 是 ``0 2px 4px 0 rgba(0,35,11,.2)``；渲染接口
+    ``draw_shadow`` 只支持矩形，圆形手柄用同心椭圆近似，避免引入矩形阴影层
+    打乱轨道 / 滑块的绘制顺序（分层渲染仍按组件整体脏区归因）。
+    """
+    theme = theme_manager.current_theme
+    color = theme.shadow_light_color
+    if color.a <= 0:
+        return
+    blur = max(0.0, float(theme.shadow_light_blur))
+    offset_y = float(theme.shadow_light_offset_y)
+    # CSS blur 语义：向表面外侧实际外扩 blur / 2
+    spread = blur * 0.5
+    layer_color = color.with_alpha(max(1, int(round(color.a / _SHADOW_LAYERS))))
+    cx = thumb.x + thumb.width / 2
+    cy = thumb.y + thumb.height / 2
+    for i in range(_SHADOW_LAYERS, 0, -1):
+        ratio = i / _SHADOW_LAYERS
+        grow = spread * ratio
+        radius = thumb.height / 2 + grow
+        context.draw_ellipse(
+            Rect(cx - radius, cy - radius + offset_y * ratio, radius * 2, radius * 2),
+            fill_color=layer_color,
+        )
 
 
 class Switch(FocusableMixin, Component):
@@ -57,6 +88,8 @@ class Switch(FocusableMixin, Component):
     # 绘制期状态过渡进度：thumb 位移 / 轨道色 / hover 色（只重绘，不重排）
     _position: MotionValue
     _hover_progress: MotionValue
+    # 按下拉伸进度（antd `switchHandleActiveInset`）
+    _press_progress: MotionValue
     _motion_values: List[MotionValue]
 
     @property
@@ -196,7 +229,9 @@ class Switch(FocusableMixin, Component):
         # 降级（无窗口 / 动效关闭 / duration 0）由 MotionValue 直接跳终值。
         self._position = MotionValue(self, initial=0.0, duration="base", curve=Curves.ease_in_out)
         self._hover_progress = MotionValue(self, initial=0.0, duration="base", curve=Curves.ease_in_out)
-        self._motion_values = [self._position, self._hover_progress]
+        # 按下拉伸进度（antd `switchHandleActiveInset`；绘制期属性，只重绘）
+        self._press_progress = MotionValue(self, initial=0.0, duration="base", curve=Curves.ease_in_out)
+        self._motion_values = [self._position, self._hover_progress, self._press_progress]
 
         super().__init__(**kwargs)
 
@@ -294,9 +329,12 @@ class Switch(FocusableMixin, Component):
         if self.enabled and not self.loading:
             self.request_focus()
             self._pressed = True
+            self._press_progress.set_target(1.0)
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
+        # 释放即回弹（antd `:active` 只在按下期间拉伸）
+        self._press_progress.set_target(0.0)
         if self.enabled and not self.loading and self._pressed:
             self._pressed = False
             self._toggle()
@@ -434,7 +472,18 @@ class Switch(FocusableMixin, Component):
         thumb_x = padding + (sw - thumb - padding * 2) * self._position.value
         thumb_y = track_y + padding
 
-        thumb_rect = Rect(thumb_x, thumb_y, thumb, thumb)
+        # antd `:active` 拉伸（`switchHandleActiveInset: '-30%'`）：按下时拇指沿轴向
+        # 加宽 30%，反向侧不收（始终从靠 midline 的一侧生长），退场按同一进度回弹。
+        thumb_w = float(thumb)
+        if self.enabled and not self.loading and self._press_progress.value > 0.0:
+            grow = thumb * SWITCH_HANDLE_STRETCH * self._press_progress.value
+            thumb_w = thumb + grow
+            if self.checked:
+                thumb_x -= grow
+        thumb_rect = Rect(thumb_x, thumb_y, thumb_w, thumb)
+        # antd `handleShadow`（`0 2px 4px 0` 深绿 20%）：拇指投影按 light 档成组取色，
+        # 用同心椭圆近似（圆形手柄不用矩形阴影，避免与轨道/滑块绘制序混淆）。
+        _paint_thumb_shadow(context, thumb_rect)
         context.draw_rectangle(
             thumb_rect,
             fill_color=thumb_fill,

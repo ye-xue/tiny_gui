@@ -554,7 +554,8 @@ def test_global_tokens_overridable(theme_scope):
     assert theme.line_width == 3
     assert theme.line_width_bold == 5
     assert theme.font_weight_strong == 650
-    assert resolve_component_tokens("Steps")["line_width"] == 5  # 组件 token 默认派生 line_width_bold
+    # antd Steps `rail-size: lineWidth`（不是 lineWidthBold）
+    assert resolve_component_tokens("Steps")["line_width"] == 3
     assert resolve_component_tokens("Menu")["divider_width"] == 3
 
 

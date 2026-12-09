@@ -247,6 +247,36 @@ class TestSwitchStateMotion:
         _advance(win, 0.4)
         assert _render(sw).find_calls("draw_rectangle")[0]["fill"] == theme.text_tertiary
 
+    def test_pressed_handle_stretches_and_recovers(self, mount):
+        """antd `switchHandleActiveInset: '-30%'`：按下时拇指沿轴向拉伸，释放回弹。"""
+        sw = Switch()
+        win, _ = mount(sw)
+        thumb_w_idle = _render(sw).find_calls("draw_rectangle")[1]["rect"].width
+        sw._pressed = True
+        sw._press_progress.set_target(1.0)
+        _advance(win, 0.4)
+        stretched = _render(sw).find_calls("draw_rectangle")[1]["rect"]
+        assert stretched.width > thumb_w_idle
+        # 关闭态从右侧（靠近轨道末端）伸展，左边界不变
+        assert stretched.x == pytest.approx((sw.effective_height - sw.effective_thumb_size) / 2)
+        sw._handle_mouse_up(None)
+        _advance(win, 0.4)
+        recovered = _render(sw).find_calls("draw_rectangle")[1]["rect"].width
+        assert recovered == pytest.approx(thumb_w_idle)
+
+    def test_thumb_paints_theme_shadow(self, mount):
+        """antd `handleShadow`：拇指有投影，取主题 light 档成组颜色。"""
+        sw = Switch()
+        win, _ = mount(sw)
+        ctx = _render(sw)
+        theme = theme_manager.current_theme
+        ellipses = ctx.find_calls("draw_ellipse")
+        assert ellipses, "拇指应绘制投影层"
+        # 阴影色由主题 light 档派生（alpha 均分），不会与轨道/拇指填充色相同
+        assert any(call["fill"].a < theme.shadow_light_color.a for call in ellipses) or any(
+            call["fill"].r == theme.shadow_light_color.r for call in ellipses
+        )
+
     def test_loading_reuses_spin_inside_thumb(self, mount):
         sw = Switch(loading=True)
         win, runner = mount(sw)
@@ -291,7 +321,7 @@ def _checkbox_box_fill(cb: Checkbox):
 
 
 class TestCheckboxStateMotion:
-    def test_mark_holds_delay_then_uses_ease_in_back(self, mount):
+    def test_mark_holds_delay_then_uses_ease_out_back(self, mount):
         cb = Checkbox()
         win, _ = mount(cb)
         cb.checked = True
@@ -301,8 +331,9 @@ class TestCheckboxStateMotion:
         _advance(win, 5.0 / 60.0)
         assert cb._mark.value == 0.0
 
+        # 之后按 motionEaseOutBack 弹入（该曲线会越过 1.0 再回弹）
         _advance(win, 6.0 / 60.0)
-        assert 0.0 < cb._mark.value < 1.0
+        assert cb._mark.value > 0.0
 
         _advance(win, 0.4)
         assert cb._mark.value == pytest.approx(1.0)
@@ -320,7 +351,8 @@ class TestCheckboxStateMotion:
         mid_fill = _checkbox_box_fill(cb)
         assert mid_fill != theme.bg_container and mid_fill != theme.primary
         scales = ctx.find_calls("scale")
-        assert scales and 0.0 < scales[0]["sx"] < 1.0
+        # easeOutBack 的中间帧可能略大于 1（回弹语义），只要求已开始缩放
+        assert scales and scales[0]["sx"] > 0.0
 
         _advance(win, 0.4)
         assert _checkbox_box_fill(cb) == theme.primary
@@ -371,6 +403,12 @@ class TestCheckboxStateMotion:
 
 
 class TestRadioStateMotion:
+    @staticmethod
+    def _antd_dot_diameter(rd) -> float:
+        """antd dotSize = radioSize − (4 + lineWidth)×2。"""
+        theme = theme_manager.current_theme
+        return max(2.0, rd.effective_dot_size - (4.0 + theme.line_width) * 2)
+
     def test_dot_scales_and_border_color_transitions(self, mount):
         rd = Radio()
         win, _ = mount(rd)
@@ -386,14 +424,17 @@ class TestRadioStateMotion:
         calls = ctx.find_calls("draw_rectangle")
         assert len(calls) == 2
         dot_width = calls[1]["rect"].width
-        assert 0.0 < dot_width < rd.effective_dot_size * 0.45
+        assert 0.0 < dot_width < self._antd_dot_diameter(rd)
         assert calls[0]["border"] != theme.border and calls[0]["border"] != theme.primary
 
         _advance(win, 0.5)
         ctx = _render(rd)
         calls = ctx.find_calls("draw_rectangle")
         assert calls[0]["border"] == theme.primary
-        assert calls[1]["rect"].width == pytest.approx(rd.effective_dot_size * 0.45)
+        assert calls[1]["rect"].width == pytest.approx(self._antd_dot_diameter(rd))
+        # antd：选中态外框填主色，圆点为白色
+        assert calls[0]["fill"] == theme.primary
+        assert calls[1]["fill"] == theme.white
         assert win.animation_manager.has_active_animations() is False
 
     def test_uncheck_snaps_dot_and_fades_border_back(self, mount):

@@ -187,12 +187,13 @@ class TestTimelineMetrics:
         assert metrics["min_height"] == 50
 
         timeline = Timeline(items=[TimelineItem(title="T", content="C", timestamp="TS")])
-        assert timeline.get_preferred_size()[1] == 54.0
+        assert timeline.get_preferred_size()[1] == 56.0
         context = _render(timeline, 300, 200)
         default_y = {call["text"]: call["rect"].y for call in context.calls if call["method"] == "draw_text"}
         assert default_y["T"] == 0
         assert default_y["C"] == 14 + 4
-        assert default_y["TS"] == default_y["C"] + 12 + 4
+        # antd：Timeline 正文继承 fontSize(14)
+        assert default_y["TS"] == default_y["C"] + metrics["content_font_size"] + 4
 
         with _seeded_theme({"Timeline": {"row_gap": 10, "min_height": 70}}):
             timeline = Timeline(items=[TimelineItem(title="T", content="C", timestamp="TS")])
@@ -200,7 +201,7 @@ class TestTimelineMetrics:
             context = _render(timeline, 300, 200)
             seeded_y = {call["text"]: call["rect"].y for call in context.calls if call["method"] == "draw_text"}
             assert seeded_y["C"] == 14 + 10
-            assert seeded_y["TS"] == seeded_y["C"] + 12 + 10
+            assert seeded_y["TS"] == seeded_y["C"] + metrics["content_font_size"] + 10
 
 
 # ==================== P2-16 Upload ====================
@@ -299,7 +300,8 @@ class TestTreeSearchAndIndentMetrics:
         monkeypatch.setattr(tree_module, "paint_glyph_cached", lambda *args, **kwargs: None)
         metrics = tree_metrics()
         assert (metrics["search_pad_y"], metrics["search_height"]) == (4, 36)
-        assert (metrics["text_gap"], metrics["checkbox_gap"], metrics["arrow_size"]) == (20, 20, 12)
+        # antd：switcher 字形 10；勾选框 16
+        assert (metrics["text_gap"], metrics["checkbox_gap"], metrics["arrow_size"]) == (20, 20, 10)
 
         tree = Tree(tree_data=_tree_nodes(), show_search=True, checkable=True)
         tree.layout(BoxConstraints(0, 420, 0, 320))
@@ -347,8 +349,11 @@ class TestTreeSearchAndIndentMetrics:
             tree.render(context)
             assert _text_calls(context, "root")[0]["rect"].x == 30 + 26
             assert captured == [16.0]
-            # 勾选框尺寸保持现状 14（tree.checkbox_size=16 默认与现状不一致，未接线）
-            assert any(call["rect"].width == 14 and call["rect"].height == 14 for call in _rect_calls(context))
+            # 勾选框尺寸 = controlHeight/2 = 16（antd controlInteractiveSize）
+            assert any(
+                call["rect"].width == 16 and call["rect"].height == 16
+                for call in _rect_calls(context)
+            )
 
 
 # ==================== P2-18 Image 预览浮层 ====================
@@ -829,7 +834,8 @@ class TestTransferMetrics:
         assert (metrics["check_size"], metrics["button_size"]) == (14, 28)
 
         transfer = _make_transfer()
-        transfer.layout(BoxConstraints.tight(480.0, 160.0))
+        # antd itemHeight 32 / headerHeight 40：给足高度让滚动条因内容溢出出现
+        transfer.layout(BoxConstraints.tight(480.0, 200.0))
         context = SpyContext()
         transfer.render(context)
 
@@ -850,18 +856,24 @@ class TestTransferMetrics:
             if call["rect"].width == 28 and call["rect"].height == 28
         ]
         assert len(buttons) == 2
+        # 滚动条轨道高度 = 面板列表高度 − 2 × scrollbar_margin
+        list_h = 200.0 - metrics["header_height"]
+        sb_margin = metrics["scrollbar_margin"]
         track = [
             call
             for call in _rect_calls(context)
-            if call["rect"].width == 2 and call["rect"].height == 124 - 2 * 2
+            if call["rect"].width == 2 and call["rect"].height == list_h - 2 * sb_margin
         ]
         thumb = [
             call
             for call in _rect_calls(context)
-            if call["rect"].width == 6 and call["rect"].height < 124 - 2 * 2
+            if call["rect"].width == 6 and call["rect"].height < list_h - 2 * sb_margin
         ]
         assert track and track[0]["rect"].x == 218 - 6 - 2 + (6 - 2) / 2
-        assert thumb and (thumb[0]["rect"].x, thumb[0]["rect"].y) == (218 - 6 - 2, 36 + 2)
+        assert thumb and (thumb[0]["rect"].x, thumb[0]["rect"].y) == (
+            218 - 6 - 2,
+            metrics["header_height"] + 2,
+        )
 
     def test_component_overrides_drive_inline_geometry(self, monkeypatch):
         import tiny_gui.ui.form.transfer as transfer_module
@@ -883,7 +895,7 @@ class TestTransferMetrics:
             }
         ):
             transfer = _make_transfer()
-            transfer.layout(BoxConstraints.tight(480.0, 160.0))
+            transfer.layout(BoxConstraints.tight(480.0, 200.0))
             context = SpyContext()
             transfer.render(context)
 
@@ -909,14 +921,16 @@ class TestTransferMetrics:
             ]
             assert len(buttons) == 2
             # 滚动条：宽度 8 → 胶囊半径 4；margin 4 决定轨道右缩进与上下缩进
+            header_h = transfer_metrics()["header_height"]
+            list_h = 200.0 - header_h
             track = [
                 call
                 for call in _rect_calls(context)
-                if call["rect"].width == 2 and call["rect"].height == 124 - 2 * 4
+                if call["rect"].width == 2 and call["rect"].height == list_h - 2 * 4
             ]
             thumb = [call for call in _rect_calls(context) if call["rect"].width == 8]
             assert track and track[0]["rect"].x == 210 - 8 - 4 + (8 - 2) / 2
-            assert thumb and (thumb[0]["rect"].x, thumb[0]["rect"].y) == (210 - 8 - 4, 36 + 4)
+            assert thumb and (thumb[0]["rect"].x, thumb[0]["rect"].y) == (210 - 8 - 4, header_h + 4)
             assert thumb[0]["radius"] == 4.0
 
 

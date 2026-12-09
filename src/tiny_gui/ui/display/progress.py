@@ -442,7 +442,8 @@ class Progress(Component):
 
     def _render_circle(self, context: IGraphicsContext):
         size = self.effective_circle_size
-        stroke = self.stroke_width or max(4, size // 10)
+        # antd：strokeWidth = max(3 / width × 100, 6) ⇒ 约 width×0.06，下限 6
+        stroke = self.stroke_width or max(6, round(size * 0.06))
         # 局部坐标：圆心即 (size/2, size/2)
         cx = size / 2
         cy = size / 2
@@ -488,7 +489,8 @@ class Progress(Component):
     def _render_dashboard(self, context: IGraphicsContext):
         """仪表盘（缺口圆环）：底部留 90° 缺口，进度从 135° 顺时针推进。"""
         size = self.effective_circle_size
-        stroke = self.stroke_width or max(4, size // 10)
+        # antd：strokeWidth = max(3 / width × 100, 6) ⇒ 约 width×0.06，下限 6
+        stroke = self.stroke_width or max(6, round(size * 0.06))
         cx = size / 2
         cy = size / 2
         radius = (size - stroke) / 2

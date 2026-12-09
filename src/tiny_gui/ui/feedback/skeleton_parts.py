@@ -39,12 +39,18 @@ class SkeletonTitleConfig:
 
 @dataclass(frozen=True)
 class SkeletonParagraphConfig:
-    """段落占位配置（``last_row_width`` 语义同标题 ``width``）。"""
+    """段落占位配置（``last_row_width`` 语义同标题 ``width``）。
+
+    ``title_gap`` 是**标题 → 段落首行**的间距（antd ``marginBlockStart: controlHeightSM``，
+    与段落内部行距 ``row_gap``（``controlHeightXS``）不同 token）；``None`` 时读
+    ``skeleton_metrics()["title_gap"]``。
+    """
 
     rows: int = 3
     row_height: Optional[float] = None
     row_gap: Optional[float] = None
     last_row_width: float = 0.61
+    title_gap: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -103,7 +109,7 @@ def normalize_paragraph(value: Any) -> Optional[SkeletonParagraphConfig]:
     if isinstance(value, SkeletonParagraphConfig):
         cfg = value
     elif isinstance(value, Mapping):
-        unknown = set(value) - {"rows", "row_height", "row_gap", "last_row_width"}
+        unknown = set(value) - {"rows", "row_height", "row_gap", "last_row_width", "title_gap"}
         if unknown:
             raise ValueError(f"Unknown Skeleton paragraph key(s): {sorted(unknown)}")
         cfg = SkeletonParagraphConfig(**value)
@@ -117,6 +123,8 @@ def normalize_paragraph(value: Any) -> Optional[SkeletonParagraphConfig]:
         _require_number("paragraph.row_height", cfg.row_height)
     if cfg.row_gap is not None:
         _require_number("paragraph.row_gap", cfg.row_gap)
+    if cfg.title_gap is not None:
+        _require_number("paragraph.title_gap", cfg.title_gap)
     _require_number("paragraph.last_row_width", cfg.last_row_width)
     return cfg
 

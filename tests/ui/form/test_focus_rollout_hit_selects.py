@@ -476,14 +476,14 @@ class TestTransferDisabled:
         transfer._left_checked = {"1"}
         theme = theme_manager.current_theme
         selected_bg = surface_colors(theme).bg
-        primary = theme.primary
 
         ctx = runner.pump_frame()
+        # antd：选中语义只由底色表达，文字色仍为 colorText
         assert any(
             call["method"] == "draw_rectangle" and call["fill"] == selected_bg for call in ctx.calls
         )
         assert any(
-            call["method"] == "draw_text" and call["text"] == "选项1" and call["color"] == primary
+            call["method"] == "draw_text" and call["text"] == "选项1" and call["color"] == theme.text
             for call in ctx.calls
         )
 
@@ -494,7 +494,7 @@ class TestTransferDisabled:
             call["method"] == "draw_rectangle" and call["fill"] == selected_bg for call in ctx.calls
         )
         assert any(
-            call["method"] == "draw_text" and call["text"] == "选项1" and call["color"] == primary
+            call["method"] == "draw_text" and call["text"] == "选项1" and call["color"] == theme.text
             for call in ctx.calls
         )
 

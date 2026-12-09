@@ -38,6 +38,46 @@ def _drive(ctrl, total: float, step: float = 1 / 60) -> None:
         elapsed += step
 
 
+class TestMaskTimeline:
+    """antd Modal 遮罩与面板是两条时间线（es/style/motion/fade.js + modal/style/index.js）。"""
+
+    def test_mask_progress_leads_panel(self):
+        """遮罩用 motionDurationMid(0.2s)，面板用 motionDurationSlow(0.3s)。"""
+        root = _MockRoot()
+        dialog = Modal(title="t", content="c")
+        dialog.parent = root
+        dialog.show()
+        dialog._anim_ctrl.on_animation_frame(AnimationFrame(timestamp=0.0, delta_time=0.0))
+        assert dialog._mask_progress() == pytest.approx(0.0)
+        # 遮罩进度始终不落后于面板进度（同比例换算 + 夹取）
+        for _ in range(6):
+            _drive(dialog._anim_ctrl, 0.02)
+            panel = float(dialog._anim_tween.value)
+            mask = dialog._mask_progress()
+            assert 0.0 <= mask <= 1.0
+            assert mask >= min(1.0, panel)
+        # 面板走完 1/3 时长后遮罩应已到位
+        _drive(dialog._anim_ctrl, 0.3)
+        assert dialog._mask_progress() == pytest.approx(1.0)
+
+    def test_mask_progress_never_exceeds_one(self):
+        root = _MockRoot()
+        dialog = Modal(title="t", content="c")
+        dialog.parent = root
+        dialog.show()
+        _drive(dialog._anim_ctrl, dialog._anim_ctrl.duration + 0.01)
+        assert dialog._mask_progress() <= 1.0
+
+    def test_mask_progress_when_motion_off_follows_panel(self):
+        """动效关闭时两者都落在终值，不因比例换算而卡在中间。"""
+        set_motion_tier("off")
+        root = _MockRoot()
+        dialog = Modal(title="t", content="c")
+        dialog.parent = root
+        dialog.show()
+        assert dialog._mask_progress() == pytest.approx(1.0)
+
+
 class TestDurationAndCurves:
     def test_modal_uses_theme_duration_token(self):
         root = _MockRoot()

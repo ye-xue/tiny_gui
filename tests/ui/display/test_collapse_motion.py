@@ -60,7 +60,8 @@ def _arrow_center(collapse) -> tuple:
     metrics = collapse_metrics()
     arrow_size = float(metrics["arrow_size"])
     header_h = collapse._get_header_height()
-    arrow_x = collapse.width - float(metrics["arrow_right_margin"])
+    # antd：展开图标在标题左侧（text_pad_x 起）
+    arrow_x = float(metrics["text_pad_x"])
     arrow_y = (header_h - arrow_size) / 2
     return (arrow_x + arrow_size / 2, arrow_y + arrow_size / 2)
 

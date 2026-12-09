@@ -371,8 +371,22 @@ def test_card_reads_tokens(theme_scope):
     assert card._root.bg_color == Color.from_hex("#111111")
     assert card._root.border_color == Color.from_hex("#222222")
     assert card._root.border_radius == 14
-    expected_header = 20 + card.effective_header_padding * 2 + 13 + card_metrics_header_gap()
+    # antd headerHeight = fontSizeLG × lineHeightLG + padding × 2（垂直内边距是 seed padding）
+    theme = theme_manager.current_theme
+    line_ratio = theme.line_height_lg / theme.font_size_lg
+    expected_header = (
+        20 * line_ratio
+        + card_metrics_header_pad() * 2
+        + 13
+        + card_metrics_header_gap()
+    )
     assert card._get_header_height() == expected_header
+
+
+def card_metrics_header_pad() -> int:
+    from tiny_gui.ui._metrics import card_metrics
+
+    return int(card_metrics()["header_vertical_pad"])
 
 
 def card_metrics_header_gap() -> int:

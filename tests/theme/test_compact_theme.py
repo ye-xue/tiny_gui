@@ -177,9 +177,11 @@ class TestCompactMetrics:
         assert {key: tooltip[key] for key in ("padding_v", "padding_h", "min_width")} == {
             "padding_v": 4,
             "padding_h": 6,
-            "min_width": 10,
+            # antd minWidth = borderRadius×2 + sizePopupArrow(16) = 28（与档位无关）
+            "min_width": 28,
         }
-        assert tooltip["font_size"] == 10
+        # antd：Tooltip 字号继承 fontSize（font_size_base），紧凑档随 12
+        assert tooltip["font_size"] == theme_manager.current_theme.font_size_base
         assert popconfirm_metrics()["padding_v"] == 10
         assert alert_metrics() == {"padding_v": 4, "padding_h": 8}
 

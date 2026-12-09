@@ -45,7 +45,7 @@ _CARD_BASELINE = {
     "content_gap": 8,
 }
 _PROGRESS_BASELINE = {
-    _SMALL: {"bar_height": 6, "circle_size": 80},
+    _SMALL: {"bar_height": 6, "circle_size": 60},
     _MEDIUM: {"bar_height": 8, "circle_size": 120},
     _LARGE: {"bar_height": 12, "circle_size": 160},
 }
@@ -56,7 +56,8 @@ _BADGE_BASELINE = {
     "text_width_ratio": 70,
     # Phase 3 ComponentToken：字号 / 字重 / 内边距
     "font_size": 12,
-    "font_weight": 600,
+    # antd Badge textFontWeight = 'normal'(400)
+    "font_weight": 400,
     "padding": 4,
 }
 _EMPTY_BASELINE = {
@@ -84,7 +85,8 @@ _DIVIDER_BASELINE = {
     # Phase 3 ComponentToken：标题字号 / 字重（plain 档单独成 key）
     "title_font_size": 16,
     "plain_title_font_size": 14,
-    "title_font_weight": 600,
+    # antd -with-text fontWeight = 500
+    "title_font_weight": 500,
     "plain_title_font_weight": 400,
 }
 
@@ -145,10 +147,17 @@ def _schema_getters():
 class TestNonCompactBaseline:
     def test_avatar_baseline_unchanged(self, default_theme):
         assert [avatar_metrics(size)["size"] for size in _SIZES] == [24, 32, 40]
-        # Phase 3：Avatar 增加圆角 / 字重 token（默认值 = 迁移前直读 Alias）
-        assert set(avatar_metrics(_MEDIUM)) == {"size", "border_radius", "text_weight"}
-        assert avatar_metrics(_MEDIUM)["border_radius"] == 4
+        # antd：方形圆角 sm/md/lg = borderRadiusSM/BorderRadiusLG；三档文字字号统一 14
+        assert set(avatar_metrics(_MEDIUM)) == {
+            "size",
+            "border_radius",
+            "text_weight",
+            "font_size",
+        }
+        assert avatar_metrics(_SMALL)["border_radius"] == 4
+        assert avatar_metrics(_MEDIUM)["border_radius"] == 6
         assert avatar_metrics(_MEDIUM)["text_weight"] == 600
+        assert avatar_metrics(_MEDIUM)["font_size"] == 14
 
     def test_card_baseline_unchanged(self, default_theme):
         assert card_metrics() == {
@@ -165,6 +174,8 @@ class TestNonCompactBaseline:
             "preferred_height": 200,
             # Phase 1 ComponentToken：标题 / 副标题字号、表面圆角与描边（Alias 派生）
             "header_font_size": 16,
+            # antd headerHeight 公式的垂直内边距 = seed padding(16)
+            "header_vertical_pad": 16,
             "subtitle_font_size": 12,
             "border_radius": 8,
             "border_width": 1,
@@ -221,7 +232,8 @@ class TestCompactDisplayMetrics:
 
     def test_progress_compact_shrinks(self, compact_theme):
         expected_bar = {_SMALL: 4, _MEDIUM: 6, _LARGE: 10}
-        expected_circle = {_SMALL: 72, _MEDIUM: 112, _LARGE: 152}
+        # 基线环形 60/120/160 各 -8（compact 收缩量不变）
+        expected_circle = {_SMALL: 52, _MEDIUM: 112, _LARGE: 152}
         for size in _SIZES:
             metrics = progress_metrics(size)
             assert metrics["bar_height"] == expected_bar[size]
@@ -323,17 +335,18 @@ def test_component_override_wins_over_compact(default_theme):
 
 class TestComponentConsumption:
     def test_avatar_reads_compact_size_and_font(self, compact_theme):
+        # antd：三档 textFontSize 均为 fontSize；compact 档随主题字号阶梯（12）
         medium = Avatar(text="张", size="medium")
         assert medium.effective_avatar_size == 28
         assert medium.effective_font_size == compact_theme.font_size_base == 12
 
         small = Avatar(text="张", size="small")
         assert small.effective_avatar_size == 20
-        assert small.effective_font_size == compact_theme.font_size_sm == 10
+        assert small.effective_font_size == compact_theme.font_size_base == 12
 
         large = Avatar(text="张", size="large")
         assert large.effective_avatar_size == 36
-        assert large.effective_font_size == compact_theme.font_size_lg == 14
+        assert large.effective_font_size == compact_theme.font_size_base == 12
 
         # 显式像素尺寸优先于 compact 档位
         assert Avatar(text="张", size=64).effective_avatar_size == 64
@@ -368,7 +381,8 @@ class TestComponentConsumption:
 
     def test_badge_reads_compact_geometry(self, compact_theme):
         count = Badge(count=8)
-        assert count._badge_inset == 1  # offset 2 // 2
+        # antd：角标中心落在锚点右上角（inset 0）
+        assert count._badge_inset == 0
         context = _render(count, 24, 24)
         ellipses = [call for call in context.calls if call["method"] == "draw_ellipse"]
         assert ellipses and ellipses[-1]["rect"].height == pytest.approx(14.0)  # count_size
@@ -431,11 +445,12 @@ class TestNonCompactComponentGeometry:
         assert Progress(percent=50, type="circle").effective_circle_size == 120
 
     def test_badge_default_geometry(self, default_theme):
-        assert Badge(count=8)._badge_inset == 2
+        # antd：角标中心落在锚点右上角（inset 0）
+        assert Badge(count=8)._badge_inset == 0
         context = _render(Badge(count=8), 24, 24)
         ellipses = [call for call in context.calls if call["method"] == "draw_ellipse"]
         assert ellipses and ellipses[-1]["rect"].height == pytest.approx(16.0)
-        assert Badge(dot=True)._badge_inset == 2
+        assert Badge(dot=True)._badge_inset == 0
 
     def test_empty_default_padding(self, default_theme):
         empty = Empty()

@@ -195,12 +195,13 @@ class TestSwitchSize:
         s = Switch()
         assert (s.effective_width, s.effective_height, s.effective_thumb_size) == (44, 22, 18)
         sm = Switch(size="small")
-        assert (sm.effective_width, sm.effective_height, sm.effective_thumb_size) == (32, 16, 12)
+        # antd：trackMinWidthSM = handleSizeSM×2 + trackPadding×2 = 28
+        assert (sm.effective_width, sm.effective_height, sm.effective_thumb_size) == (28, 16, 12)
         lg = Switch(size="large")
         assert (lg.effective_width, lg.effective_height, lg.effective_thumb_size) == (56, 28, 24)
 
     def test_preferred_size(self):
-        assert Switch(size="small").get_preferred_size() == (32, 16.0)
+        assert Switch(size="small").get_preferred_size() == (28, 16.0)
         assert Switch().get_preferred_size() == (44, 22.0)
 
     def test_concrete_overrides_size(self):
@@ -210,14 +211,18 @@ class TestSwitchSize:
 
 class TestSliderSize:
     def test_tiers(self):
-        assert Slider(size="small").effective_track_height == 3
+        # antd Slider：railSize 固定 4 / handleSize = controlHeightLG/4 = 10，不随 size 档变化
+        assert Slider(size="small").effective_track_height == 4
         assert Slider().effective_track_height == 4
-        assert Slider(size="large").effective_track_height == 6
+        assert Slider(size="large").effective_track_height == 4
+        assert Slider(size="small").effective_thumb_size == 10
+        assert Slider(size="large").effective_thumb_size == 10
 
     def test_preferred_height_follows_thumb(self):
-        assert _preferred_height(Slider(size="small")) == 22
-        assert _preferred_height(Slider()) == 24
-        assert _preferred_height(Slider(size="large")) == 26
+        # 手柄 10 + 上下留白 10（handleSizeHover 12 仍在框内）
+        assert _preferred_height(Slider(size="small")) == 20
+        assert _preferred_height(Slider()) == 20
+        assert _preferred_height(Slider(size="large")) == 20
 
     def test_concrete_overrides_size(self):
         s = Slider(size="large", track_height=8, thumb_size=22)
@@ -244,7 +249,8 @@ class TestProgressSize:
         assert Progress(size="large").effective_bar_height == 12
 
     def test_circle_tiers(self):
-        assert Progress(type="circle", size="small").effective_circle_size == 80
+        # antd：环形 small = 60 / 默认 120 / large 160
+        assert Progress(type="circle", size="small").effective_circle_size == 60
         assert Progress(type="circle").effective_circle_size == 120
         assert Progress(type="circle", size="large").effective_circle_size == 160
 
@@ -277,7 +283,9 @@ class TestTabsSize:
         assert Tabs(items=[TabItem("A", "A")], size="large").effective_tab_height == 48
 
     def test_font_tiers(self):
-        assert Tabs(items=[TabItem("A", "A")], size="small").effective_font_size == 12
+        # antd titleFontSizeSM = fontSize（14），只有大档升到 fontSizeLG(16)
+        assert Tabs(items=[TabItem("A", "A")], size="small").effective_font_size == 14
+        assert Tabs(items=[TabItem("A", "A")]).effective_font_size == 14
         assert Tabs(items=[TabItem("A", "A")], size="large").effective_font_size == 16
 
     def test_concrete_overrides_size(self):
@@ -292,9 +300,9 @@ class TestPaginationSize:
         assert Pagination(total=100, size="large").effective_btn_size == 40
 
     def test_font_tiers(self):
-        # F-NAV-23：small 档不低于 antd 最小正文 12（与 medium 同用 font_size_sm）
+        # antd：分页正文字号 = font_size_base(14)；small 档仍保持 >= 最小正文 12
         assert Pagination(total=100, size="small").effective_font_size == 12
-        assert Pagination(total=100).effective_font_size == 12
+        assert Pagination(total=100).effective_font_size == 14
         assert Pagination(total=100, size="large").effective_font_size == 14
 
     def test_concrete_overrides_size(self):

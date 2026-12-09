@@ -185,7 +185,10 @@ class TestTabsPositions:
         _, runner = _mount(tabs)
         try:
             title = tabs._tab_titles[0]
-            assert title.offset_x == 0
+            # antd `verticalItemPadding: 8px 24px`：竖向标签左内边距 24
+            from tiny_gui.ui._metrics import tabs_metrics
+
+            assert title.offset_x == tabs_metrics(tabs.size)["vertical_pad_x"]
             content = tabs.items[0].children
             assert content is not None
             assert content.offset_x > 0

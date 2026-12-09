@@ -292,7 +292,9 @@ def test_radio_reads_tokens(theme_scope):
     assert radio.effective_color == Color.from_hex("#010101")
     ctx = SpyContext()
     radio.render(ctx)
-    assert Color.from_hex("#000000") in _fills(ctx)
+    # antd：选中态外框填 checked_bg，圆点取 dot token（默认白色）
+    assert Color.from_hex("#010101") in _fills(ctx)
+    assert Color.from_hex("#020202") in _fills(ctx)
     label = [call for call in _text_calls(ctx) if call["text"] == "选项"]
     assert label and label[0]["color"] == Color.from_hex("#030303")
 
@@ -344,13 +346,15 @@ def test_slider_reads_tokens(theme_scope):
             "Slider": {
                 "rail": "#010101",
                 "track": "#020202",
+                "accent": "#050505",
                 "thumb_bg": "#030303",
                 "value_text": "#040404",
             }
         }
     )
     slider = _layout(Slider(value=50, show_value=True), width=300, height=60)
-    assert slider.effective_color == Color.from_hex("#020202")
+    # antd：effective_color = handleActiveColor(colorPrimary)；轨道是独立的 trackBg
+    assert slider.effective_color == Color.from_hex("#050505")
     ctx = SpyContext()
     slider.render(ctx)
     fills = _fills(ctx)
@@ -709,12 +713,13 @@ def test_phase3_colors_follow_theme_switch(component):
 def test_phase3_compact_font_tokens_follow_theme(theme_scope):
     theme_scope()
     normal = theme_manager.current_theme
-    assert resolve_component_tokens("Tooltip")["font_size"] == normal.font_size_sm
+    # antd Tooltip 字号继承 fontSize(14)
+    assert resolve_component_tokens("Tooltip")["font_size"] == normal.font_size_base
     assert resolve_component_tokens("Empty")["description_font_size"] == normal.font_size_lg
 
     theme_scope(compact=True)
     compact = theme_manager.current_theme
-    assert resolve_component_tokens("Tooltip")["font_size"] == compact.font_size_sm
+    assert resolve_component_tokens("Tooltip")["font_size"] == compact.font_size_base
     assert resolve_component_tokens("Empty")["description_font_size"] == compact.font_size_lg
 
 

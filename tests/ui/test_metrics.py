@@ -77,19 +77,22 @@ PICKER_EXTRA = {
     "panel_gap": 8,
 }
 PAGINATION_EXTRA = {
-    "gap": 4,
+    # antd itemSpacing：small = marginXXS(4) / 默认 = marginXS(8) / large = marginSM(12)
+    "gap": 8,
     "simple_label_pad": 8,
     "total_gap": 16,
     "jump_gap": 6,
     "extra_gap": 4,
     "arrow_size": 12,
     "size_select_width": 92,
-    "jump_input_width": 48,
+    # antd quickJumperInputWidth = controlHeightLG × 1.25 = 50
+    "jump_input_width": 50,
     # Phase 2 ComponentToken：字重 / 描边 / 按钮圆角（Alias 派生）
     "font_weight": 400,
     "active_font_weight": 600,
     "border_width": 1,
-    "item_border_radius": 4,
+    # antd：item 圆角 = borderRadius(6)
+    "item_border_radius": 6,
 }
 TABS_EXTRA = {
     "icon_gap": 6,
@@ -98,9 +101,11 @@ TABS_EXTRA = {
     "min_tab_width": 40,
     # Phase 2 ComponentToken：字重 / 卡片描边 / 关闭图标（Alias 派生）
     "font_weight": 400,
-    "selected_font_weight": 600,
+    # antd：选中项只改颜色，不改字重
+    "selected_font_weight": 400,
     "card_border_width": 1,
-    "card_border_radius": 4,
+    # antd：card 型 tab 顶部两角 borderRadiusLG(8)
+    "card_border_radius": 8,
     "close_icon_size": 12,
     "close_gap": 8,
     "add_icon_size": 10,
@@ -115,17 +120,22 @@ MENU_EXTRA = {
     "indent": 20,
     "base_indent": 20,
     "bar_item_min_width": 40,
-    "popup_min_width": 120,
+    # antd dropdownWidth / collapsedWidth / horizontalLineHeight
+    "popup_min_width": 160,
     "popup_max_width": 360,
-    "arrow_size": 12,
-    "divider_height": 9,
+    # antd menuArrowSize = fontSize/7×5 = 10；divider = lineWidth×3 = 3
+    "arrow_size": 10,
+    "divider_height": 3,
+    "collapsed_width": 80,
+    "horizontal_height": 46,
     # Phase 2 ComponentToken：字号 / 字重 / 圆角 / 描边（Alias 派生）
     "font_size": 14,
     "shortcut_font_size": 12,
-    "item_border_radius": 4,
+    # antd itemBorderRadius = borderRadiusLG(8)；选中不改字重
+    "item_border_radius": 8,
     "panel_border_radius": 8,
     "font_weight": 400,
-    "selected_font_weight": 600,
+    "selected_font_weight": 400,
     "divider_width": 1,
     "indicator_height": 2,
 }
@@ -134,18 +144,24 @@ TREE_EXTRA = {
     "search_height": 36,
     "text_gap": 20,
     "checkbox_gap": 20,
-    "checkbox_size": 14,
-    "arrow_size": 12,
+    # antd：勾选框 = controlHeight/2 = 16；switcher 字形 10
+    "checkbox_size": 16,
+    "arrow_size": 10,
     # Phase 2 ComponentToken：行高 / 字号 / 勾选与行圆角（Alias 派生）
     "row_height": 24,
     "font_size": 14,
     "font_weight": 400,
-    "item_border_radius": 4,
+    # antd：node-content-wrapper borderRadius(6)
+    "item_border_radius": 6,
     "checkbox_radius": 4,
     "check_border_width": 1,
     "check_mark_width": 2,
+    # antd：node-content-wrapper paddingInline 8
+    "highlight_inset_x": 8,
 }
 TRANSFER_EXTRA = {
+    "list_width": 180,
+    "list_height": 200,
     "header_padding_x": 12,
     "check_padding_x": 10,
     "label_offset_x": 30,
@@ -156,10 +172,14 @@ TRANSFER_EXTRA = {
     "button_size": 28,
     # Phase 2 ComponentToken：字号 / 字重 / 描边 / 滚动条（Alias 派生）
     "font_size": 14,
-    "header_font_weight": 600,
+    # antd：表头文字无加粗
+    "header_font_weight": 400,
     "item_font_weight": 400,
     "panel_border_width": 1,
-    "border_radius": 4,
+    # antd：面板圆角 = borderRadiusLG(8)
+    "border_radius": 8,
+    # antd：勾选框 / 穿梭按钮圆角 = borderRadiusSM(4)
+    "check_border_radius": 4,
     "check_border_width": 1,
     "track_width": 2,
     "title_offset_y": 8,
@@ -169,11 +189,13 @@ MODAL_EXTRA = {
     # antd contentPadding = 20px 24px（竖 / 横两档）
     "padding_v": 20,
     "padding_h": 24,
-    "header_gap": 12,
+    # antd headerMarginBottom = marginXS(8) / footerMarginTop = marginSM(12)
+    "header_gap": 8,
     "title_icon_gap": 8,
-    "content_gap": 16,
+    "content_gap": 12,
     "footer_gap": 8,
-    "close_size": 14,
+    # antd modalCloseBtnSize = controlHeight(32)，图标字号 fontSizeLG(16)
+    "close_size": 16,
     # Phase 2 ComponentToken：字号 / 图标尺寸 / 表面圆角（Alias 派生）
     "title_font_size": 16,
     "content_font_size": 14,
@@ -182,8 +204,11 @@ MODAL_EXTRA = {
 }
 DRAWER_EXTRA = {
     "padding_h": 24,
-    "padding_v": 12,
-    "footer_padding_v": 12,
+    # antd drawer body `padding: paddingLG(24)`（四边等值）
+    "padding_v": 24,
+    # antd footer `padding: paddingXS(8) padding(16)`
+    "footer_padding_v": 8,
+    "footer_padding_h": 16,
     "header_height": 48,
     "close_size": 16,
     "close_gap": 12,
@@ -194,11 +219,13 @@ DRAWER_EXTRA = {
     "border_width": 1,
 }
 NOTIFICATION_EXTRA = {
-    "padding_top": 12,
-    "padding_bottom": 12,
-    "padding_left": 12,
+    # antd `notificationPadding: paddingMD(20) paddingContentHorizontalLG(24)`
+    "padding_top": 20,
+    "padding_bottom": 20,
+    "padding_left": 24,
     "icon_size": 24,
-    "close_size": 16,
+    # antd `notificationCloseButtonSize = controlHeightLG × 0.55` = 22
+    "close_size": 22,
     "group_left": 12,
     "group_right": 24,
     "desc_gap": 8,
@@ -219,7 +246,8 @@ POPOVER_EXTRA = {
     "divider_gap": 4,
     "line_spacing": 4,
     # Phase 3 ComponentToken：箭头 / 字号 / 字重 / 圆角
-    "arrow_size": 6,
+    # antd `sizePopupArrow = 16` → 半宽 8（与 Tooltip 同源）
+    "arrow_size": 8,
     "title_font_size": 16,
     "content_font_size": 14,
     "title_weight": 600,
@@ -284,7 +312,8 @@ class TestControlMetrics:
 
 class TestFormMetrics:
     def test_select(self):
-        # 触发器水平内边距：antd paddingInline - lineWidth（11 / 15，小档 7）
+        # 触发器水平内边距（antd paddingInline - lineWidth）：11 / 11 / 小档 7
+        # （`-lg` 不覆盖 padding-horizontal，见 es/select/style/select-input.js）
         assert select_metrics(SMALL) == {
             "height": 24,
             "font_size": 12,
@@ -304,7 +333,7 @@ class TestFormMetrics:
         assert select_metrics(LARGE) == {
             "height": 40,
             "font_size": 16,
-            "padding_x": 15,
+            "padding_x": 11,
             "padding_y": 4,
             "item_height": 40,
             **SELECT_EXTRA,
@@ -389,8 +418,9 @@ class TestFormMetrics:
 
     def test_switch(self):
         extra = {"border_width": 1, "border_radius": 4}
+        # antd：trackMinWidthSM = handleSizeSM(12)×2 + trackPadding(2)×2 = 28
         assert switch_metrics(SMALL) == {
-            "width": 32,
+            "width": 28,
             "height": 16,
             "thumb_size": 12,
             "font_size": 12,
@@ -415,16 +445,18 @@ class TestFormMetrics:
         }
 
     def test_slider_and_rate(self):
+        # antd Slider：rail 固定 4 / handle 固定 10（hover 12）/ dot 8 / mark 14
         extra = {
+            "thumb_size_hover": 12,
+            "dot_size": 8,
             "value_gap": 8,
             "value_text_width": 80,
-            "mark_font_size": 12,
+            "mark_font_size": 14,
             "thumb_border_width": 2,
             "font_size": 14,
         }
-        assert slider_metrics(SMALL) == {"thumb_size": 12, "track_height": 3, **extra}
-        assert slider_metrics(DEFAULT) == {"thumb_size": 14, "track_height": 4, **extra}
-        assert slider_metrics(LARGE) == {"thumb_size": 16, "track_height": 6, **extra}
+        for size in (SMALL, DEFAULT, LARGE):
+            assert slider_metrics(size) == {"thumb_size": 10, "track_height": 4, **extra}
 
         rate_extra = {"border_radius": 4, "border_width": 1}
         assert rate_metrics(SMALL) == {"star_size": 16, "gap": 4, **rate_extra}
@@ -436,29 +468,58 @@ class TestDisplayMetrics:
     def test_progress(self):
         # compact 补档（F-DA-28）：新增文案间距 info_gap / 最小高度内边距 info_pad
         extra = {"info_gap": 8, "info_pad": 4}
-        assert progress_metrics(SMALL) == {"bar_height": 6, "circle_size": 80, **extra}
+        assert progress_metrics(SMALL) == {"bar_height": 6, "circle_size": 60, **extra}
         assert progress_metrics(DEFAULT) == {"bar_height": 8, "circle_size": 120, **extra}
         assert progress_metrics(LARGE) == {"bar_height": 12, "circle_size": 160, **extra}
 
     def test_avatar(self):
-        extra = {"border_radius": 4, "text_weight": 600}
-        assert avatar_metrics(SMALL) == {"size": 24, **extra}
-        assert avatar_metrics(DEFAULT) == {"size": 32, **extra}
-        assert avatar_metrics(LARGE) == {"size": 40, **extra}
+        # antd：方形圆角 sm=4 / md=6 / lg=8；三档文字字号统一 14
+        common = {"text_weight": 600, "font_size": 14}
+        assert avatar_metrics(SMALL) == {"size": 24, "border_radius": 4, **common}
+        assert avatar_metrics(DEFAULT) == {"size": 32, "border_radius": 6, **common}
+        assert avatar_metrics(LARGE) == {"size": 40, "border_radius": 8, **common}
 
 
 class TestNavigationMetrics:
     def test_pagination(self):
-        # F-NAV-23：small 档字号 10 → font_size_sm（antd 最小正文 12）
-        assert pagination_metrics(SMALL) == {"btn_size": 24, "font_size": 12, **PAGINATION_EXTRA}
-        assert pagination_metrics(DEFAULT) == {"btn_size": 32, "font_size": 12, **PAGINATION_EXTRA}
-        assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14, **PAGINATION_EXTRA}
+        # antd：small 档 12（最小正文）/ 默认与 large 用 font_size_base(14)
+        small = {**PAGINATION_EXTRA, "gap": 4, "jump_input_width": 48}
+        assert pagination_metrics(SMALL) == {"btn_size": 24, "font_size": 12, **small}
+        assert pagination_metrics(DEFAULT) == {"btn_size": 32, "font_size": 14, **PAGINATION_EXTRA}
+        large = {**PAGINATION_EXTRA, "gap": 12}
+        assert pagination_metrics(LARGE) == {"btn_size": 40, "font_size": 14, **large}
 
     def test_tabs(self):
         spacing = {"gap": 32, "card_gap": 2, "card_padding_x": 16, **TABS_EXTRA}
-        assert tabs_metrics(SMALL) == {"tab_height": 32, "indicator_height": 2, "font_size": 12, **spacing}
-        assert tabs_metrics(DEFAULT) == {"tab_height": 40, "indicator_height": 2, "font_size": 14, **spacing}
-        assert tabs_metrics(LARGE) == {"tab_height": 48, "indicator_height": 2, "font_size": 16, **spacing}
+        # antd `titleFontSizeSM = fontSize`（小档也是 14）；另含 horizontalMargin /
+        # verticalItemPadding / verticalItemMargin 三个几何 token。
+        geometry = {
+            "horizontal_margin": 16,
+            "vertical_pad_y": 8,
+            "vertical_pad_x": 24,
+            "vertical_gap": 16,
+        }
+        assert tabs_metrics(SMALL) == {
+            "tab_height": 32,
+            "indicator_height": 2,
+            "font_size": 14,
+            **spacing,
+            **geometry,
+        }
+        assert tabs_metrics(DEFAULT) == {
+            "tab_height": 40,
+            "indicator_height": 2,
+            "font_size": 14,
+            **spacing,
+            **geometry,
+        }
+        assert tabs_metrics(LARGE) == {
+            "tab_height": 48,
+            "indicator_height": 2,
+            "font_size": 16,
+            **spacing,
+            **geometry,
+        }
 
     def test_table_tiers(self):
         base = {
@@ -467,6 +528,8 @@ class TestNavigationMetrics:
             "expand_column_padding": 4,
             # antd cellPaddingInline = 16
             "cell_padding_x": 16,
+            # antd：tableSelectionColumnWidth = controlHeight(32)
+            "selection_column_width": 32,
             "ellipsis_reserve": 32,
             "header_padding_x": 16,
             "summary_padding_x": 16,
@@ -571,7 +634,8 @@ class TestThemeSwitch:
 
 class TestScalarMetrics:
     def test_defaults(self):
-        assert menu_metrics() == {"item_height": 40, "item_pad_x": 12, **MENU_EXTRA}
+        # antd itemPaddingInline = padding(16)
+        assert menu_metrics() == {"item_height": 40, "item_pad_x": 16, **MENU_EXTRA}
         assert scrollbar_metrics() == {"size": 8, "min_thumb_size": 20}
         assert tree_metrics() == {"indent": 24, **TREE_EXTRA}
         assert badge_metrics() == {
@@ -579,38 +643,43 @@ class TestScalarMetrics:
             "dot_size": 6,
             "offset": 4,
             "text_width_ratio": 70,
-            # Phase 3 ComponentToken：字号 / 字重 / 内边距
+            # Phase 3 ComponentToken：字号 / 字重 / 内边距（antd Badge textFontWeight = 400）
             "font_size": 12,
-            "font_weight": 600,
+            "font_weight": 400,
             "padding": 4,
         }
         assert tabs_metrics(DEFAULT)["indicator_height"] == 2
-        assert transfer_metrics() == {"header_height": 36, "item_height": 28, **TRANSFER_EXTRA}
+        assert transfer_metrics() == {"header_height": 40, "item_height": 32, **TRANSFER_EXTRA}
         assert modal_metrics() == {"width": 520, **MODAL_EXTRA}
         assert drawer_metrics() == {"width": 378, "large_width": 736, **DRAWER_EXTRA}
         assert notification_metrics() == {"width": 384, **NOTIFICATION_EXTRA}
         assert message_metrics() == {
             "top": 8,
-            # Phase 2 ComponentToken：内边距 / 间距 / 字号 / 圆角（Alias 派生）
-            "padding_x": 8,
-            "padding_y": 8,
-            "icon_gap": 4,
+            # antd Message：contentPadding 9 / paddingSM 12、icon fontSizeLG 16、iconGap 8
+            "padding_x": 12,
+            "padding_y": 9,
+            "icon_gap": 8,
             "item_gap": 16,
             "stack_peek": 4,
             "max_width": 600,
             "edge_margin": 24,
             "border_radius": 8,
             "font_size": 14,
-            "icon_size": 18,
+            "icon_size": 16,
             "close_size": 14,
         }
         assert tooltip_metrics() == {
             "padding_v": 6,
             "padding_h": 8,
-            "min_width": 10,
-            # Phase 3 ComponentToken：字号 / 圆角 / 字重
-            "font_size": 12,
-            "border_radius": 4,
+            # antd：minWidth 28 / minHeight controlHeight 32 / maxWidth 250
+            "min_width": 28,
+            "min_height": 32,
+            "max_width": 250,
+            # antd `sizePopupArrow = 16` → 半宽 8
+            "arrow_size": 8,
+            # antd：fontSize 14 / borderRadius 6
+            "font_size": 14,
+            "border_radius": 6,
             "font_weight": 400,
         }
         assert popover_metrics() == {"padding_v": 12, "padding_h": 16, **POPOVER_EXTRA}

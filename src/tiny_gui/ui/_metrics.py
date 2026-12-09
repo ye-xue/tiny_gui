@@ -156,6 +156,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "preferred_height",
         "header_font_size",
         "subtitle_font_size",
+        "header_vertical_pad",
         "border_radius",
         "border_width",
     ),
@@ -214,7 +215,6 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "number_weight",
         "desc_weight",
         "line_width",
-        "active_border_width",
         "check_line_width",
     ),
     # Phase 3 ComponentToken：圆角 / 描边宽度（状态色见 COLOR_SCHEMAS）
@@ -231,7 +231,9 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     "slider": (
         "thumb_size",
+        "thumb_size_hover",
         "track_height",
+        "dot_size",
         "value_gap",
         "value_text_width",
         "mark_font_size",
@@ -240,7 +242,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     ),
     "rate": ("star_size", "gap", "border_radius", "border_width"),
     "progress": ("bar_height", "circle_size", "info_gap", "info_pad"),
-    "avatar": ("size", "border_radius", "text_weight"),
+    "avatar": ("size", "border_radius", "text_weight", "font_size"),
     "pagination": (
         "btn_size",
         "font_size",
@@ -269,6 +271,11 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "extra_gap",
         "add_button_width",
         "min_tab_width",
+        # antd horizontalMargin / verticalItemPadding / verticalItemMargin
+        "horizontal_margin",
+        "vertical_pad_y",
+        "vertical_pad_x",
+        "vertical_gap",
         # Phase 2 ComponentToken：字重 / 卡片描边 / 关闭图标（Alias 派生）
         "font_weight",
         "selected_font_weight",
@@ -294,6 +301,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "popup_max_width",
         "arrow_size",
         "divider_height",
+        "collapsed_width",
+        "horizontal_height",
         # Phase 2 ComponentToken：字号 / 字重 / 圆角 / 描边（Alias 派生）
         "font_size",
         "shortcut_font_size",
@@ -331,6 +340,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "checkbox_radius",
         "check_border_width",
         "check_mark_width",
+        # antd：node-content-wrapper 的水平内缩（paddingInline 8）
+        "highlight_inset_x",
     ),
     "scrollbar": ("size", "min_thumb_size"),
     "loading": ("spinner_size", "gap"),
@@ -379,6 +390,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "font_weight",
         "border_width",
         "row_border_radius",
+        # antd Dragger：borderRadius = borderRadiusLG(8)
+        "drop_border_radius",
         "remove_icon_size",
         "remove_icon_width",
     ),
@@ -386,17 +399,17 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "button": ("icon_gap", "loading_gap", "loading_icon_size", "border_radius"),
     "collapse": (
         "extra_gap",
-        "arrow_reserve",
-        "arrow_reserve_no_arrow",
         "arrow_size",
+        "arrow_gap",
         "text_pad_x",
-        "arrow_right_margin",
         # Phase 3 ComponentToken：表头高度 / 字号 / 字重 / 描边 / 圆角（Alias 派生）
         "header_height",
         "header_font_size",
         "header_font_weight",
         "border_radius",
         "border_width",
+        # antd：面板 body 的 contentPadding（四边 16）
+        "content_padding",
     ),
     "badge": (
         "count_size",
@@ -411,6 +424,9 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
     "transfer": (
         "header_height",
         "item_height",
+        # antd：listWidth 180 / listHeight 200（固定面板尺寸）
+        "list_width",
+        "list_height",
         "header_padding_x",
         "check_padding_x",
         "label_offset_x",
@@ -425,6 +441,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "item_font_weight",
         "panel_border_width",
         "border_radius",
+        "check_border_radius",
         "check_border_width",
         "track_width",
         "title_offset_y",
@@ -465,6 +482,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "padding_h",
         "padding_v",
         "footer_padding_v",
+        "footer_padding_h",
         "header_height",
         "close_size",
         "close_gap",
@@ -524,7 +542,17 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "preview_row_gap",
     ),
     "fullscreen": ("close_size", "corner_margin"),
-    "tooltip": ("padding_v", "padding_h", "min_width", "font_size", "border_radius", "font_weight"),
+    "tooltip": (
+        "padding_v",
+        "padding_h",
+        "min_width",
+        "min_height",
+        "max_width",
+        "arrow_size",
+        "font_size",
+        "border_radius",
+        "font_weight",
+    ),
     "popover": (
         "padding_v",
         "padding_h",
@@ -548,7 +576,14 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "button_size",
         "border_radius",
     ),
-    "skeleton": ("title_height", "row_height", "row_gap", "avatar_size", "block_radius"),
+    "skeleton": (
+        "title_height",
+        "row_height",
+        "row_gap",
+        "title_gap",
+        "avatar_size",
+        "block_radius",
+    ),
     "descriptions": (
         "padding_v",
         "padding_h",
@@ -623,6 +658,8 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "expand_column_padding",
         "cell_padding_x",
         "ellipsis_reserve",
+        # antd：tableSelectionColumnWidth = controlHeight
+        "selection_column_width",
         "header_padding_x",
         "summary_padding_x",
         "auto_wrap_extra",
@@ -680,29 +717,37 @@ _ALERT_PADDING = {"padding_v": 8, "padding_h": 12}
 #   小档 ``paddingXS(8) - lineWidth = 7``，大档同 Button。
 _COMPONENT_CONTROL_PADDING_X: Dict[str, Dict[ComponentSize, int]] = {
     "Button": {_SMALL: 7, _MEDIUM: 15, _LARGE: 15},
-    "Input": {_SMALL: 7, _MEDIUM: 11, _LARGE: 15},
-    "Select": {_SMALL: 7, _MEDIUM: 11, _LARGE: 15},
+    # antd Input/Select：默认 `paddingInline = paddingSM(12) - lineWidth = 11`、
+    # 小档 `controlPaddingHorizontalSM(8) - lineWidth = 7`；**大档不覆盖**（沿用 11）。
+    # 早期误把 `paddingContentHorizontal(16)` 当来源，把大档写成 15（多 4px）。
+    "Input": {_SMALL: 7, _MEDIUM: 11, _LARGE: 11},
+    "Select": {_SMALL: 7, _MEDIUM: 11, _LARGE: 11},
 }
 
 _CHECKBOX_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
 _RADIO_SIZE = {_SMALL: 14, _MEDIUM: 16, _LARGE: 20}
+#: antd Switch（``es/switch/style/index.ts`` ``prepareComponentToken``）：
+#: 默认档 ``trackHeight = fontSize(14) × lineHeight(22/14) = 22``、
+#: ``trackMinWidth = handleSize×2 + trackPadding×4 = 44``；
+#: 小档 ``trackHeightSM = controlHeight/2 = 16``、``trackMinWidthSM = 28``。
+#: 大档是本仓扩展（antd 无 ``-lg``），按同一比例外推。
 _SWITCH_SIZE = {
-    _SMALL: {"width": 32, "height": 16, "thumb_size": 12},
+    _SMALL: {"width": 28, "height": 16, "thumb_size": 12},
     _MEDIUM: {"width": 44, "height": 22, "thumb_size": 18},
     _LARGE: {"width": 56, "height": 28, "thumb_size": 24},
 }
-_SLIDER_SIZE = {
-    _SMALL: {"rail": 3, "handle": 12},
-    _MEDIUM: {"rail": 4, "handle": 14},
-    _LARGE: {"rail": 6, "handle": 16},
-}
+#: antd ``switchHandleActiveInset: '-30%'``：按下时拇指沿轴向拉伸的额外宽度比例。
+SWITCH_HANDLE_STRETCH = 0.3#: antd Slider：railSize 固定 4、dotSize 8（均不随 size 档变化）
+_SLIDER_RAIL_SIZE = 4
+_SLIDER_DOT_SIZE = 8
 _RATE_SIZE = {
     _SMALL: {"star": 16, "gap": 4},
     _MEDIUM: {"star": 20, "gap": 8},
     _LARGE: {"star": 24, "gap": 12},
 }
 _PROGRESS_SIZE = {
-    _SMALL: {"bar": 6, "circle": 80},
+    # antd：环形 small = 60 / 默认 = 120（es/progress/utils.js getSize）
+    _SMALL: {"bar": 6, "circle": 60},
     _MEDIUM: {"bar": 8, "circle": 120},
     _LARGE: {"bar": 12, "circle": 160},
 }
@@ -746,8 +791,9 @@ _BADGE_DOT_SIZE = 6
 # Divider 虚线节拍（on / off 像素）：线宽 1px 不变，虚线节拍随 compact 小幅收缩
 _DIVIDER_DASH_ON = 5
 _DIVIDER_DASH_OFF = 3
-_TRANSFER_HEADER_HEIGHT = 36
-_TRANSFER_ITEM_HEIGHT = 28
+#: antd Transfer 固定面板尺寸：listWidth 180 / listHeight 200
+_TRANSFER_LIST_WIDTH = 180
+_TRANSFER_LIST_HEIGHT = 200
 _MODAL_WIDTH = 520
 _DRAWER_WIDTH = 378
 _DRAWER_LARGE_WIDTH = 736
@@ -980,14 +1026,25 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
     tables: Dict[str, _Metrics] = {
         "control": control,
         "input": {
-            size: {
-                # 控件类表面（antd ``borderRadius``：Button / Input / Select 同档 6）
-                "border_radius": theme.border_radius,
+            # antd Input 三档圆角：默认 `borderRadius(6)` / `-sm borderRadiusSM(4)` /
+            # `-lg borderRadiusLG(8)`（es/input/style/index.js genInputSmallStyle /
+            # genInputLargeStyle）。早期三档统一 6，小/大档偏方或偏圆。
+            small: {
+                "border_radius": theme.border_radius_sm,
                 # antd activeShadow：0 0 0 2px rgba(color, 0.1)
                 "ring_spread": 2,
                 "ring_alpha": 26,
-            }
-            for size in (small, medium, large)
+            },
+            medium: {
+                "border_radius": theme.border_radius,
+                "ring_spread": 2,
+                "ring_alpha": 26,
+            },
+            large: {
+                "border_radius": theme.border_radius_lg,
+                "ring_spread": 2,
+                "ring_alpha": 26,
+            },
         },
         "input_number": {medium: {"stepper_width": 22}},
         "text": {
@@ -1054,6 +1111,9 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "preferred_height": 200,
                 # Phase 1 ComponentToken：标题 / 副标题字号、表面圆角与描边（Alias 派生）
                 "header_font_size": theme.font_size_lg,
+                # antd `headerHeight = fontSizeLG × lineHeightLG + padding × 2`：
+                # 垂直内边距是 seed `padding`(16)，不是横向 `headerPadding`(24)。
+                "header_vertical_pad": theme.spacing_md,
                 "subtitle_font_size": theme.font_size_sm,
                 "border_radius": theme.border_radius_lg,
                 "border_width": 1,
@@ -1075,7 +1135,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # Phase 3 ComponentToken：plain 档单独成 key（默认值 = 迁移前字面选择）
                 "title_font_size": theme.font_size_lg,
                 "plain_title_font_size": theme.font_size_base,
-                "title_font_weight": theme.font_weight_strong,
+                # antd：-with-text 标题 fontWeight 500（非 600）
+                "title_font_weight": theme.font_weight_medium,
                 "plain_title_font_weight": theme.font_weight_normal,
             }
         },
@@ -1090,7 +1151,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "min_height": 50,
                 # Phase 2 ComponentToken：字号 / 字重 / 节点纵向偏移（Alias 派生）
                 "title_font_size": theme.font_size_base,
-                "content_font_size": theme.font_size_sm,
+                # antd Timeline 正文继承 fontSize(14)
+                "content_font_size": theme.font_size_base,
                 "time_font_size": theme.font_size_sm,
                 "title_weight": theme.font_weight_strong,
                 "content_weight": theme.font_weight_normal,
@@ -1116,15 +1178,17 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "number_size": 8,
                 # 图标槽宽（原 render 字面量 20；值不变，F-NAV-20）
                 "icon_slot": 20,
-                # Phase 2 ComponentToken：字号 / 字重 / 线宽（Alias 派生）
+                # Phase 2 ComponentToken：字号 / 字重 / 线宽（antd es/steps/style/index.js）
                 "title_font_size": theme.font_size_lg,
                 "desc_font_size": theme.font_size_base,
-                "number_font_size": theme.font_size_sm,
-                "title_weight": theme.font_weight_strong,
+                # antd `iconFontSize: fontSize`（14）
+                "number_font_size": theme.font_size_base,
+                # antd Steps 标题无 fontWeight 声明（继承 400）；只有 subtitle 显式 400
+                "title_weight": theme.font_weight_normal,
                 "number_weight": theme.font_weight_strong,
                 "desc_weight": theme.font_weight_normal,
-                "line_width": theme.line_width_bold,
-                "active_border_width": theme.line_width_bold,
+                # antd `rail-size: lineWidth`（1px），不是 lineWidthBold
+                "line_width": theme.line_width,
                 "check_line_width": theme.line_width_bold,
             }
         },
@@ -1301,30 +1365,39 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
         },
         "slider": {
+            # antd 6.7.2 Slider：railSize 固定 4（不随 size 档变化）、
+            # handleSize = controlHeightLG/4 = 10 / handleSizeHover = controlHeightSM/2 = 12、
+            # dotSize = 8、mark 字号 = fontSize(14)
             small: {
-                "thumb_size": _SLIDER_SIZE[small]["handle"],
-                "track_height": _SLIDER_SIZE[small]["rail"],
+                "thumb_size": theme.height_large // 4,
+                "thumb_size_hover": theme.height_small // 2,
+                "track_height": _SLIDER_RAIL_SIZE,
+                "dot_size": _SLIDER_DOT_SIZE,
                 "value_gap": 8,
                 "value_text_width": 80,
-                "mark_font_size": theme.font_size_sm,
+                "mark_font_size": theme.font_size_base,
                 "thumb_border_width": theme.line_width_bold,
                 "font_size": theme.font_size_base,
             },
             medium: {
-                "thumb_size": _SLIDER_SIZE[medium]["handle"],
-                "track_height": _SLIDER_SIZE[medium]["rail"],
+                "thumb_size": theme.height_large // 4,
+                "thumb_size_hover": theme.height_small // 2,
+                "track_height": _SLIDER_RAIL_SIZE,
+                "dot_size": _SLIDER_DOT_SIZE,
                 "value_gap": 8,
                 "value_text_width": 80,
-                "mark_font_size": theme.font_size_sm,
+                "mark_font_size": theme.font_size_base,
                 "thumb_border_width": theme.line_width_bold,
                 "font_size": theme.font_size_base,
             },
             large: {
-                "thumb_size": _SLIDER_SIZE[large]["handle"],
-                "track_height": _SLIDER_SIZE[large]["rail"],
+                "thumb_size": theme.height_large // 4,
+                "thumb_size_hover": theme.height_small // 2,
+                "track_height": _SLIDER_RAIL_SIZE,
+                "dot_size": _SLIDER_DOT_SIZE,
                 "value_gap": 8,
                 "value_text_width": 80,
-                "mark_font_size": theme.font_size_sm,
+                "mark_font_size": theme.font_size_base,
                 "thumb_border_width": theme.line_width_bold,
                 "font_size": theme.font_size_base,
             },
@@ -1369,21 +1442,26 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "info_pad": 4,
             },
         },
+        # antd 6.7.2 Avatar：方形圆角按档位（md=borderRadius 6 / sm=borderRadiusSM 4 /
+        # lg=borderRadiusLG 8）；textFontSize 三档均为 fontSize(14)
         "avatar": {
             small: {
                 "size": _AVATAR_SIZE[small],
                 "border_radius": theme.border_radius_sm,
                 "text_weight": theme.font_weight_strong,
+                "font_size": theme.font_size_base,
             },
             medium: {
                 "size": _AVATAR_SIZE[medium],
-                "border_radius": theme.border_radius_sm,
+                "border_radius": theme.border_radius,
                 "text_weight": theme.font_weight_strong,
+                "font_size": theme.font_size_base,
             },
             large: {
                 "size": _AVATAR_SIZE[large],
-                "border_radius": theme.border_radius_sm,
+                "border_radius": theme.border_radius_lg,
                 "text_weight": theme.font_weight_strong,
+                "font_size": theme.font_size_base,
             },
         },
         "pagination": {
@@ -1391,7 +1469,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "btn_size": _PAGINATION_SIZE[small],
                 # 低于 antd 最小正文 12（F-NAV-23）：small 档与 medium 同用 font_size_sm
                 "font_size": theme.font_size_sm,
-                "gap": 4,
+                # antd itemSpacing：small = marginXXS / 默认 = marginXS / large = marginSM
+                "gap": theme.spacing_xxs,
                 "simple_label_pad": 8,
                 "total_gap": 16,
                 "jump_gap": 6,
@@ -1402,39 +1481,49 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
             medium: {
                 "btn_size": _PAGINATION_SIZE[medium],
-                "font_size": theme.font_size_sm,
-                "gap": 4,
+                # antd：正文 font_size_base(14)
+                "font_size": theme.font_size_base,
+                "gap": theme.spacing_xs,
                 "simple_label_pad": 8,
                 "total_gap": 16,
                 "jump_gap": 6,
                 "extra_gap": 4,
                 "arrow_size": 12,
                 "size_select_width": 92,
-                "jump_input_width": 48,
+                # antd quickJumperInputWidth = controlHeightLG × 1.25 = 50
+                "jump_input_width": 50,
             },
             large: {
                 "btn_size": _PAGINATION_SIZE[large],
                 "font_size": theme.font_size_base,
-                "gap": 4,
+                "gap": theme.spacing_sm,
                 "simple_label_pad": 8,
                 "total_gap": 16,
                 "jump_gap": 6,
                 "extra_gap": 4,
                 "arrow_size": 12,
                 "size_select_width": 92,
-                "jump_input_width": 48,
+                "jump_input_width": 50,
             },
         },
         "tabs": {
             small: {
                 "tab_height": _TABS_HEIGHT[small],
                 "indicator_height": _TABS_INDICATOR_HEIGHT,
-                "font_size": theme.font_size_sm,
+                # antd `titleFontSizeSM = fontSize`（14），小档不下探到 12
+                "font_size": theme.font_size_base,
                 **_TABS_SPACING,
                 "icon_gap": 6,
                 "extra_gap": 8,
                 "add_button_width": 40,
                 "min_tab_width": 40,
+                # antd `horizontalMargin: 0 0 margin(16)px 0`：line 型 nav 与内容的下边距
+                "horizontal_margin": theme.spacing_md,
+                # antd `verticalItemPadding: paddingXS(8)px paddingLG(24)px`
+                "vertical_pad_y": theme.spacing_xs,
+                "vertical_pad_x": theme.spacing_lg,
+                # antd `verticalItemMargin: margin(16)px 0 0 0`
+                "vertical_gap": theme.spacing_md,
             },
             medium: {
                 "tab_height": _TABS_HEIGHT[medium],
@@ -1445,6 +1534,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "extra_gap": 8,
                 "add_button_width": 40,
                 "min_tab_width": 40,
+                "horizontal_margin": theme.spacing_md,
+                "vertical_pad_y": theme.spacing_xs,
+                "vertical_pad_x": theme.spacing_lg,
+                "vertical_gap": theme.spacing_md,
             },
             large: {
                 "tab_height": _TABS_HEIGHT[large],
@@ -1455,12 +1548,18 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "extra_gap": 8,
                 "add_button_width": 40,
                 "min_tab_width": 40,
+                "horizontal_margin": theme.spacing_md,
+                "vertical_pad_y": theme.spacing_xs,
+                "vertical_pad_x": theme.spacing_lg,
+                "vertical_gap": theme.spacing_md,
             },
         },
         "menu": {
             medium: {
                 "item_height": _MENU_ITEM_HEIGHT,
-                "item_pad_x": 12,
+                # antd `itemPaddingInline: padding` = 16（es/menu/style/index.js:436）；
+                # 早期 12 让文字整体左移 4px。
+                "item_pad_x": theme.spacing_md,
                 "bar_pad_x": 8,
                 "bar_gap": 4,
                 "icon_gap": 6,
@@ -1471,12 +1570,20 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "indent": 20,
                 "base_indent": 20,
                 "bar_item_min_width": 40,
-                "popup_min_width": 120,
+                # antd `dropdownWidth: 160`（es/menu/style/index.js:377）
+                "popup_min_width": 160,
                 # 弹层宽度上限：超过后长标签以省略号截断（桌面菜单惯例；
                 # antd 弹层随内容加宽，此处收口避免超长标签把面板拉得过宽）
                 "popup_max_width": 360,
-                "arrow_size": 12,
-                "divider_height": 9,
+                # antd `menuArrowSize = fontSize / 7 × 5` = 10（menu.js: `calc(fontSize).div(7).mul(5)`）
+                "arrow_size": round(theme.font_size_base * 5 / 7),
+                # antd `-item-divider { marginBlock: lineWidth }` ⇒ 1px 线 + 上下各 1px = 3
+                "divider_height": theme.line_width * 3,
+                # antd `collapsedWidth = controlHeightLG × 2` = 80（menu.js:433）；
+                # 收起后图标居中 = (collapsed_width - arrow/gap 预留) / 2
+                "collapsed_width": theme.height_large * 2,
+                # antd `horizontalLineHeight = controlHeightLG × 1.15` = 46（menu.js:437）
+                "horizontal_height": round(theme.height_large * 1.15),
             }
         },
         "context_menu": {
@@ -1508,8 +1615,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "search_height": 36,
                 "text_gap": 20,
                 "checkbox_gap": 20,
-                "checkbox_size": 14,
-                "arrow_size": 12,
+                # antd：勾选框尺寸 = controlInteractiveSize = controlHeight/2 = 16
+                "checkbox_size": theme.height_default // 2,
+                # antd：switcher 字形 fontSize = 10
+                "arrow_size": theme.font_size_base - theme.spacing_xxs,
             }
         },
         "scrollbar": {medium: {"size": 8, "min_thumb_size": 20}},
@@ -1595,17 +1704,21 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "collapse": {
             medium: {
                 "extra_gap": 8,
-                "arrow_reserve": 40,
-                "arrow_reserve_no_arrow": 20,
                 "arrow_size": 12,
-                "text_pad_x": 16,
-                "arrow_right_margin": 20,
+                # antd：展开图标前置（左），与标题间距 = marginSM(12)
+                "arrow_gap": theme.spacing_sm,
+                "text_pad_x": theme.spacing_md,
                 # Phase 3 ComponentToken：表头几何 / 字号 / 字重 / 描边 / 圆角
-                "header_height": theme.height_large,
+                # antd：header padding = paddingSM(12) padding(16) ⇒ 高度 12+22+12 = 46
+                "header_height": theme.line_height_base + theme.spacing_sm * 2,
                 "header_font_size": theme.font_size_base,
-                "header_font_weight": theme.font_weight_strong,
-                "border_radius": theme.border_radius_sm,
+                # antd：表头字重继承（400），无 600
+                "header_font_weight": theme.font_weight_normal,
+                # antd：borderRadius = borderRadiusLG(8)
+                "border_radius": theme.border_radius_lg,
                 "border_width": theme.line_width,
+                # antd：contentPadding = "16px 16px"
+                "content_padding": theme.spacing_md,
             }
         },
         "badge": {
@@ -1620,15 +1733,19 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "text_width_ratio": 70,
                 # Phase 3 ComponentToken：字号 / 字重 / 内边距
                 "font_size": theme.font_size_sm,
-                "font_weight": theme.font_weight_strong,
+                # antd Badge textFontWeight = 'normal'（400），不是 strong
+                "font_weight": theme.font_weight_normal,
                 "padding": theme.spacing_xxs,
             }
         },
         "transfer": {
             medium: {
-                "header_height": _TRANSFER_HEADER_HEIGHT,
-                "item_height": _TRANSFER_ITEM_HEIGHT,
-                "header_padding_x": 12,
+                # antd Transfer：headerHeight = controlHeightLG(40)、itemHeight = controlHeight(32)
+                "header_height": theme.height_large,
+                "item_height": theme.height_default,
+                "list_width": _TRANSFER_LIST_WIDTH,
+                "list_height": _TRANSFER_LIST_HEIGHT,
+                "header_padding_x": theme.spacing_sm,
                 "check_padding_x": 10,
                 "label_offset_x": 30,
                 "scrollbar_margin": 2,
@@ -1644,20 +1761,25 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 # antd ``contentPadding = paddingMD(20) / paddingContentHorizontalLG(24)``
                 "padding_v": 20,
                 "padding_h": 24,
-                "header_gap": 12,
+                # antd `headerMarginBottom: marginXS(8)` / `footerMarginTop: marginSM(12)`
+                "header_gap": 8,
                 "title_icon_gap": 8,
-                "content_gap": 16,
+                "content_gap": 12,
                 "footer_gap": 8,
-                "close_size": 14,
+                # antd `modalCloseBtnSize: controlHeight(32)`，内部图标字号 `fontSizeLG(16)`
+                "close_size": 16,
             }
         },
         "drawer": {
             medium: {
                 "width": _DRAWER_WIDTH,
                 "large_width": _DRAWER_LARGE_WIDTH,
+                # antd drawer body `padding: paddingLG(24)`（四边等值）
                 "padding_h": 24,
-                "padding_v": 12,
-                "footer_padding_v": 12,
+                "padding_v": 24,
+                # antd footer `padding: paddingXS(8) padding(16)`
+                "footer_padding_v": 8,
+                "footer_padding_h": 16,
                 "header_height": 48,
                 "close_size": 16,
                 "close_gap": 12,
@@ -1681,12 +1803,16 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "notification": {
             medium: {
                 "width": _NOTIFICATION_WIDTH,
-                # 卡片内边距 / 让位 / 关闭件内缩全部落 4px 网格（GUIDE_design §2.3）
-                "padding_top": 12,
-                "padding_bottom": 12,
-                "padding_left": 12,
+                # antd `notificationPadding: paddingMD(20) paddingContentHorizontalLG(24)`
+                # （es/notification/style/index.js prepareNotificationToken）。
+                # 20 是 antd 的 paddingMD，本仓 4px 间距阶梯无该档；组件内边距按
+                # GUIDE_design §2.3 属「例外」，直接取 antd ComponentToken 值。
+                "padding_top": 20,
+                "padding_bottom": 20,
+                "padding_left": theme.spacing_lg,
                 "icon_size": 24,
-                "close_size": 16,
+                # antd `notificationCloseButtonSize = controlHeightLG × 0.55` = 22
+                "close_size": round(theme.height_large * 0.55),
                 "group_left": 12,
                 "group_right": 24,
                 "desc_gap": 8,
@@ -1697,9 +1823,15 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "tooltip": {
             medium: {
                 **_TOOLTIP_PADDING,
-                "min_width": 10,
-                "font_size": theme.font_size_sm,
-                "border_radius": theme.border_radius_sm,
+                # antd：minWidth = borderRadius×2 + sizePopupArrow(16) = 6×2+16 = 28；
+                # minHeight = controlHeight(32)；maxWidth = 250；字号继承 fontSize(14)
+                "min_width": 28,
+                "min_height": theme.height_default,
+                "max_width": 250,
+                # antd `sizePopupArrow = 16`（roundedArrow.js）：半宽 = 8
+                "arrow_size": 8,
+                "font_size": theme.font_size_base,
+                "border_radius": theme.border_radius,
                 "font_weight": theme.font_weight_normal,
             }
         },
@@ -1711,7 +1843,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "divider_gap": 4,
                 "line_spacing": 4,
                 # Phase 3 ComponentToken：箭头 / 字号 / 字重 / 圆角
-                "arrow_size": 6,
+                # antd `sizePopupArrow = 16` → 半宽 8（Popover 与 Tooltip 同源）
+                "arrow_size": 8,
                 "title_font_size": theme.font_size_lg,
                 "content_font_size": theme.font_size_base,
                 "title_weight": theme.font_weight_strong,
@@ -1724,16 +1857,23 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         },
         "skeleton": {
             medium: {
-                "title_height": 16,
-                "row_height": 16,
-                "row_gap": 8,
-                "avatar_size": 48,
+                # antd 6.7.2 Skeleton `prepareComponentToken`（es/skeleton/style/index.js）：
+                # titleHeight = controlHeight/2 = 16、paragraphLiHeight = controlHeight/2 = 16；
+                # 段落行间 `marginBlockStart: controlHeightXS` = 16；
+                # 标题 → 段落 `marginBlockStart: controlHeightSM` = 24；
+                # 默认 avatar size='large' = controlHeightLG = 40；blockRadius = borderRadiusSM
+                "title_height": theme.height_default // 2,
+                "row_height": theme.height_default // 2,
+                "row_gap": theme.height_default // 2,
+                "title_gap": theme.height_small,
+                "avatar_size": theme.height_large,
                 "block_radius": theme.border_radius_sm,
             }
         },
         "statistic": {
             medium: {
-                "title_font_size": theme.font_size_sm,
+                # antd Statistic：titleFontSize = fontSize(14)，值 fontSizeHeading3(24)
+                "title_font_size": theme.font_size_base,
                 "value_font_size": theme.font_size_xxl,
                 "gap": theme.spacing_xxs,
             }
@@ -1813,8 +1953,12 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "header_padding_x": 16,
                 "summary_padding_x": 16,
                 "auto_wrap_extra": 8,
+                # TODO(antd 对齐): antd 行高 = 2 × cellPaddingBlock + lineHeight（54/46/38），
+                # 但 Table 行高与 ListView 行视觉共用同一 row_height，改动会级联到
+                # 虚拟滚动全部命中 / 行索引 / 摘要高度。待独立的「行密度」批次处理。
                 "row_height": 32,
                 "header_height": 36,
+                "selection_column_width": theme.height_default,
                 "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
@@ -1844,8 +1988,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "header_padding_x": 16,
                 "summary_padding_x": 16,
                 "auto_wrap_extra": 8,
+                # TODO(antd 对齐): MD 档 antd 行高 46（12×2+22），与 ListView 共用故暂缓
                 "row_height": 40,
                 "header_height": 44,
+                "selection_column_width": theme.height_default,
                 "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
@@ -1875,8 +2021,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "header_padding_x": 16,
                 "summary_padding_x": 16,
                 "auto_wrap_extra": 8,
+                # TODO(antd 对齐): large 档 antd 行高 54（16×2+22），与 ListView 共用故暂缓
                 "row_height": 48,
                 "header_height": 52,
+                "selection_column_width": theme.height_default,
                 "expand_arrow_gap": 8,
                 "bar_radius": 100,
                 "data_bar_padding": 4,
@@ -1944,7 +2092,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "descriptions": {
             small: {
                 "padding_v": 8,
-                "padding_h": 8,
+                # antd bordered small：paddingXS(8) padding(16)
+                "padding_h": theme.spacing_md,
                 "title_font_size": theme.font_size_base,
                 "label_font_size": theme.font_size_sm,
                 "content_font_size": theme.font_size_sm,
@@ -1955,8 +2104,10 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
             medium: {
                 "padding_v": 12,
-                "padding_h": 12,
+                # antd bordered medium：paddingSM(12) paddingLG(24)
+                "padding_h": theme.spacing_lg,
                 "title_font_size": theme.font_size_lg,
+                # antd：label / content 字号与 size 档无关，均为 fontSize(14)
                 "label_font_size": theme.font_size_base,
                 "content_font_size": theme.font_size_base,
                 "row_gap": 0,
@@ -1966,10 +2117,12 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             },
             large: {
                 "padding_v": 16,
-                "padding_h": 16,
+                # antd bordered default(large)：padding(16) paddingLG(24)
+                "padding_h": theme.spacing_lg,
                 "title_font_size": theme.font_size_xl,
-                "label_font_size": theme.font_size_lg,
-                "content_font_size": theme.font_size_lg,
+                # antd：label / content 字号固定 fontSize(14)
+                "label_font_size": theme.font_size_base,
+                "content_font_size": theme.font_size_base,
                 "row_gap": 0,
                 "label_gap": 8,
                 "label_min_width": 24,
@@ -2011,16 +2164,18 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
     # 全部由 Alias 派生（零视觉迁移；compact / 自定义种子自动跟随）。
     _phase2_tokens: Dict[str, Dict[str, int]] = {
         "message": {
-            "padding_x": theme.spacing_xs,
-            "padding_y": theme.spacing_xs,
-            "icon_gap": theme.spacing_xxs,
+            # antd Message：contentPadding = (controlHeightLG 40 - fontSize·lineHeight 22)/2 = 9
+            # 竖直 / paddingSM(12) 水平；图标 fontSizeLG(16)、图标-文字 gap = marginXS(8)
+            "padding_x": theme.spacing_sm,
+            "padding_y": (theme.height_large - theme.line_height_base) // 2,
+            "icon_gap": theme.spacing_xs,
             "item_gap": theme.spacing_md,
             "stack_peek": theme.spacing_xxs,
             "max_width": 600,
             "edge_margin": theme.spacing_lg,
             "border_radius": theme.border_radius_lg,
             "font_size": theme.font_size_base,
-            "icon_size": theme.font_size_xl,
+            "icon_size": theme.font_size_lg,
             "close_size": theme.font_size_base,
         },
         "notification": {
@@ -2036,18 +2191,21 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "menu": {
             "font_size": theme.font_size_base,
             "shortcut_font_size": theme.font_size_sm,
-            "item_border_radius": theme.border_radius_sm,
+            "item_border_radius": theme.border_radius_lg,
             "panel_border_radius": theme.border_radius_lg,
             "font_weight": theme.font_weight_normal,
-            "selected_font_weight": theme.font_weight_strong,
+            # antd Menu 选中项只改颜色（itemSelectedColor），不改字重
+            "selected_font_weight": theme.font_weight_normal,
             "divider_width": theme.line_width,
             "indicator_height": theme.line_width_bold,
         },
         "tabs": {
             "font_weight": theme.font_weight_normal,
-            "selected_font_weight": theme.font_weight_strong,
+            # antd：选中项只改颜色（itemSelectedColor），不改字重
+            "selected_font_weight": theme.font_weight_normal,
             "card_border_width": theme.line_width,
-            "card_border_radius": theme.border_radius_sm,
+            # antd：card 型 tab 顶部两角 borderRadiusLG(8)
+            "card_border_radius": theme.border_radius_lg,
             "close_icon_size": theme.font_size_sm,
             "close_gap": theme.spacing_xs,
             "add_icon_size": 10,
@@ -2056,16 +2214,19 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "font_weight": theme.font_weight_normal,
             "active_font_weight": theme.font_weight_strong,
             "border_width": theme.line_width,
-            "item_border_radius": theme.border_radius_sm,
+            # antd：item 圆角 = borderRadius(6)
+            "item_border_radius": theme.border_radius,
         },
         "tree": {
             "font_size": theme.font_size_base,
             "row_height": theme.height_small,
             "font_weight": theme.font_weight_normal,
-            "item_border_radius": theme.border_radius_sm,
+            "item_border_radius": theme.border_radius,
             "checkbox_radius": theme.border_radius_sm,
             "check_border_width": theme.line_width,
             "check_mark_width": theme.line_width_bold,
+            # antd：node-content-wrapper `paddingInline: paddingXS(8)`
+            "highlight_inset_x": theme.spacing_xs,
         },
         "upload": {
             "font_size": theme.font_size_base,
@@ -2074,15 +2235,21 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
             "font_weight": theme.font_weight_normal,
             "border_width": theme.line_width,
             "row_border_radius": theme.border_radius_sm,
+            # antd Dragger 外框圆角 = borderRadiusLG(8)
+            "drop_border_radius": theme.border_radius_lg,
             "remove_icon_size": 8,
             "remove_icon_width": theme.line_width,
         },
         "transfer": {
             "font_size": theme.font_size_base,
-            "header_font_weight": theme.font_weight_strong,
+            # antd：header 文字无加粗
+            "header_font_weight": theme.font_weight_normal,
             "item_font_weight": theme.font_weight_normal,
             "panel_border_width": theme.line_width,
-            "border_radius": theme.border_radius_sm,
+            # antd：面板圆角 = borderRadiusLG(8)
+            "border_radius": theme.border_radius_lg,
+            # antd：勾选框 / 穿梭按钮圆角 = borderRadiusSM(4)
+            "check_border_radius": theme.border_radius_sm,
             "check_border_width": theme.line_width,
             "track_width": theme.line_width_bold,
             "title_offset_y": 8,
@@ -2227,6 +2394,8 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
             "header_padding": 16,
             "actions_padding": 8,
             "content_gap": 4,
+            # antd headerHeight 公式随 padding 一起收紧：lineHeightLG 24 + 16×2 = 56 → 40
+            "header_vertical_pad": 8,
         }
     }
     # Progress：条高 -2（≥4）、圆环 -8；文案间距 8 → 6（≥4，最小高度内边距保持 4）。
@@ -2234,21 +2403,22 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
         small: {
             **tables["progress"][small],
             "bar_height": 4,
-            "circle_size": 72,
+            # compact 环形收缩从基线派生（-8），避免基线调整后失配
+            "circle_size": tables["progress"][small]["circle_size"] - 8,
             "info_gap": 6,
             "info_pad": 4,
         },
         medium: {
             **tables["progress"][medium],
             "bar_height": 6,
-            "circle_size": 112,
+            "circle_size": tables["progress"][medium]["circle_size"] - 8,
             "info_gap": 6,
             "info_pad": 4,
         },
         large: {
             **tables["progress"][large],
             "bar_height": 10,
-            "circle_size": 152,
+            "circle_size": tables["progress"][large]["circle_size"] - 8,
             "info_gap": 6,
             "info_pad": 4,
         },
@@ -2296,8 +2466,9 @@ def _apply_compact_tables(tables: Dict[str, _Metrics], theme: Theme) -> None:
         medium: {
             "title_height": 14,
             "row_height": 14,
-            "row_gap": 6,
-            "avatar_size": 40,
+            "row_gap": 14,
+            "title_gap": 18,
+            "avatar_size": 35,
             "block_radius": theme.border_radius_sm,
         }
     }

@@ -32,7 +32,7 @@ from tiny_gui.ui import (
 from tiny_gui.ui.attributes import ReactiveAttr
 
 #: 组件内部强调允许的字重集合（用户显式 bold 的 700 不在此列）
-_INTERNAL_WEIGHTS = {400, 600}
+_INTERNAL_WEIGHTS = {400, 500, 600}
 
 _seq = itertools.count()
 
@@ -122,9 +122,10 @@ class TestComponentInternalEmphasis:
         assert _font_of(ctx, "A").weight == 600
         _assert_no_user_bold(ctx, "Avatar")
 
-    def test_badge_count_600(self):
+    def test_badge_count_400(self):
+        # antd Badge textFontWeight = 'normal'(400)
         ctx = _render(Badge(count=5))
-        assert _font_of(ctx, "5").weight == 600
+        assert _font_of(ctx, "5").weight == 400
         _assert_no_user_bold(ctx, "Badge")
 
     def test_progress_circle_info_600(self):
@@ -132,13 +133,14 @@ class TestComponentInternalEmphasis:
         assert _font_of(ctx, "50%").weight == 600
         _assert_no_user_bold(ctx, "Progress")
 
-    def test_tabs_active_label_600(self):
+    def test_tabs_active_label_normal_weight(self):
+        # antd：选中 tab 只改颜色（itemSelectedColor），不改字重
         tabs = Tabs(
             items=[TabItem("a", "标签A"), TabItem("b", "标签B")],
             active_key="a",
         )
         ctx = _render(tabs)
-        assert _font_of(ctx, "标签A").weight == 600
+        assert _font_of(ctx, "标签A").weight == 400
         assert _font_of(ctx, "标签B").weight == 400
         _assert_no_user_bold(ctx, "Tabs")
 
@@ -158,9 +160,10 @@ class TestComponentInternalEmphasis:
         assert _font_of(ctx, "1").weight == 400
         _assert_no_user_bold(ctx, "Pagination")
 
-    def test_divider_title_600(self):
+    def test_divider_title_500(self):
+        # antd Divider -with-text fontWeight = 500
         ctx = _render(Divider(title="标题"))
-        assert _font_of(ctx, "标题").weight == 600
+        assert _font_of(ctx, "标题").weight == 500
         _assert_no_user_bold(ctx, "Divider")
 
     def test_divider_plain_title_400(self):
@@ -215,27 +218,28 @@ class TestThemeDrivenWeight:
 
     def test_steps_number_follows_compact(self, restore_theme):
         steps = Steps(items=[StepItem("步骤1", "描述1"), StepItem("步骤2", "描述2")], current=0)
-        light_sm = theme_manager.current_theme.font_size_sm
+        light_base = theme_manager.current_theme.font_size_base
         ctx = _render(steps)
-        assert _font_of(ctx, "1").size == light_sm
+        # antd `iconFontSize: fontSize`（14），随主题字号派生
+        assert _font_of(ctx, "1").size == light_base
         assert _font_of(ctx, "1").weight == 600
 
         theme_manager.set_theme(_register_theme(compact=True))
         compact = theme_manager.current_theme
         ctx = _render(steps)
-        assert _font_of(ctx, "1").size == compact.font_size_sm
+        assert _font_of(ctx, "1").size == compact.font_size_base
         assert _font_of(ctx, "1").weight == 600
-        assert compact.font_size_sm != light_sm
+        assert compact.font_size_base != light_base
 
     def test_divider_title_follows_compact(self, restore_theme):
         divider = Divider(title="标题")
         light_lg = theme_manager.current_theme.font_size_lg
         ctx = _render(divider)
         assert _font_of(ctx, "标题").size == light_lg
-        assert _font_of(ctx, "标题").weight == 600
+        assert _font_of(ctx, "标题").weight == 500
 
         theme_manager.set_theme(_register_theme(compact=True))
         compact = theme_manager.current_theme
         ctx = _render(divider)
         assert _font_of(ctx, "标题").size == compact.font_size_lg
-        assert _font_of(ctx, "标题").weight == 600
+        assert _font_of(ctx, "标题").weight == 500

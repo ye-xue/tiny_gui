@@ -301,6 +301,7 @@ class Menu(FocusableMixin, Component):
 
     @property
     def collapsed_width(self) -> float:
+        """收起后的宽度（antd ``collapsedWidth = controlHeightLG × 2`` = 80）。"""
         return self._collapsed_width
 
     @collapsed_width.setter
@@ -398,7 +399,7 @@ class Menu(FocusableMixin, Component):
         open_keys: Optional[List[str]] = None,
         default_open_keys: Optional[List[str]] = None,
         inline_collapsed: bool = False,
-        collapsed_width: float = 64,
+        collapsed_width: Optional[float] = None,
         show_icon: bool = True,
         overflowed_indicator: str = "…",
         selectable: bool = True,
@@ -423,7 +424,8 @@ class Menu(FocusableMixin, Component):
             open_keys: 展开的子菜单 key 列表
             default_open_keys: 未传 open_keys 时的初始展开
             inline_collapsed: inline 模式是否收起为图标栏（子菜单改右侧浮层，antd vertical）
-            collapsed_width: 收起后的宽度
+            collapsed_width: 收起后的宽度（None 取 ``menu_metrics()["collapsed_width"]``，
+                antd ``collapsedWidth = controlHeightLG × 2`` = 80）
             show_icon: 是否显示菜单项图标
             overflowed_indicator: 水平模式放不下的项收进该指示文本的子菜单（默认 ``…``）
             selectable: 是否允许选中（False 时 on_select/on_deselect 不触发，on_click 仍触发）
@@ -452,7 +454,9 @@ class Menu(FocusableMixin, Component):
         self._on_open_change = on_open_change
         self._selected_keys = []
         self._open_keys = []
-        self._collapsed_width = float(collapsed_width)
+        self._collapsed_width = float(
+            collapsed_width if collapsed_width is not None else menu_metrics()["collapsed_width"]
+        )
         self._items = []
         # mode / inline_collapsed 手写 property 依赖字段（先于 setter 赋值）
         self._mode = MenuMode.INLINE
@@ -482,7 +486,8 @@ class Menu(FocusableMixin, Component):
         self.show_icon = show_icon
         self.mode = self.convert_enum(mode, MenuMode)
         self.inline_collapsed = inline_collapsed
-        self.collapsed_width = collapsed_width
+        if collapsed_width is not None:
+            self.collapsed_width = collapsed_width
 
         seen = set()
 
@@ -907,7 +912,17 @@ class Menu(FocusableMixin, Component):
         return [(item, depth) for item, depth, _y, _stack in _rows]
 
     def _get_item_height(self) -> float:
+        """菜单项行高（antd ``itemHeight = controlHeightLG`` = 40；分档无关）。"""
         return menu_metrics()["item_height"]
+
+    def _get_bar_height(self) -> float:
+        """水平栏高度（antd ``horizontalLineHeight = controlHeightLG × 1.15`` = 46）。
+
+        这是**顶层水平栏**的视觉高度，弹层子项仍用 ``itemHeight``。
+        """
+        if self._mode is MenuMode.HORIZONTAL:
+            return float(menu_metrics()["horizontal_height"])
+        return self._get_item_height()
 
     def _get_sub_item_height(self) -> float:
         return menu_metrics()["item_height"]
@@ -1276,7 +1291,7 @@ class Menu(FocusableMixin, Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self.mode == MenuMode.HORIZONTAL:
-            return (self._bar_content_width(), self._get_item_height())
+            return (self._bar_content_width(), self._get_bar_height())
         if self.inline_collapsed:
             return (self.collapsed_width, self._get_total_height())
         else:
@@ -1944,6 +1959,8 @@ class Menu(FocusableMixin, Component):
             base_indent = float(metrics["base_indent"])
         hover_inset = float(metrics["hover_inset"])
         arrow_size = float(metrics["arrow_size"])
+        # 收起态图标槽宽（antd `calc(50% - 8px - marginXXS)`：16 图标 + 4 外边距）
+        icon_slot_for_collapsed = 16.0
         font_size_base = int(tokens["font_size"])
 
         bg_rect = Rect(0, 0, self.width, self.height)
@@ -2043,14 +2060,21 @@ class Menu(FocusableMixin, Component):
                 elif is_active or is_ancestor_active:
                     color_obj = primary_color
                 elif is_hovered or is_open:
-                    color_obj = primary_color  # antd: hover 文字 = colorPrimary
+                    # antd `itemHoverColor: colorText`（垂直 / 内联）；水平模式才用主色
+                    # （`horizontalItemHoverColor: colorPrimary`）。
+                    color_obj = (
+                        tokens["horizontal_item_hover_color"]
+                        if self._mode is MenuMode.HORIZONTAL
+                        else tokens["item_hover_color"]
+                    )
                 else:
-                    color_obj = tokens["item_color"]  # antd: 未选中 = colorText
+                    color_obj = tokens["item_color"]  # antd：未选中 = colorText
 
                 # 缩进：base_indent + depth * indent（menu schema indent/base_indent）
                 indent: float = depth * indent_px + base_indent
                 if self.inline_collapsed:
-                    indent = (self.collapsed_width - 16) / 2
+                    # antd 收起态图标居中：`calc(50% - 8px - marginXXS)`
+                    indent = (self.collapsed_width - icon_slot_for_collapsed) / 2
 
                 use_font = active_font if is_active else font
 

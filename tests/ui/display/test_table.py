@@ -1477,9 +1477,10 @@ class TestTableRowSelectionColumn:
     def test_selection_column_default_width_and_header(self):
         t, ctx = self._render_table(row_selection={"type": "checkbox"})
         assert t._columns[0].key == t._SELECTION_COLUMN_KEY
-        assert t._columns[0].width == 48
+        # antd：tableSelectionColumnWidth = controlHeight(32)
+        assert t._columns[0].width == 32
         widths = t._get_col_widths(300)
-        assert widths[0] == 48
+        assert widths[0] == 32
         # 渲染不抛异常且绘制了复选框
         assert any(call["method"] in ("draw_rectangle", "draw_line") for call in ctx.calls)
 

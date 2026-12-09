@@ -199,9 +199,10 @@ class Avatar(Component):
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值 > 自定义像素尺寸按比例缩放 > size 档位默认）。
 
-        F-DA-25：``size=<像素>`` 时字号随头像尺寸等比缩放（基准 = MEDIUM 档尺寸 /
-        主题 ``font_size_base``），并夹在主题 ``font_size_xs`` ~ ``font_size_xxl`` 之间；
-        ``size`` 为组件档位时沿用三档字号映射。
+        antd：``textFontSize = textFontSizeSM = textFontSizeLG = fontSize(14)``，
+        三档统一 14（不随头像尺寸变化）。F-DA-25 的按比例缩放只用于显式
+        ``size=<像素>`` 场景（头像远比档位大 / 小时文字才需要跟着放大缩小），
+        并夹在主题 ``font_size_xs`` ~ ``font_size_xxl`` 之间。
         """
         if self.font_size is not None:
             return self.font_size
@@ -211,11 +212,7 @@ class Avatar(Component):
             medium_size = max(1, avatar_metrics(ComponentSize.MEDIUM)["size"])
             scaled = int(round(size * theme.font_size_base / medium_size))
             return max(theme.font_size_xs, min(theme.font_size_xxl, scaled))
-        if size <= avatar_metrics(ComponentSize.SMALL)["size"]:
-            return theme.font_size_sm
-        if size >= avatar_metrics(ComponentSize.LARGE)["size"]:
-            return theme.font_size_lg
-        return theme.font_size_base
+        return int(avatar_metrics(self._resolve_size_tier())["font_size"])
 
     def _src_usable(self) -> bool:
         """src 是否可用于绘制（无 src / 路径不存在 / 字节内容不是已知图片 → False）。

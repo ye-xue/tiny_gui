@@ -307,7 +307,8 @@ class Descriptions(Component):
             "font_size": metrics[_FONT_SIZE_KEYS[kind]],
         }
         if kind == "label":
-            kwargs["type"] = "secondary"
+            # antd：labelColor = colorTextTertiary
+            kwargs["type"] = "tertiary"
         for style in styles:
             if style:
                 kwargs.update(style)
@@ -655,7 +656,7 @@ class Descriptions(Component):
                             (content, cell_x + content_x, row_y + pad_v, content_avail, content_h)
                         )
                     if self.bordered:
-                        row_bands.append((cell_x, pad_h + label_w + label_gap, 0.0, "fill_secondary"))
+                        row_bands.append((cell_x, pad_h + label_w + label_gap, 0.0, "fill_quaternary"))
                 else:
                     inner_w = max(1.0, cell_w - 2 * pad_h)
                     label_h = 0.0
@@ -681,7 +682,7 @@ class Descriptions(Component):
                     if self.bordered and label is not None:
                         # 标签带只覆盖标签区，下边界停在内容起始位置，避免压住内容文字
                         row_bands.append(
-                            (cell_x, cell_w, pad_v + label_h + gap, "fill_secondary")
+                            (cell_x, cell_w, pad_v + label_h + gap, "fill_quaternary")
                         )
 
                 row_h = max(row_h, cell_h)
@@ -722,9 +723,10 @@ class Descriptions(Component):
                     context.draw_rectangle(
                         Rect(x, y, w, h),
                         fill_color=t.bg_container,
-                        border_color=t.border,
+                        # antd：bordered 边框 = colorSplit（border_secondary），圆角 borderRadiusLG
+                        border_color=t.border_secondary,
                         border_width=theme_manager.current_theme.line_width,
-                        radius=0,
+                        radius=float(t.border_radius_lg),
                     )
                 for x, y, w, h, token in self._bands:
                     context.draw_rectangle(Rect(x, y, w, h), fill_color=getattr(t, token))

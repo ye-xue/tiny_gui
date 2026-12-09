@@ -120,8 +120,9 @@ class Tooltip(SingleChildPropertyMixin, Component):
     VIEWPORT_MARGIN = 8
     # 气泡与箭头目标点的间距
     BUBBLE_GAP = 6
-    # 箭头半宽（脏区保守外扩量）
-    ARROW_SIZE = 6
+    # 箭头半宽的**历史默认**：实际值读 ``tooltip_metrics()["arrow_size"]``
+    # （antd `sizePopupArrow = 16` → 半宽 8），避免与 Popover 出现双源。
+    ARROW_SIZE = 8
     # 最小 tooltip 宽度见 ``tooltip_metrics()["min_width"]``（antd 语义：内容区下限）
 
     _visible_tooltip: bool
@@ -559,14 +560,16 @@ class Tooltip(SingleChildPropertyMixin, Component):
     # ==================== 内容测量 ====================
 
     def _get_viewport_max_width(self) -> float:
-        """获取视口允许的最大 tooltip 宽度（antd 语义：max-width 视口约束）"""
-        min_width = float(tooltip_metrics()["min_width"])
+        """获取视口允许的最大 tooltip 宽度（antd：``tooltipMaxWidth = 250`` 与视口取小）"""
+        metrics = tooltip_metrics()
+        min_width = float(metrics["min_width"])
+        cap = float(metrics["max_width"])
         root = self.get_root_window()
         if root and root.width > 0:
-            # 视口宽度 - 两侧边距
-            return max(min_width, root.width - self.VIEWPORT_MARGIN * 2)
-        # 无窗口上下文时回退到合理上限
-        return 400.0
+            # 视口宽度 - 两侧边距，再受 antd max-width 上限约束
+            return max(min_width, min(root.width - self.VIEWPORT_MARGIN * 2, cap))
+        # 无窗口上下文时回退到 antd 上限
+        return max(min_width, cap)
 
     @staticmethod
     def _line_width(text: str, font: Font, measure) -> float:
@@ -694,7 +697,7 @@ class Tooltip(SingleChildPropertyMixin, Component):
             tip_x=arrow_x,
             tip_y=arrow_y,
             side=side,
-            arrow_size=float(self.ARROW_SIZE),
+            arrow_size=float(tooltip_metrics()["arrow_size"]),
             radius=radius,
             clamp_tip=True,
         )

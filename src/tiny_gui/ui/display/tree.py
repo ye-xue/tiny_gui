@@ -984,12 +984,21 @@ class Tree(FocusableMixin, Component):
             if row_y > self.height:
                 break
 
+            # antd：高亮是 node-content-wrapper（paddingInline 8、borderRadius 6）的
+            # 内缩圆角块，不是整行直角色带
+            band_x = float(tree_metrics()["highlight_inset_x"])
+            band_w = max(0.0, self.width - band_x * 2)
+            band_radius = float(resolve_component_tokens("Tree")["item_border_radius"])
             if node.key in self._selected_keys:
-                sel_rect = Rect(0, row_y, self.width, self.effective_row_height)
-                context.draw_rectangle(sel_rect, fill_color=selected_bg_color)
+                sel_rect = Rect(band_x, row_y, band_w, self.effective_row_height)
+                context.draw_rectangle(
+                    sel_rect, fill_color=selected_bg_color, radius=band_radius
+                )
             elif node == self._hovered_node:
-                hov_rect = Rect(0, row_y, self.width, self.effective_row_height)
-                context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
+                hov_rect = Rect(band_x, row_y, band_w, self.effective_row_height)
+                context.draw_rectangle(
+                    hov_rect, fill_color=hover_bg_color, radius=band_radius
+                )
 
             indent_x = depth * self.effective_indent
             has_arrow = bool(node.children) or (node.children is None and self._load_data is not None)

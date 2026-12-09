@@ -49,10 +49,10 @@ def test_disabled_hover_highlight_not_drawn_and_cleared(headless_runner):
     )
     runner, _ctx = _mount(headless_runner, table)
 
-    # 启用态：悬停行绘制 fill_tertiary 高亮
+    # 启用态：悬停行绘制 rowHoverBg（antd colorFillAlterSolid = fill_quaternary）高亮
     table._hovered_row = 0
     ctx = runner.pump_frame()
-    assert theme.fill_tertiary in _rectangle_fills(ctx)
+    assert theme.fill_quaternary in _rectangle_fills(ctx)
 
     # 禁用 + 残留悬停：不绘制高亮，且渲染后清理锚点
     table.disabled = True

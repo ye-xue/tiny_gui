@@ -17,6 +17,7 @@ from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Notification, Window
 from tiny_gui.ui._metrics import notification_metrics
 from tiny_gui.ui.enums import NotificationPosition
+from tiny_gui.ui.feedback._notice_motion import NOTICE_MOTION_OFFSET
 from tiny_gui.ui.feedback.notification import NotificationItem
 
 _CONSTRAINTS = BoxConstraints(0, 800, 0, 600)
@@ -309,11 +310,15 @@ class TestNotificationPositioning:
             assert y + h >= ry + rh
 
     def test_mouse_move_close_hit_uses_drawn_rect(self):
+        from tiny_gui.ui._metrics import notification_metrics
+
         n = self._layout(Notification())
         root = _MockRoot()
         n.parent = root
-        close_x = n._origin_x + n.width - 15
-        close_y = n._origin_y + 18
+        metrics = notification_metrics()
+        # 关闭件中心 = (width - close_inset, padding_top + icon_size/2)
+        close_x = n._origin_x + n.width - metrics["close_inset"]
+        close_y = n._origin_y + metrics["padding_top"] + metrics["icon_size"] / 2
         event = MagicMock()
         event.local_x = close_x
         event.local_y = close_y
@@ -334,15 +339,8 @@ class TestNotificationMotion:
 
     @staticmethod
     def _slide_distance(n, item, placement):
-        """起点位移按卡片尺寸（左右按宽度、上下按高度）。"""
-        if placement in (
-            NotificationPosition.TOP_LEFT,
-            NotificationPosition.BOTTOM_LEFT,
-            NotificationPosition.TOP_RIGHT,
-            NotificationPosition.BOTTOM_RIGHT,
-        ):
-            return n.width
-        return n._get_item_height(item)
+        """antd v6 ``notificationMotionOffset``：入场起点位移固定 64px（与卡片尺寸无关）。"""
+        return NOTICE_MOTION_OFFSET
 
     @pytest.mark.parametrize("placement", list(NotificationPosition))
     def test_entry_and_exit_motion(self, mounted_notice, placement):
@@ -357,22 +355,23 @@ class TestNotificationMotion:
         dx, dy = self._slide_vector(placement)
         distance = self._slide_distance(n, item, placement)
         assert distance > 0
-        assert motion.controller.duration == 0.3
+        # antd motionDurationMid(0.2s)
+        assert motion.controller.duration == 0.2
         assert motion.value.x == target.x + dx * distance
         assert motion.value.y == target.y + dy * distance
         assert motion.value.opacity == 0
-        _step(n, 0.15)
+        _step(n, 0.1)
         eased = Curves.ease_in_out_cubic.transform(0.5)
         assert motion.value.x == pytest.approx(target.x + dx * distance * (1 - eased))
         assert motion.value.y == pytest.approx(target.y + dy * distance * (1 - eased))
         assert motion.value.opacity == pytest.approx(eased)
-        _step(n, 0.15)
+        _step(n, 0.1)
         assert motion.value == target
 
         n.close_item(item)
         assert motion.value == target
         assert item in n.items and item.closing
-        _step(n, 0.15)
+        _step(n, 0.1)
         if dx:
             assert 0 < dx * (motion.value.x - target.x) < distance
             assert motion.value.y == target.y
@@ -381,7 +380,7 @@ class TestNotificationMotion:
             assert motion.value.x == target.x
         assert 0 < motion.value.opacity < 1
         assert closed == []
-        _step(n, 0.15)
+        _step(n, 0.1)
         assert n.items == []
         assert closed == ["closed"]
         n.close_item(item)
@@ -552,7 +551,8 @@ class TestNotificationMotion:
             assert n._close_at(*_close_point(n, n.items[-2])) == -1  # 裁掉的上半部
         n._set_hovered(True)
         n.layout(_CONSTRAINTS)
-        _step(n, 0.2)
+        # 条目动效 0.2s（antd motionDurationMid）：步进一半观察中间态
+        _step(n, 0.1)
         geometry = n._layouts[oldest]
         assert 0.88 < geometry.pose.scale < 1
         assert 0 < geometry.pose.clip < 0.5

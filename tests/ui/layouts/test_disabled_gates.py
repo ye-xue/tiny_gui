@@ -424,12 +424,12 @@ class TestSegmentedDisabled:
             if call["method"] == "draw_rectangle"
         ]
 
-        # 轨道降一档：fill_tertiary → fill_quaternary
-        assert enabled_fills[0] == theme.fill_tertiary
+        # 轨道：antd 正常态 colorBgLayout → 禁用态降一档 fill_quaternary
+        assert enabled_fills[0] == theme.bg_layout
         assert disabled_fills[0] == theme.fill_quaternary
-        # 选中 thumb 背景保留（选中语义可辨，不被灰化覆盖）
-        assert theme.bg_container in enabled_fills
-        assert theme.bg_container in disabled_fills
+        # 选中 thumb 背景保留（选中语义可辨，不被灰化覆盖；antd itemSelectedBg=colorBgElevated）
+        assert theme.bg_elevated in enabled_fills
+        assert theme.bg_elevated in disabled_fills
 
         labels = [entry["label"] for entry in segmented._items]
         # 选中项保留更强的禁用文字色；未选中项用 text_disabled

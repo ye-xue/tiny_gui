@@ -551,7 +551,7 @@ def _show_image_preview(
     mask = ModalMask(
         child=viewer,
         mask_closable=True,
-        mask_opacity=0.85,
+        # antd 预览遮罩用 colorBgMask（= theme.bg_mask，自带 0.45 alpha），不硬编码
         on_mask_click=close_preview,
     )
 

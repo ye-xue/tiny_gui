@@ -60,6 +60,7 @@ class _FeedbackCloseButton(FocusableMixin, Component):
         *,
         size: float,
         color: Optional[ColorLike] = None,
+        hover_color: Optional[ColorLike] = None,
         owner: Optional[Component] = None,
         on_click: Optional[Callable] = None,
         **kwargs,
@@ -69,6 +70,9 @@ class _FeedbackCloseButton(FocusableMixin, Component):
         self._hovered = False
         self._pressed = False
         self._base_color = coerce_color(color)
+        # hover / pressed 色由调用方按 antd 语义传入（Alert: colorIconHover = colorText；
+        # Message 等沿用 text_secondary）——未传时回落到主题中性阶
+        self._hover_color = coerce_color(hover_color) if hover_color is not None else None
         # 视觉仍是既有 Close 图标（含 Svg 子组件），不改变 Alert / Message 的外观
         self._icon = Close(size=float(size), color=self._base_color)
         self.add_child(self._icon)
@@ -116,11 +120,12 @@ class _FeedbackCloseButton(FocusableMixin, Component):
         """按 hover / 按下状态切换图标颜色（全部取主题 token，禁用不改语义色）。"""
         theme = theme_manager.current_theme
         color = self._base_color if self._base_color is not None else theme.text_tertiary
+        hover_color = self._hover_color if self._hover_color is not None else theme.text_secondary
         if not self._is_interaction_blocked():
             if self._pressed:
                 color = theme.text
             elif self._hovered:
-                color = theme.text_secondary
+                color = hover_color
         if self._icon.color != color:
             self._icon.color = color
         self.request_repaint()
@@ -483,14 +488,18 @@ class Alert(Component):
             icon_fn = colors["icon"]
             icon = icon_fn(size=theme.font_size_base, color=colors["title"])
             row_children.append(icon)
-            row_children.append(SizedBox(width=theme.spacing_sm))
+            # antd：图标间距 = marginXS(8)；有描述时 = marginSM(12)
+            row_children.append(
+                SizedBox(width=theme.spacing_sm if self._description else theme.spacing_xs)
+            )
 
         column_children: List[Component] = []
         if self._title:
             title_text = Text(text=self._title, font_size=theme.font_size_base, strong=True)
             column_children.append(title_text)
         if self._description:
-            msg_text = Text(text=self._description, font_size=theme.font_size_sm)
+            # antd：描述字号 = fontSize(14)，与标题同级，靠字重与色阶分层
+            msg_text = Text(text=self._description, font_size=theme.font_size_base)
             column_children.append(msg_text)
 
         content_column = Column(
@@ -510,10 +519,12 @@ class Alert(Component):
             row_children.append(self._action)
 
         if self._closable:
-            # 关闭件：视觉 14（主题字号），命中外扩 ≥24；可聚焦 + Enter/Space 关闭
+            # antd：关闭件 fontSize = fontSizeIcon(12)、colorIcon(text_tertiary)，
+            # hover → colorIconHover(colorText)；命中外扩 ≥24（视觉尺寸不变）
             close_btn = _FeedbackCloseButton(
-                size=theme.font_size_base,
+                size=theme.font_size_sm,
                 color=theme.text_tertiary,
+                hover_color=theme.text,
                 owner=self,
                 on_click=self._handle_close,
             )
@@ -557,7 +568,8 @@ class Alert(Component):
         if self._title:
             h += theme.font_size_base + theme.spacing_xxs
         if self._description:
-            h += theme.font_size_sm + theme.spacing_xxs
+            # antd：描述与标题同为 fontSize，仅字重 / 色阶分层
+            h += theme.font_size_base + theme.spacing_xxs
         h += padding["padding_v"]
         return (400, float(max(h, 36)))
 

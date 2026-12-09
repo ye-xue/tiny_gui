@@ -23,6 +23,7 @@ from ..core import BoxConstraints, Component
 from ..display.icon import Icon
 from ..display.icons import Close
 from ..enums import ButtonColor, MainAxisAlignment, MainAxisSize, ModalType
+from ..motion import motion_duration
 from ..overlay.component import _AnimatedOverlayBase
 from ._modal_surface import layout_centered_panel, point_in_panel, render_mask
 from ._shadow import paint_shadow_group, shadow_group_bounds
@@ -809,6 +810,20 @@ class Modal(_AnimatedOverlayBase):
         self._focus_self_when_no_target()
         return (self.width, self.height)
 
+    def _mask_progress(self) -> float:
+        """遮罩淡入进度（antd 遮罩 = `motionDurationMid`(0.2s) + linear）。
+
+        antd 里遮罩与面板是**两条独立时间线**（遮罩 fade 0.2s / 面板 zoom 0.3s）。
+        本仓用单一 controller 驱动整窗失效，因此按两条时长的比值把面板进度换算成
+        遮罩进度：遮罩在面板走到 2/3 时即完成，与 antd 的观感一致，且不新增帧循环。
+        """
+        panel = float(self._anim_tween.value)
+        if not self._anim_ctrl.is_animation_active():
+            return max(0.0, min(1.0, panel))
+        mask_duration = max(1e-6, motion_duration("base"))
+        panel_duration = max(1e-6, motion_duration("slow"))
+        return max(0.0, min(1.0, panel * panel_duration / mask_duration))
+
     def render(self, context: IGraphicsContext):
         if not self.visible:
             return
@@ -819,12 +834,15 @@ class Modal(_AnimatedOverlayBase):
         tokens = resolve_component_tokens("Modal")
         zoom = 1.0 if inline else self._anim_scale
         if not inline:
+            # antd Modal 是**两条时间线**：遮罩 `initFadeMotion` = motionDurationMid(0.2s) +
+            # **linear**（es/style/motion/fade.js），面板 zoom 用 motionDurationSlow(0.3s) +
+            # easeOutCirc / easeInOutCirc。早期两者共用面板曲线，遮罩比 antd 慢 0.1s 且非线性。
             render_mask(
                 context,
                 self.width,
                 self.height,
                 tokens["mask"],
-                progress,
+                self._mask_progress(),
             )
             if progress < 1.0:
                 context.set_opacity(progress)

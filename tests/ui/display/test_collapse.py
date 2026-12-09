@@ -4,6 +4,7 @@ import pytest
 
 from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.ui import BoxConstraints, Collapse, Text
+from tiny_gui.ui._metrics import collapse_metrics
 from tiny_gui.ui.display.collapse import CollapseItem
 
 
@@ -148,7 +149,9 @@ class TestCollapse:
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = c.layout(constraints)
         child_h = child.get_preferred_size()[1]
-        assert h == pytest.approx(40 + child_h * 0.5)
+        # antd：面板内容带 contentPadding（16 四边），按展开进度计入高度
+        pad = collapse_metrics()["content_padding"]
+        assert h == pytest.approx(46 + (child_h + pad * 2) * 0.5)
 
 
 class TestCollapseItemExtras:

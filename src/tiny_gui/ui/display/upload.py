@@ -649,14 +649,15 @@ class Upload(FocusableMixin, Component):
         context.save_clip()
         context.clip_rect(0, 0, max(0.0, self.width), max(0.0, self.height))
         try:
-            # 拖放区
+            # 拖放区：antd Dragger 是 `1px dashed colorBorder` + `borderRadiusLG`
             drop_rect = Rect(0, 0, self.width, self._drop_height)
             context.draw_rectangle(
                 drop_rect,
                 fill_color=tokens["drop_bg_hover"] if self._hovered else tokens["drop_bg"],
                 border_color=tokens["drop_border_hover"] if self._hovered else tokens["drop_border"],
                 border_width=border_width,
-                radius=row_radius,
+                radius=float(tokens["drop_border_radius"]),
+                dash=True,
             )
             font = Font(size=int(tokens["font_size"]), weight=int(tokens["font_weight"]))
             _, text_h = context.measure_text(self.button_text, font)

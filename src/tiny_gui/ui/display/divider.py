@@ -231,8 +231,8 @@ class Divider(Component):
             margin = self.margin_horizontal
             if not self.title:
                 content_width = float(self.line_width)
-                # 交叉轴无界时退化为此占位高度（antd 垂直分割线约 1em 的语义）
-                min_height = float(theme.line_height_base)
+                # antd：垂直分割线 height = 0.9em（随正文字号）
+                min_height = float(round(theme.font_size_base * 0.9))
             else:
                 if self._text_metrics is not None:
                     char_width, char_height = self._text_metrics

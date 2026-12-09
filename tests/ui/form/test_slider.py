@@ -34,15 +34,16 @@ class TestSlider:
 
     def test_default_height(self):
         s = Slider()
-        # None = 使用 size 档位默认值（DEFAULT 档 = metrics rail size）
+        # None = 使用 size 档位默认值（antd：rail 固定 4、handle 固定 10）
         assert s.track_height is None
         assert s.effective_track_height == 4
-        assert s.effective_thumb_size == 14
+        assert s.effective_thumb_size == 10
 
     def test_size_tiers(self):
-        assert Slider(size="small").get_preferred_size()[1] == 12 + 10
-        assert Slider().get_preferred_size()[1] == 14 + 10
-        assert Slider(size="large").get_preferred_size()[1] == 16 + 10
+        # antd：rail / handle 不随 size 档变化
+        assert Slider(size="small").get_preferred_size()[1] == 10 + 10
+        assert Slider().get_preferred_size()[1] == 10 + 10
+        assert Slider(size="large").get_preferred_size()[1] == 10 + 10
 
     def test_concrete_overrides_size(self):
         s = Slider(size="large", track_height=8, thumb_size=22)

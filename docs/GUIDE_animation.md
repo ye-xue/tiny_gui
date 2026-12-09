@@ -548,14 +548,14 @@ def render(self, ctx):
 | FormItem | 校验 help 绘制期 opacity+clip 揭示/收起（出现布局一次、收尾折叠一次） | 0.2s `base` / 主题 default | `AnimationController` + `_HelpReveal` |
 | Tabs | ink bar 位置/宽高过渡；tab hover 文字色 / 关闭图标 | 0.3s `slow` / 主题 default | 绘制期 `Tween` + `MotionValue` |
 | Menu（inline） | 子菜单展开/收起（clip + opacity + 箭头 rotate 90°；展开布局一次，收起绘制期上移、settled 后布局一次） | 0.2s `base` / 主题 default | `MotionValue` + 绘制期 clip |
-| Segmented | 滑块 x/w 过渡（既有）；颜色过渡**未做**（P2 自增强级） | 0.2s `base` | 既有 `Tween` |
+| Segmented | 滑块 x/w 过渡；选中项底色 / 文字色过渡（`transition: color .2s`）；未选中项 hover 文字色 | 滑块 0.2s `base`；文字色 0.2s `base` | `Tween`（滑块）+ 按项当前色插值（文字） |
 | Collapse | 内容高度动画（既有，ADR 0008 合法布局动画）+ 箭头 rotate 0→90° | 0.3s `slow` / 主题 default | 既有 controller + 绘制期 rotate |
 | Modal / ModalMask | 遮罩 fade + 面板 zoom（scale 0.2→1）；命中按 zoom 逆变换 | 0.3s `slow`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `_AnimatedOverlayBase` |
 | Drawer | 边缘 slide + 遮罩 fade；命中与绘制期偏移同源 | 0.3s `slow`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `_AnimatedOverlayBase` + 逆变换 |
 | Tooltip / Popover / Popconfirm | zoom-big-fast：scale 0.8→1 + fade，缩放原点 = 箭头尖端；退场 settled 后 release | 0.1s `fast`（enter `ease_out_circ` / leave `ease_in_out_circ`） | `OverlayMotion` |
 | MenuPanel / ContextMenu | 入场 zoom+fade；**整体关闭逐面板退场**（收尾后才出层，退场帧继续绘制） | 0.1s `fast`（enter `ease_out_circ` / leave `ease_in_out_circ`；hidden = opacity 0 + scale 0.85，原点面板左上角） | `Presence`（基于 `OverlayMotion`）+ `MenuPanelController.close_all(animate=True)` |
-| Message | 滑入/滑出 + 让位（距离 64 = v6 `notificationMotionOffset`）；可选 stack 折叠（默认关闭）；列表高度绘制期过渡 | 0.3s `slow` / `ease_in_out_cubic` | `NoticeMotion` + `NoticeListHeight` |
-| Notification | 边缘滑入（位移 = 卡片宽/高）+ 堆叠折叠（0.06/层）+ 列表高度过渡（0.2s delay + 0.6s） | 0.3s `slow` / `ease_in_out_cubic` | `NoticeMotion` + `stack_fold_pose` |
+| Message | 滑入/滑出 + 让位（距离 64 = v6 `notificationMotionOffset`）；可选 stack 折叠（默认关闭）；列表高度绘制期过渡 | 0.2s `base`（`motionDurationMid`）/ `ease_in_out_cubic`；列表高度 0.6s + 0.2s delay | `NoticeMotion` + `NoticeListHeight` |
+| Notification | 边缘滑入（位移固定 64 = v6 `notificationMotionOffset`，不再按卡片宽/高）+ 堆叠折叠（0.06/层）+ 列表高度过渡（0.2s delay + 0.6s） | 0.2s `base`（`motionDurationMid`）/ `ease_in_out_cubic` | `NoticeMotion` + `stack_fold_pose` |
 | Badge | 数字/圆点 zoom（回弹 1.11）；processing 呼吸环 | 0.3s `slow`（`ease_out_back` + `Tween(clamp=False)`）；1.2s 循环 | 绘制期 `Tween` / `Curves`；直接 `Animatable`（含暂停协议） |
 | Progress | 确定态 percent 过渡；不确定态循环（reduced/off 静态） | 0.3s `slow`（`ease_in_out_circ`） | 绘制期 `Tween` |
 | Card | hoverable 阴影/边框过渡 | 0.2s `base` | `MotionValue` + `lerp_color` |
@@ -577,7 +577,7 @@ def render(self, ctx):
   `AnimationManager.finish_all()` → `complete_immediately()` 落终值并触发清理；
   `AnimatedProps` 在 `update()` / 挂载动画时直接写入终值。
 
-**未落地（自增强级 / 低优先）**：`Segmented` 颜色过渡、`Tree` / `Table` 展开箭头旋转
+**未落地（自增强级 / 低优先）**：`Tree` / `Table` 展开箭头旋转
 （antd 无内置动效，审计判定为非差距）、antd v6 Wave 的 `triggerType` / `colorSource`
 组件级配置、`Progress` `status=active` 2.4s 流光。
 

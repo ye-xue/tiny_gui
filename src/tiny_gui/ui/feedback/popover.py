@@ -29,7 +29,13 @@ class _PopoverBubble(_AnchoredBubbleBase):
 
     尺寸由标题/正文内容测量 + ``OverlayLayer`` 约束决定；位置与翻转/夹取由
     ``OverlayPlacement`` 统一解析。箭头方向取解析后的实际方向。
+
+    显隐动效：antd Popover（以及继承它的 Popconfirm）用 ``zoom-big`` =
+    ``motionDurationMid``(0.2s)，不是 Tooltip 的 ``zoom-big-fast``(0.1s)。
     """
+
+    #: antd `initZoomMotion(token, 'zoom-big')`（es/popover/style/index.js:163）
+    BUBBLE_MOTION_DURATION = "base"
 
     def __init__(self, popover: "Popover"):
         super().__init__(popover)

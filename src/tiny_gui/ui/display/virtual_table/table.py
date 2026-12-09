@@ -561,7 +561,12 @@ class Table(
             key=self._SELECTION_COLUMN_KEY,
             data_index=self._SELECTION_COLUMN_KEY,
             title=selection.column_title,
-            width=selection.column_width if selection.column_width is not None else 48,
+            # antd：tableSelectionColumnWidth = controlHeight(32)
+            width=(
+                selection.column_width
+                if selection.column_width is not None
+                else table_metrics(self._size)["selection_column_width"]
+            ),
             align=TableColumnAlign.CENTER,
             cell_type=TableCellType.RADIO if selection.is_radio else TableCellType.CHECKBOX,
             resizable=False,

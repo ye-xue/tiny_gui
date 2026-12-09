@@ -130,8 +130,9 @@ def test_steps_error_status_uses_error_color():
     ctx = HeadlessGraphicsContext()
     steps.render(ctx)
 
-    arcs = ctx.find_calls("draw_arc")
-    assert any(call["color"] == theme.error for call in arcs)
+    # antd 6.7.2 filled 变体：error 状态是「colorErrorBg 浅底 + colorError 内容」
+    ellipses = ctx.find_calls("draw_ellipse")
+    assert any(call["fill"] == theme.error_bg for call in ellipses)
     title = next(call for call in ctx.find_calls("draw_text") if call["text"] == "二")
     assert title["color"] == theme.error
 

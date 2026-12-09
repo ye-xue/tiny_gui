@@ -22,6 +22,9 @@ from ._shadow import paint_shadow_group, shadow_group_bounds
 #: 焦点归还目标哨兵：尚未记录打开前焦点 / 已归还
 _FOCUS_RETURN_UNSET: Any = object()
 
+#: 面板入场淡入起始不透明度（antd `es/drawer/style/motion.js` `getFadeStyle(0.7, …)`）
+_PANEL_FADE_FROM = 0.7
+
 
 class Drawer(FocusableMixin, _AnimatedOverlayBase):
     """
@@ -583,12 +586,14 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
                 )
 
             if self._footer is not None:
+                # antd footer `padding: paddingXS(8) padding(16)`：横纵内边距不同值
+                footer_padding_h = float(metrics["footer_padding_h"])
                 footer_h = max(0.0, footer_area - footer_padding_v * 2)
                 footer_w, footer_real_h = self._footer.layout(
                     BoxConstraints(0, inner_w, 0, footer_h)
                 )
                 self._footer.set_bounds_internal(
-                    panel_x + padding_h,
+                    panel_x + footer_padding_h,
                     panel_y + panel_h - footer_area + footer_padding_v,
                     footer_w,
                     footer_real_h,
@@ -669,6 +674,12 @@ class Drawer(FocusableMixin, _AnimatedOverlayBase):
         try:
             if anim_dx != 0 or anim_dy != 0:
                 context.translate(anim_dx, anim_dy)
+            # antd Drawer 面板 = 淡入 `opacity 0.7 → 1` **叠加** 位移
+            # （`es/drawer/style/motion.js` `getPanelMotionStyles` → `getFadeStyle(0.7, …)`）。
+            # 只做位移会让入场显得"硬"；这里按同一进度插值，绘制期属性不触发布局。
+            panel_opacity = _PANEL_FADE_FROM + (1.0 - _PANEL_FADE_FROM) * progress
+            if panel_opacity < 1.0:
+                context.set_opacity(max(0.0, min(1.0, panel_opacity)))
 
             drawer_rect = Rect(panel_x, panel_y, panel_w, panel_h)
             # 表面语言 = 次级阴影 + bg_elevated + 表面圆角（不再用直角 / 描边表达层级）

@@ -212,7 +212,13 @@ class Skeleton(_SkeletonScan, Component):
             )
             row_gap = float(paragraph.row_gap if paragraph.row_gap is not None else metrics["row_gap"])
             if title is not None:
-                content_h += row_gap
+                # antd：标题与段落首行的间距是 `marginBlockStart: controlHeightSM`，
+                # 与段落内部行距（`controlHeightXS`）不同 token，可经 `title_gap` 覆盖。
+                content_h += (
+                    float(paragraph.title_gap)
+                    if paragraph.title_gap is not None
+                    else float(metrics["title_gap"])
+                )
             for row in range(paragraph.rows):
                 if row == paragraph.rows - 1:
                     row_w = resolve_block_width(float(paragraph.last_row_width), content_avail)

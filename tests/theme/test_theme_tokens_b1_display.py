@@ -147,7 +147,9 @@ class TestUploadThemeTokens:
         row_bg = [c for c in rects if c["rect"].height == metrics["row_height"] - 2]
         bars = [c for c in rects if c["rect"].height == metrics["bar_height"]]
 
-        assert drop_zone and drop_zone[0]["radius"] == theme.border_radius_sm
+        # antd Dragger 外框圆角 = borderRadiusLG；行圆角 = borderRadiusSM
+        assert drop_zone and drop_zone[0]["radius"] == theme.border_radius_lg
+        assert drop_zone[0]["dash"] is True  # Dragger 为虚线边框
         assert row_bg and row_bg[0]["radius"] == theme.border_radius_sm
         # 进度条 track + 50% fill 两条，胶囊半径 = 条高/2（不随 border_radius 种子变化）
         assert len(bars) == 2

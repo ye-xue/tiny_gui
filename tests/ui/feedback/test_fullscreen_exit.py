@@ -17,7 +17,7 @@ import pytest
 from tiny_gui.core.events import EventType
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Fullscreen, Text, Window
-from tiny_gui.ui._metrics import modal_metrics
+from tiny_gui.ui._metrics import resolve_component_tokens
 
 _ENTER, _ESCAPE = 13, 27
 
@@ -81,8 +81,10 @@ class TestFullscreenExitButton:
         assert button is not None
         hit_x, hit_y, hit_w, hit_h = button._expanded_hit_rect()
         assert hit_w >= 24 and hit_h >= 24
-        # 视觉尺寸不因命中扩展而改变
-        assert button.width == pytest.approx(modal_metrics()["close_size"])
+        # 视觉尺寸不因命中扩展而改变（取 Fullscreen 自己的 close_size token）
+        assert button.width == pytest.approx(
+            float(resolve_component_tokens("Fullscreen")["close_size"])
+        )
 
     def test_exit_button_placed_in_corner_with_theme_tokens(self, headless_runner):
         runner, window, _trigger, fullscreen = _mount(headless_runner)

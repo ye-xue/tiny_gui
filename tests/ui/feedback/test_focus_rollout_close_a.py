@@ -274,11 +274,15 @@ def test_notification_close_hit_expands_without_layout_change(headless_runner):
     layout_size = (view.width, view.height)
     geometry = view._layouts[item]
     abs_x, abs_y = view.get_absolute_position()
-    # 卡片局部：关闭中心 (width - close_inset, padding_top + icon_size/2)，视觉 16；命中区外扩到 24
-    point_x = int(
-        abs_x + geometry.paint_x + (geometry.width - metrics["close_inset"]) + metrics["close_size"] / 2 + 3
+    # 卡片局部：关闭中心 (width - close_inset, padding_top + icon_size/2)；
+    # 命中矩形由组件 _close_hit_rect 统一解析（视觉 close_size，命中 ≥24）
+    close_cx = geometry.width - metrics["close_inset"]
+    hit_x, hit_y, hit_w, hit_h = view._close_hit_rect(
+        close_cx, close_cy, float(metrics["close_size"])
     )
-    point_y = int(abs_y + geometry.paint_y + close_cy)
+    # 取命中矩形内、视觉矩形之外的左下角点（验证「命中 ≥24」而非只看视觉中心）
+    point_x = int(abs_x + geometry.paint_x + hit_x + 2)
+    point_y = int(abs_y + geometry.paint_y + hit_y + hit_h - 2)
 
     runner.click(point_x, point_y)
 

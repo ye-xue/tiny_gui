@@ -18,6 +18,7 @@ from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Notification, NotificationItem, Text, Window
 from tiny_gui.ui._metrics import notification_metrics
 from tiny_gui.ui.enums import NotificationPosition
+from tiny_gui.ui.feedback._notice_motion import NOTICE_MOTION_OFFSET
 from tiny_gui.ui.motion import reset_motion_state, set_motion_tier
 
 _CONSTRAINTS = BoxConstraints(0, 800, 0, 600)
@@ -62,39 +63,37 @@ class TestNotificationSlideOffset:
             NotificationPosition.BOTTOM_RIGHT,
         ],
     )
-    def test_horizontal_edges_slide_by_card_width(self, headless_runner, placement):
+    def test_horizontal_edges_slide_by_motion_offset(self, headless_runner, placement):
+        """antd v6：入场位移固定 ``notificationMotionOffset = 64``，与卡片宽无关。"""
         win, _runner, view = _make_view(headless_runner, placement=placement)
         item = NotificationItem("标题", "描述")
         view.add_item(item)
         view.layout(_CONSTRAINTS)
         target = item.motion.target
-        distance = view.width
-        assert distance == notification_metrics()["width"]
-        assert distance != 64
+        assert view.width == notification_metrics()["width"]
         sign = -1 if view._left else 1
-        assert item.motion.value.x == pytest.approx(target.x + sign * distance)
+        assert item.motion.value.x == pytest.approx(target.x + sign * NOTICE_MOTION_OFFSET)
 
     @pytest.mark.parametrize("placement", [NotificationPosition.TOP, NotificationPosition.BOTTOM])
-    def test_vertical_edges_slide_by_card_height(self, headless_runner, placement):
+    def test_vertical_edges_slide_by_motion_offset(self, headless_runner, placement):
         win, _runner, view = _make_view(headless_runner, placement=placement)
         item = NotificationItem("标题", "带描述的通知卡片高度明显大于固定 64")
         view.add_item(item)
         view.layout(_CONSTRAINTS)
         target = item.motion.target
-        height = view._get_item_height(item)
-        assert height > 0
+        assert view._get_item_height(item) > 0
         sign = -1 if view._top else 1
-        assert item.motion.value.y == pytest.approx(target.y + sign * height)
+        assert item.motion.value.y == pytest.approx(target.y + sign * NOTICE_MOTION_OFFSET)
 
     def test_slide_offset_uses_both_axes_for_direction(self):
         top_right = Notification(placement="top-right")
-        assert top_right._slide_offset(384.0, 90.0) == (384.0, 0.0)
+        assert top_right._slide_offset(384.0, 90.0) == (64.0, 0.0)
         top_left = Notification(placement="top-left")
-        assert top_left._slide_offset(384.0, 90.0) == (-384.0, 0.0)
+        assert top_left._slide_offset(384.0, 90.0) == (-64.0, 0.0)
         top = Notification(placement="top")
-        assert top._slide_offset(384.0, 90.0) == (0.0, -90.0)
+        assert top._slide_offset(384.0, 90.0) == (0.0, -64.0)
         bottom = Notification(placement="bottom")
-        assert bottom._slide_offset(384.0, 90.0) == (0.0, 90.0)
+        assert bottom._slide_offset(384.0, 90.0) == (0.0, 64.0)
 
 
 class TestNotificationFoldReuse:

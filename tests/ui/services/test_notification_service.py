@@ -368,8 +368,16 @@ class TestNotificationHoverAndExit:
         # 起点位移按卡片宽度（v6 卡片尺寸语义），需等入场完成卡片进入窗口后再点击。
         _step(service.view, 0.3)
         tid = item.timer_id
+        from tiny_gui.ui._metrics import notification_metrics
+
+        metrics = notification_metrics()
         g = service.view._layouts[item]
-        runner.click(round(g.paint_x + (g.width - 15) * g.pose.scale), round(g.paint_y + 18 * g.pose.scale))
+        close_cx = g.width - metrics["close_inset"]
+        close_cy = metrics["padding_top"] + metrics["icon_size"] / 2
+        runner.click(
+            round(g.paint_x + close_cx * g.pose.scale),
+            round(g.paint_y + close_cy * g.pose.scale),
+        )
         assert item.closing and item.timer_id is None
         assert tid not in timers.pending
         assert service.items == [] and service.view.items == [item]

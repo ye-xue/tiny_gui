@@ -125,35 +125,37 @@ class TestSliderMotion:
         _hover(slider)
         _advance(win, 0.4)
         calls = _render(slider).find_calls("draw_ellipse")
-        thumb = slider.effective_thumb_size
-        assert len(calls) == 1
-        assert calls[0]["rect"].width == pytest.approx(thumb + 8.0)  # 半径 + 4px spread
+        # antd：淡色外带（outline 6px @20%）+ 实心环（box-shadow 3px）两层
+        hover_thumb = slider.effective_thumb_size + 2  # 10 → 12
+        assert len(calls) == 2
+        assert calls[0]["rect"].width == pytest.approx(hover_thumb + 16.0)  # 外带 8px
+        assert calls[0]["fill"].a == 51
+        assert calls[1]["rect"].width == pytest.approx(hover_thumb + 4.0)  # 实环 2px
+        assert calls[1]["fill"].a == 255
         assert calls[0]["fill"].to_rgb() == slider.effective_color.to_rgb()
-        assert calls[0]["fill"].a == 26
 
         _leave(slider)
         _advance(win, 0.4)
         assert _render(slider).find_calls("draw_ellipse") == []
 
-    def test_handle_color_lerps_from_bg_to_primary(self, mount):
+    def test_handle_keeps_surface_and_grows_on_hover(self, mount):
+        """antd：handle 恒为「bg_elevated 底 + 主色系描边」，hover 放大而非换色。"""
         slider = Slider()
         win, _ = mount(slider)
         theme = theme_manager.current_theme
         thumb = slider.effective_thumb_size
 
         idle = _thumb_draw_call(_render(slider), thumb)
-        assert idle["fill"] == theme.bg_container
-        assert idle["border"] == slider.effective_color and idle["border_width"] == 2
+        assert idle["fill"] == theme.bg_elevated
+        assert idle["border"] == theme.primary_border and idle["border_width"] == 2
 
         _hover(slider)
-        _advance(win, 6.0 / 60.0)  # ~0.1s / 0.2s
-        mid = _thumb_draw_call(_render(slider), thumb)
-        assert mid["fill"] != theme.bg_container
-        assert mid["fill"] != slider.effective_color
-
         _advance(win, 0.4)
-        final = _thumb_draw_call(_render(slider), thumb)
-        assert final["fill"] == slider.effective_color
+        hover = _thumb_draw_call(_render(slider), thumb + 2)
+        # 底色不变；描边过渡到 colorPrimary
+        assert hover["fill"] == theme.bg_elevated
+        assert hover["border"] == theme.primary
+        assert hover["rect"].width == pytest.approx(thumb + 2)
 
     def test_paint_bounds_expands_with_ring_but_hit_area_stays(self, mount):
         slider = Slider()
@@ -163,7 +165,8 @@ class TestSliderMotion:
 
         _hover(slider)
         _advance(win, 0.4)
-        assert slider.paint_bounds() == pytest.approx((-4.0, -4.0, slider.width + 8.0, slider.height + 8.0))
+        # antd outline 6px 是最大外扩：_RING_SPREAD(4) × 2 = 8
+        assert slider.paint_bounds() == pytest.approx((-8.0, -8.0, slider.width + 16.0, slider.height + 16.0))
         # 绘制期外扩不扩大命中区域（AGENTS §18）
         assert slider.find_component_at(-1.0, slider.height / 2) is None
         assert slider.find_component_at(1.0, slider.height / 2) is slider
@@ -196,7 +199,8 @@ class TestSliderMotion:
         win, _ = mount(slider)
         _hover(slider)
         _advance(win, 0.4)
-        assert len(_render(slider).find_calls("draw_ellipse")) == 2
+        # 两个 handle × （淡色外带 + 实心环）
+        assert len(_render(slider).find_calls("draw_ellipse")) == 4
 
     def test_disabled_slider_has_no_ring(self, mount):
         slider = Slider(disabled=True)
@@ -214,7 +218,10 @@ class TestSliderMotion:
         assert slider._hover_progress.value == pytest.approx(1.0)
         assert win.animation_manager.has_active_animations() is False
         calls = _render(slider).find_calls("draw_ellipse")
-        assert len(calls) == 1 and calls[0]["fill"].a == 26
+        # 动效关闭：直接落终值（淡色外带 51 + 实心环 255）
+        assert len(calls) == 2
+        assert calls[0]["fill"].a == 51
+        assert calls[1]["fill"].a == 255
 
     def test_unmounted_slider_snaps(self):
         slider = Slider()

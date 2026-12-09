@@ -408,6 +408,9 @@ class Statistic(Component):
                     "rows": 1,
                     "row_height": t.line_height_xxl,
                     "row_gap": metrics["gap"],
+                    # 标题 → 值占位的间距同样用 statistic 自己的 gap，避免沿用
+                    # Skeleton 默认 title_gap（controlHeightSM）把占位整体拉高。
+                    "title_gap": metrics["gap"],
                     "last_row_width": 0.4,
                 },
             )
@@ -420,8 +423,9 @@ class Statistic(Component):
         if isinstance(title, Component):
             self._title_widget = title
         elif title:
+            # antd：title color = colorTextDescription（= 三级文本）
             self._title_widget = Text(
-                text=str(title), font_size=metrics["title_font_size"], type="secondary"
+                text=str(title), font_size=metrics["title_font_size"], type="tertiary"
             )
         if self._title_widget is not None:
             self._managed.append(self._title_widget)

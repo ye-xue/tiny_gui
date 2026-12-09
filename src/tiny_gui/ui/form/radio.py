@@ -655,9 +655,14 @@ class Radio(FocusableMixin, Component):
             fill_color = tokens["disabled_bg"]
             inner_color = tokens["disabled_dot"]
         else:
-            # 绘制期插值：未选中 ↔ 选中边框色按 0.2s 进度过渡（antd .2s）
+            # antd：选中态是「主色实心圆 + 白色小圆点」；外框颜色 / 底色一律 0.2s 过渡
             on_color = (
                 self.effective_hover_color if self._hovered else self.effective_color
+            )
+            on_fill = (
+                tokens["checked_bg_hover"]
+                if self._hovered and self.color is None
+                else on_color
             )
             # 未选中态悬停边框：未指定 color 时用组件 token border_hover
             hover_border = (
@@ -667,15 +672,12 @@ class Radio(FocusableMixin, Component):
                 else color
             )
             off_border = hover_border if self._hovered else tokens["border"]
-            border_color = lerp_color(off_border, on_color, self._border_progress.value)
-            fill_color = tokens["bg"]
-            # 自绘圆点：默认色读组件 token（dot / dot_hover），自定义 color 走色板派生
-            if self.color is not None or (
-                isinstance(self.parent, RadioGroup) and self.parent.color is not None
-            ):
-                inner_color = on_color
-            else:
-                inner_color = tokens["dot_hover"] if self._hovered else tokens["dot"]
+            fill_progress = self._border_progress.value
+            border_color = lerp_color(off_border, on_color, fill_progress)
+            # 底色：未选中 bg_container → 选中主色（绘制期插值，不触发重排）
+            fill_color = lerp_color(tokens["bg"], on_fill, fill_progress)
+            # 自绘圆点：antd 选中圆点恒为白色（自定义 color 亦同）
+            inner_color = tokens["dot_hover"] if self._hovered else tokens["dot"]
 
         # 局部坐标：外框原点为 (0, dot_y)
         outer_rect = Rect(0, dot_y, dot, dot)
@@ -687,10 +689,11 @@ class Radio(FocusableMixin, Component):
             radius=dot / 2,
         )
 
-        # dot：scale(0→1) 0.3s ease-in-out-circ；圆形缩放 = 绘制期直径插值（绕圆心居中）
+        # dot：scale(0→1) 0.3s ease-in-out-circ；直径 = dot − (4 + line_width)×2（antd dotSize）
         dot_scale = self._dot_progress.value
         if dot_scale > 0.0:
-            inner_size = dot * 0.45 * dot_scale
+            inner_diameter = max(2.0, dot - (4.0 + float(tokens["border_width"])) * 2)
+            inner_size = inner_diameter * dot_scale
             inner_rect = Rect(cx - inner_size / 2, cy - inner_size / 2, inner_size, inner_size)
             context.draw_rectangle(
                 inner_rect,

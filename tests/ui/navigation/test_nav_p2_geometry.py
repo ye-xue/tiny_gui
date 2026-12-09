@@ -160,38 +160,41 @@ class TestStepsGeometry:
 
 
 class TestStepsStatusVisuals:
+    """antd 6.7.2 Steps 默认 `variant="filled"`（es/steps/style/status.js:190-239）：
+    三种状态都是**实心浅底 + 语义色内容**（浅底 = primaryBg / errorBg / fillTertiary），
+    不再有描边圆环，完成态也不再是「主色实心 + 白勾」。"""
+
     def test_three_statuses_use_distinct_tokens(self):
         theme = theme_manager.current_theme
         steps = _steps(current=1)
         ctx = _render(steps, 480, 140)
 
         ellipses = _ellipse_calls(ctx)
-        arcs = _arc_calls(ctx)
-
-        # finished（第 1 步）：主色实心
-        assert ellipses[0]["fill"] == theme.primary
-        # waiting（第 3 步）：中性 fill_secondary
-        assert ellipses[1]["fill"] == theme.fill_secondary
-        # active（第 2 步）：主色描边（弧线绘制、不填充）
-        assert len(arcs) == 1
-        assert arcs[0]["color"] == theme.primary
-        assert arcs[0]["rect"].width == pytest.approx(32.0)
-        # 数字：active 主色 / waiting 次级文字 / finished 改画白色对勾（无数字）
+        # 三种状态全部走实心填充（无描边弧线）
+        assert _arc_calls(ctx) == []
+        # finished（第 1 步）：colorPrimaryBg 浅底
+        assert ellipses[0]["fill"] == theme.primary_bg
+        # active（第 2 步）：同样是 colorPrimaryBg 浅底
+        assert ellipses[1]["fill"] == theme.primary_bg
+        # waiting（第 3 步）：colorFillTertiary
+        assert ellipses[2]["fill"] == theme.fill_tertiary
+        # 数字：active 主色 / waiting 次级文字 / finished 改画对勾（无数字）
         assert _text_color(ctx, "2") == theme.primary
         assert _text_color(ctx, "3") == theme.text_secondary
         assert all(call["text"] != "1" for call in ctx.calls if call["method"] == "draw_text")
+        # 完成态对勾用 colorPrimary（与浅底同色系），不再用白色
         assert any(
-            call["method"] == "draw_line" and call["color"] == theme.white for call in ctx.calls
+            call["method"] == "draw_line" and call["color"] == theme.primary for call in ctx.calls
         )
 
-    def test_finished_check_uses_white_on_primary_fill(self):
+    def test_finished_check_uses_primary_on_primary_bg_fill(self):
         theme = theme_manager.current_theme
         steps = _steps(current=1)
         ctx = _render(steps, 480, 140)
         finished_fill = _ellipse_calls(ctx)[0]["fill"]
-        checks = [call for call in ctx.calls if call["method"] == "draw_line" and call["color"] == theme.white]
-        assert finished_fill == theme.primary
-        assert len(checks) == 2  # 对勾两段
+        checks = [call for call in ctx.calls if call["method"] == "draw_line" and call["color"] == theme.primary]
+        assert finished_fill == theme.primary_bg
+        assert len(checks) >= 2  # 对勾两段（可能叠加连接线）
 
     def test_vertical_orientation_shares_status_visuals(self):
         theme = theme_manager.current_theme
@@ -202,10 +205,10 @@ class TestStepsStatusVisuals:
         )
         ctx = _render(steps, 300, 320)
         ellipses = _ellipse_calls(ctx)
-        arcs = _arc_calls(ctx)
-        assert ellipses[0]["fill"] == theme.primary
-        assert ellipses[1]["fill"] == theme.fill_secondary
-        assert len(arcs) == 1 and arcs[0]["color"] == theme.primary
+        assert _arc_calls(ctx) == []
+        assert ellipses[0]["fill"] == theme.primary_bg
+        assert ellipses[1]["fill"] == theme.primary_bg
+        assert ellipses[2]["fill"] == theme.fill_tertiary
         assert _text_color(ctx, "2") == theme.primary
         assert _text_color(ctx, "3") == theme.text_secondary
 
@@ -375,7 +378,7 @@ class TestTabsDisabledCursor:
 
 
 class TestTabsSurfaces:
-    def test_inactive_card_uses_fill_tertiary(self):
+    def test_inactive_card_uses_fill_quaternary(self):
         theme = theme_manager.current_theme
         tabs = _tabs(type="card", active_key="a")
         tabs.layout(BoxConstraints(0, 480, 0, 240))
@@ -384,7 +387,8 @@ class TestTabsSurfaces:
         ctx = HeadlessGraphicsContext()
         inactive.render(ctx)
         fills = _rect_fills(ctx)
-        assert theme.fill_tertiary in fills
+        # antd：cardBg = colorFillAlter（= fill_quaternary 2%）
+        assert theme.fill_quaternary in fills
         assert theme.fill_secondary not in fills
 
         active = tabs._tab_titles[0]

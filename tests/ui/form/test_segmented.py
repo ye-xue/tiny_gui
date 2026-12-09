@@ -244,10 +244,14 @@ class TestSegmentedAnimation:
         seg = Segmented(options=["a", "b"], value="a")
         seg.parent = root
         seg.layout(BoxConstraints(0, 300, 0, 300))
+        seg.request_repaint = MagicMock()
         seg.value = "b"
         seg.on_unmount()
         assert seg._slide_x is None
-        root.animation_manager.unregister.assert_called_with(seg._ctrl)
+        # 滑块与文字色过渡两条 controller 都必须注销（卸载后不得残留动画帧）
+        unregistered = [call.args[0] for call in root.animation_manager.unregister.call_args_list]
+        assert seg._ctrl in unregistered
+        assert seg._text_ctrl in unregistered
 
 
 class TestSegmentedTheme:
@@ -284,5 +288,76 @@ class TestSegmentedAntdRadius:
             seg.render(ctx)
             rects = [call for call in ctx.calls if call["method"] == "draw_rectangle"]
             assert rects[0]["radius"] == track_expected
-            thumb_rects = [call for call in rects if call.get("fill") == t.bg_container]
+            thumb_rects = [call for call in rects if call.get("fill") == t.bg_elevated]
             assert thumb_rects and thumb_rects[-1]["radius"] == item_expected
+
+
+class TestSegmentedAntdSurfaces:
+    """antd 6.7.2 Segmented：trackBg=colorBgLayout，itemSelectedBg=colorBgElevated。"""
+
+    def _fills(self, seg):
+        seg.layout(BoxConstraints(0, 300, 0, 40))
+        ctx = HeadlessGraphicsContext()
+        seg.render(ctx)
+        return [call["fill"] for call in ctx.calls if call["method"] == "draw_rectangle"]
+
+    def test_track_uses_bg_layout(self):
+        t = theme_manager.current_theme
+        fills = self._fills(Segmented(options=["a", "b"], value="a"))
+        assert fills[0] == t.bg_layout
+
+    def test_selected_thumb_uses_bg_elevated(self):
+        t = theme_manager.current_theme
+        fills = self._fills(Segmented(options=["a", "b"], value="a"))
+        assert t.bg_elevated in fills
+
+    def test_hover_bg_uses_fill_secondary(self):
+        t = theme_manager.current_theme
+        seg = Segmented(options=["a", "b"], value="a")
+        seg.layout(BoxConstraints(0, 300, 0, 40))
+        seg._hover_index = 1
+        ctx = HeadlessGraphicsContext()
+        seg.render(ctx)
+        fills = [call["fill"] for call in ctx.calls if call["method"] == "draw_rectangle"]
+        assert t.fill_secondary in fills
+
+
+class TestSegmentedLabelColorTransition:
+    """antd：未选中项 hover 文字色过渡（`transition: color .2s`）。"""
+
+    def test_hover_changes_target_color(self):
+        t = theme_manager.current_theme
+        seg = Segmented(options=["a", "b"], value="a")
+        seg.parent = _MockRoot()
+        seg.layout(BoxConstraints(0, 300, 0, 40))
+        assert seg._items[1]["text_target"] == t.text_secondary
+
+        seg._hover_index = 1
+        seg._apply_colors()
+        # antd itemHoverColor = colorText
+        assert seg._items[1]["text_target"] == t.text
+
+    def test_motion_off_snaps(self, monkeypatch):
+        t = theme_manager.current_theme
+        monkeypatch.setattr("tiny_gui.ui.form.segmented.motion_duration", lambda spec: 0.0)
+        seg = Segmented(options=["a", "b"], value="a")
+        seg.parent = _MockRoot()
+        seg.layout(BoxConstraints(0, 300, 0, 40))
+        seg._hover_index = 1
+        seg._apply_colors()
+        # 动效关闭：直接落位，不留插值中间态
+        assert seg._items[1]["label"].color == t.text
+        assert seg._items[1]["text_current"] == t.text
+
+    def test_animation_frames_never_request_layout(self, monkeypatch):
+        seg = Segmented(options=["a", "b"], value="a")
+        seg.parent = _MockRoot()
+        seg.layout(BoxConstraints(0, 300, 0, 40))
+        seg.request_repaint = MagicMock()
+        seg.request_layout = MagicMock()
+        seg._hover_index = 1
+        seg._apply_colors()
+        assert seg._text_ctrl.is_animation_active()
+        seg._text_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.05))
+        assert seg.request_repaint.called
+        assert not seg.request_layout.called

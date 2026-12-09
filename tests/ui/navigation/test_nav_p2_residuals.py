@@ -172,14 +172,14 @@ class TestPaginationDisabledColors:
 
 
 class TestPaginationSmallFont:
-    """F-NAV-23：small 档字号已提升到 font_size_sm（antd 最小正文 12）。"""
+    """F-NAV-23 / antd：small 档字号 font_size_sm(12)，默认档 font_size_base(14)。"""
 
     def test_small_tier_font_uses_sm_token(self):
         theme = theme_manager.current_theme
         small = Pagination(total=100, size="small")
         medium = Pagination(total=100)
         assert small.effective_font_size == theme.font_size_sm
-        assert medium.effective_font_size == theme.font_size_sm
+        assert medium.effective_font_size == theme.font_size_base
         # 旧实现退回 font_size_xs（10px）造成低于 antd 最小正文；回归护栏见下方不等式
         assert small.effective_font_size > theme.font_size_xs
 

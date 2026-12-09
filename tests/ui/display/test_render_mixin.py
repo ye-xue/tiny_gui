@@ -539,11 +539,12 @@ class TestRenderRowBackgroundStatePrecedence:
         t._hovered_row = 0
         assert self._bg_color(t, 0) == theme_manager.current_theme.primary_bg
 
-    def test_hover_uses_fill_tertiary(self):
+    def test_hover_uses_fill_quaternary(self):
+        # antd：rowHoverBg = colorFillAlterSolid（2%）
         t = _make_table()
         t.stripe = True
         t._hovered_row = 1
-        assert self._bg_color(t, 1) == theme_manager.current_theme.fill_tertiary
+        assert self._bg_color(t, 1) == theme_manager.current_theme.fill_quaternary
 
     def test_stripe_uses_weaker_fill_than_hover(self):
         t = _make_table()

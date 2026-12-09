@@ -19,7 +19,7 @@ from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.text import Text
 from ..enums import ComponentSize
-from ..motion import motion_duration, should_animate
+from ..motion import lerp_color, motion_duration, should_animate
 
 
 class SegmentedOption:
@@ -149,10 +149,22 @@ class Segmented(FocusableMixin, Component):
         self._curved = CurvedAnimation(self._ctrl, Curves.ease_out)
         self._ctrl.add_listener(self._on_anim_frame)
 
+        # 标签文字色过渡（antd `transition: color .2s`）：按项记录起止色，
+        # 由同一 controller 逐帧插值；动画帧只 request_repaint()（AGENTS §8.7）。
+        self._text_ctrl = AnimationController(duration=0.0)
+        self._text_curved = CurvedAnimation(self._text_ctrl, Curves.ease_in_out)
+        self._text_ctrl.add_listener(self._on_text_frame)
+        self._text_from: List[Any] = []
+        self._text_to: List[Any] = []
+
+        # 初始化阶段不做颜色过渡（无动画，直接落位目标色）
+        self._initializing = True
         self.size = self.convert_enum(size, ComponentSize)
         self.block = block
         self.options = list(options)
         self.value = value
+        self._initializing = False
+        self._snap_text_colors()
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -245,13 +257,28 @@ class Segmented(FocusableMixin, Component):
                 if widget is not None:
                     self.add_child(widget)
             self._items.append(
-                {"option": option, "label": label_widget, "icon": icon_widget}
+                {
+                    "option": option,
+                    "label": label_widget,
+                    "icon": icon_widget,
+                    # 目标文字色与当前绘制色（antd `transition: color .2s` 的起点）
+                    "text_target": t.text_secondary,
+                    "text_current": t.text_secondary,
+                }
             )
 
-    def _apply_colors(self) -> None:
+    def _apply_colors(self, *, animate: bool = True) -> None:
+        """解析每项的**目标**文字色（antd：itemColor / itemHoverColor / itemSelectedColor）。
+
+        目标色变化时按 antd ``transition: color .2s`` 从当前绘制色交叉淡入；动效关闭 /
+        未挂载时直接落位。``render()`` 只读快照（绘制期属性，AGENTS §8.7）。
+        """
         t = theme_manager.current_theme
+        # 颜色经组件 token 出口解析，实例 / 主题覆盖生效（禁止在组件内拼主题属性名）
+        tokens = resolve_component_tokens("Segmented", self._size)
         font_size = control_metrics(self._size, component="Segmented")["font_size"]
         selected_index = self._index_of(self._value)
+        changed = False
         for index, entry in enumerate(self._items):
             option: SegmentedOption = entry["option"]
             label = entry["label"]
@@ -259,15 +286,86 @@ class Segmented(FocusableMixin, Component):
                 continue
             label.font_size = font_size
             if option.disabled:
-                label.color = t.text_disabled
+                target = t.text_disabled
             elif self.disabled:
                 # 组件级禁用：整体降可辨性，但选中项保留更强的文字色 + thumb 背景，
                 # 选中语义仍可辨（AGENTS §6：disabled 不覆盖语义色）
-                label.color = t.text_tertiary if index == selected_index else t.text_disabled
+                target = t.text_tertiary if index == selected_index else t.text_disabled
             elif index == selected_index:
-                label.color = t.text
+                target = tokens["item_selected_text"]
+            elif index == self._hover_index:
+                # antd：未选中项 hover / active 用 itemHoverColor = colorText
+                target = tokens["item_hover_text"]
             else:
-                label.color = t.text_secondary
+                target = tokens["item_text"]
+            if entry["text_target"] != target:
+                entry["text_target"] = target
+                changed = True
+
+        if changed:
+            if animate and not self._initializing:
+                self._start_text_animation()
+            else:
+                self._snap_text_colors()
+
+    # ── 文字色过渡 ──
+
+    def _snap_text_colors(self) -> None:
+        """直接落位目标色（初始化 / 主题切换 / 动效关闭路径）。"""
+        self._stop_text_animation()
+        for entry in self._items:
+            entry["text_current"] = entry["text_target"]
+            label = entry["label"]
+            if isinstance(label, Text):
+                label.color = entry["text_target"]
+
+    def _write_text_colors(self) -> None:
+        """把当前插值色写回 Text 子组件（只在动画帧 / 状态变化时调用，不在 render 内写属性）。"""
+        for entry in self._items:
+            label = entry["label"]
+            if isinstance(label, Text):
+                label.color = entry["text_current"]
+
+    def _start_text_animation(self) -> None:
+        """从各项目前色插值到目标色（可中断续播；动效关闭直接落位）。"""
+        duration = motion_duration("base")
+        if duration <= 0.0 or not should_animate():
+            self._snap_text_colors()
+            return
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is None:
+            self._snap_text_colors()
+            return
+        self._text_from = [entry["text_current"] for entry in self._items]
+        self._text_to = [entry["text_target"] for entry in self._items]
+        self._text_ctrl.duration = duration
+        self._text_ctrl.reset()
+        self._text_ctrl.forward()
+        am.register(self._text_ctrl)
+
+    def _on_text_frame(self) -> None:
+        if self._text_ctrl.is_animation_active():
+            progress = self._text_curved.value
+            for index, entry in enumerate(self._items):
+                if index < len(self._text_from) and index < len(self._text_to):
+                    entry["text_current"] = lerp_color(
+                        self._text_from[index], self._text_to[index], progress
+                    )
+        else:
+            for entry in self._items:
+                entry["text_current"] = entry["text_target"]
+        self._write_text_colors()
+        self.request_repaint()
+
+    def _stop_text_animation(self) -> None:
+        if not self._text_ctrl.is_animation_active():
+            return
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        self._text_ctrl.stop()
+        if am is not None:
+            am.unregister(self._text_ctrl)
 
     def _index_of(self, value: Optional[Any]) -> int:
         for index, option in enumerate(self._options):
@@ -278,7 +376,8 @@ class Segmented(FocusableMixin, Component):
     # ==================== 主题 ====================
 
     def _on_theme_changed(self, theme_name: str):
-        self._apply_colors()
+        # 跨主题不做颜色过渡（否则首帧仍是旧主题色），直接落位新目标
+        self._apply_colors(animate=False)
         self.request_layout()
         self.request_repaint()
 
@@ -288,6 +387,7 @@ class Segmented(FocusableMixin, Component):
 
     def on_unmount(self):
         self._stop_thumb_animation()
+        self._stop_text_animation()
         theme_manager.remove_listener(self._on_theme_changed)
         super().on_unmount()
 
@@ -513,6 +613,8 @@ class Segmented(FocusableMixin, Component):
         index = self._index_at(event.local_x, event.local_y)
         if index != self._hover_index:
             self._hover_index = index
+            # antd：未选中项 hover 文字色过渡（.2s）
+            self._apply_colors()
             self.request_repaint()
         if index >= 0 and self._items[index]["option"].disabled:
             self.set_cursor(CursorType.NO)
@@ -522,6 +624,7 @@ class Segmented(FocusableMixin, Component):
     def _handle_mouse_leave(self, event):
         if self._hover_index != -1:
             self._hover_index = -1
+            self._apply_colors()
             self.request_repaint()
         self.set_cursor(CursorType.ARROW)
 
