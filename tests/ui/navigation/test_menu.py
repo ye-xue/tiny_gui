@@ -2079,7 +2079,7 @@ class TestMenuCallbacksAndIndent:
         custom_runner = headless_runner(custom_win)
         custom_x = child_label_x(custom_menu, custom_runner)
 
-        assert custom_x - default_x == 40 - menu_metrics()["indent"]
+        assert custom_x - default_x == 40
 
 
 class TestMenuVerticalMode:

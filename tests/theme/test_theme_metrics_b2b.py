@@ -191,7 +191,7 @@ class TestMetricsDefaults:
             "icon_gap": 6,
             "shortcut_gap": 16,
             "hover_inset": 4,
-            "indent": 20,
+            "indent": 0,
             "base_indent": 20,
             "bar_item_min_width": 40,
             "popup_min_width": 160,
@@ -501,8 +501,8 @@ class TestMenuMetrics:
             open_keys=["p"],
         )
         context = _render(menu, 300, 300)
-        # 子项：depth(1)*indent(20) + base_indent(20) + font_size+8（无图标子项偏移）
-        assert _text_rect(context, "Child").x == pytest.approx(20 + 20 + 14 + 8)
+        # 子项：antd v6 inline 无层级 indent，base_indent(20) + font_size+8
+        assert _text_rect(context, "Child").x == pytest.approx(20 + 14 + 8)
 
         bar = Menu(items=[MenuItem("a", "A", icon="*")], mode="horizontal")
         context = _render(bar, 300, 300)

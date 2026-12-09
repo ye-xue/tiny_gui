@@ -167,7 +167,7 @@ class TestCompactMetrics:
     def test_menu_context_tree(self, compact_theme):
         theme_manager.set_theme(compact_theme.name)
         assert menu_metrics()["item_height"] == 32
-        assert menu_metrics()["indent"] == 20
+        assert menu_metrics()["indent"] == 0
         assert tree_metrics()["indent"] == 20
 
     def test_tooltip_popover_alert(self, compact_theme):
@@ -183,7 +183,10 @@ class TestCompactMetrics:
         # antd：Tooltip 字号继承 fontSize（font_size_base），紧凑档随 12
         assert tooltip["font_size"] == theme_manager.current_theme.font_size_base
         assert popconfirm_metrics()["padding_v"] == 10
-        assert alert_metrics() == {"padding_v": 4, "padding_h": 8}
+        alert = alert_metrics()
+        assert (alert["padding_v"], alert["padding_h"]) == (4, 8)
+        assert (alert["padding_v_with_desc"], alert["padding_h_with_desc"]) == (20, 24)
+        assert (alert["icon_size"], alert["icon_size_with_desc"]) == (12, 22)
 
     def test_new_component_metrics(self, compact_theme):
         theme_manager.set_theme(compact_theme.name)

@@ -22,7 +22,15 @@ from .._metrics import menu_metrics, resolve_component_tokens
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode, MenuTriggerAction
-from ..motion import motion_curve, motion_duration, should_animate
+from ..motion import (
+    MotionValue,
+    dispose_motion_values,
+    lerp_color,
+    motion_curve,
+    motion_duration,
+    revive_motion_values,
+    should_animate,
+)
 from ..overlay.placement import OverlayPlacement, OverlaySide
 from ._menu_items import POPUP_GAP as _POPUP_GAP
 from ._menu_items import WINDOW_MARGIN as _WINDOW_MARGIN
@@ -445,6 +453,11 @@ class Menu(FocusableMixin, Component):
 
         # 纯内部状态（无 property）
         self._hovered_key = None
+        # hover 背景色 0.3s 过渡（antd motionDurationSlow + motionEaseInOut）
+        self._hover_motion = MotionValue(
+            self, initial=0.0, duration="slow", curve="default"
+        )
+        self._motion_values = [self._hover_motion]
         # 键盘焦点菜单项 key（roving focus；首次聚焦时对齐选中 / 首个可用项）
         self._focus_key = None
         self._on_select = on_select
@@ -751,6 +764,17 @@ class Menu(FocusableMixin, Component):
     #   动画结束（settle）时一次性 request_layout 收缩到最终高度。
     # 箭头按同一进度绘制期 rotate，同样不参与动画帧布局。
 
+    def _set_hovered_key(self, key: Optional[str]) -> None:
+        """更新 hover 项并驱动背景色 0.3s 过渡（antd motionDurationSlow）。"""
+        if self._hovered_key == key:
+            return
+        old = self._hovered_key
+        self._hovered_key = key
+        if old is not None or key is not None:
+            # 切换到新项时从 0 重新淡入；移出时回落 0。
+            self._hover_motion.snap_to(0.0)
+            self._hover_motion.set_target(1.0 if key is not None else 0.0)
+
     def _animation_manager(self):
         root = self.get_root_window()
         return getattr(root, "animation_manager", None) if root is not None else None
@@ -1023,7 +1047,7 @@ class Menu(FocusableMixin, Component):
             return
         if self.disabled:
             if self._hovered_key is not None:
-                self._hovered_key = None
+                self._set_hovered_key(None)
                 self.set_cursor(CursorType.ARROW)
                 self.request_repaint()
             return
@@ -1035,7 +1059,7 @@ class Menu(FocusableMixin, Component):
             item = self._bar_item_at_local(event.local_x)
             found = item.key if item is not None and not item.disabled else None
             if found != self._hovered_key:
-                self._hovered_key = found
+                self._set_hovered_key(found)
                 self.set_cursor(CursorType.HAND if found else CursorType.ARROW)
                 self.request_repaint()
             self._sync_popup_on_hover(item)
@@ -1047,7 +1071,7 @@ class Menu(FocusableMixin, Component):
             found = item.key
 
         if found != self._hovered_key:
-            self._hovered_key = found
+            self._set_hovered_key(found)
             self.set_cursor(CursorType.HAND if found else CursorType.ARROW)
             self.request_repaint()
 
@@ -1075,7 +1099,7 @@ class Menu(FocusableMixin, Component):
                     # 切换父项：关闭旧面板（触发 close 回调）后打开新面板
                     self._close_popup()
                     self._schedule_popup_open(item)
-                    self._hovered_key = item.key
+                    self._set_hovered_key(item.key)
                     self.request_repaint()
                 self.set_cursor(CursorType.HAND)
                 return
@@ -1123,7 +1147,7 @@ class Menu(FocusableMixin, Component):
     def _handle_mouse_leave(self, event):
         self._cancel_pending_open()
         if self._hovered_key is not None:
-            self._hovered_key = None
+            self._set_hovered_key(None)
             self.set_cursor(CursorType.ARROW)
             self.request_repaint()
         if not self._popup_open or not self._uses_popup_submenus():
@@ -1224,6 +1248,7 @@ class Menu(FocusableMixin, Component):
 
     def on_mount(self):
         super().on_mount()
+        revive_motion_values(self)
         # 弹出期间滚轮任意位置都应收起面板（旧全屏浮层行为）；捕获阶段拦截，
         # 避免滚轮先滚动下层内容。键盘导航同样走宿主捕获阶段（不依赖焦点）。
         target = self._global_wheel_target()
@@ -1281,6 +1306,7 @@ class Menu(FocusableMixin, Component):
         self._cancel_pending_open()
         self._cancel_inline_motions()
         self._close_popup(animate=False)
+        dispose_motion_values(self)
         target = self._global_wheel_target()
         if target is not None:
             target.off(EventType.MOUSE_WHEEL, self._handle_global_wheel, capture=True)
@@ -1596,7 +1622,7 @@ class Menu(FocusableMixin, Component):
         self._popup_open = False
         if controller is not None:
             controller.close_all(animate=animate)
-        self._hovered_key = None
+        self._set_hovered_key(None)
         changed = False
         for key in old_keys:
             if key in self._open_keys:
@@ -1694,7 +1720,7 @@ class Menu(FocusableMixin, Component):
         controller.cancel_auto_close()
         key = item.key if item is not None else None
         if key != self._hovered_key:
-            self._hovered_key = key
+            self._set_hovered_key(key)
             self.request_repaint()
         if self._trigger_submenu_action != MenuTriggerAction.HOVER:
             # click 触发：面板内悬停不打开级联子菜单（点击标题才打开）
@@ -1738,7 +1764,7 @@ class Menu(FocusableMixin, Component):
                     root_panel = controller.root_panel if controller is not None else None
                     if root_panel is None or root_panel.parent_item is not bar_item:
                         self._open_popup(bar_item)
-                        self._hovered_key = bar_item.key
+                        self._set_hovered_key(bar_item.key)
                         self.request_repaint()
                 else:
                     self._select_leaf(bar_item.key)
@@ -1886,7 +1912,14 @@ class Menu(FocusableMixin, Component):
                     item_h - hover_inset,
                 )
                 hover_fill = tokens["item_danger_hover_bg"] if danger else hover_bg
-                context.draw_rectangle(hover_rect, fill_color=hover_fill, radius=item_radius)
+                hover_progress = 1.0 if is_open else max(
+                    0.0, min(1.0, self._hover_motion.value)
+                )
+                context.draw_rectangle(
+                    hover_rect,
+                    fill_color=lerp_color(bg_color, hover_fill, hover_progress),
+                    radius=item_radius,
+                )
 
             # 激活项（自身或子孙被选中）：文字 primary + 底部 2px 指示条（antd 水平菜单语义）
             if self.disabled or item.disabled:
@@ -1899,7 +1932,14 @@ class Menu(FocusableMixin, Component):
                 color_obj = tokens["item_color"]
 
             if is_active and not item.disabled and not self.disabled:
-                indicator_rect = Rect(bx, item_h - indicator_height, bw, indicator_height)
+                # antd 水平指示条 inset = itemPaddingInline（不占满整项）
+                indicator_inset = menu_metrics()["item_pad_x"]
+                indicator_rect = Rect(
+                    bx + indicator_inset,
+                    item_h - indicator_height,
+                    max(0.0, bw - indicator_inset * 2),
+                    indicator_height,
+                )
                 context.draw_rectangle(indicator_rect, fill_color=primary_color)
 
             content_x = bx + menu_metrics()["item_pad_x"]
@@ -2050,7 +2090,14 @@ class Menu(FocusableMixin, Component):
                         hover_inset, iy + 2, self.width - 2 * hover_inset, item_h - 4
                     )
                     hover_fill = tokens["item_danger_hover_bg"] if danger else hover_bg
-                    context.draw_rectangle(hover_rect, fill_color=hover_fill, radius=item_radius)
+                    hover_progress = 1.0 if is_open else max(
+                        0.0, min(1.0, self._hover_motion.value)
+                    )
+                    context.draw_rectangle(
+                        hover_rect,
+                        fill_color=lerp_color(bg_color, hover_fill, hover_progress),
+                        radius=item_radius,
+                    )
 
                 # disabled：text_disabled；danger：error
                 if self.disabled or item.disabled:
