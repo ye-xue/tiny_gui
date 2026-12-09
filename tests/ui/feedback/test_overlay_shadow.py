@@ -319,7 +319,8 @@ class TestDrawerShadow:
 
             surfaces = _surface_rects(ctx.calls, theme, panel_w, panel_h)
             assert surfaces, "Drawer 面板应以 bg_elevated 绘制"
-            assert surfaces[0]["radius"] == theme.border_radius_lg
+            # antd Drawer `-section` 无圆角
+            assert surfaces[0]["radius"] == 0
             assert surfaces[0]["border"] is None
 
             layers = _shadow_rects(ctx.calls, "secondary")
@@ -328,21 +329,25 @@ class TestDrawerShadow:
     def test_paint_bounds_cover_panel_shadow(self, headless_runner):
         with _restore_theme():
             _win, _runner, drawer = _mount_drawer(headless_runner)
+            theme = theme_manager.current_theme
+            offset = float(theme.shadow_secondary_offset_y)
             panel_x, panel_y, panel_w, panel_h = drawer._panel_bounds_local()
-            sx, sy, sw, sh = shadow_group_bounds(panel_w, panel_h)
+            sx, sy, sw, sh = shadow_group_bounds(
+                panel_w, panel_h, offset_x=-offset, offset_y=0.0
+            )
             left, top, width, height = drawer.paint_bounds()
             assert left <= panel_x + sx + 1e-6
             assert top <= panel_y + sy + 1e-6
             assert left + width >= panel_x + sx + sw - 1e-6
             assert top + height >= panel_y + sy + sh - 1e-6
 
-    def test_radius_follows_seed_tokens(self, headless_runner):
+    def test_radius_does_not_follow_seed_tokens(self, headless_runner):
         with _restore_theme():
             theme = _use_theme("_p1a_drawer_radius", border_radius=14)
             _win, runner, drawer = _mount_drawer(headless_runner)
             ctx = runner.pump_frame()
             surfaces = _surface_rects(ctx.calls, theme, drawer._panel_width, drawer._panel_height)
-            assert surfaces and surfaces[0]["radius"] == 16
+            assert surfaces and surfaces[0]["radius"] == 0
 
 
 # ==================== 锚定气泡（Popover / Popconfirm / Tooltip） ====================

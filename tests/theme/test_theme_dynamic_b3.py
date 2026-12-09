@@ -387,7 +387,7 @@ class TestPopconfirmIconTheme:
             theme_manager.set_theme(name)
             runner.pump_frame()
             assert icon.color == popconfirm._icon_color()
-            assert icon.color == theme_manager.current_theme.primary
+            assert icon.color == theme_manager.current_theme.warning
             assert icon.color != light_icon_color
         finally:
             runner.teardown()

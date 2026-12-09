@@ -221,7 +221,8 @@ def test_picker_size_override(make_theme):
 
 def test_alert_padding_override(make_theme):
     make_theme({"Alert": {"padding_v": 4, "padding_h": 6}})
-    assert alert_metrics() == {"padding_v": 4, "padding_h": 6}
+    metrics = alert_metrics()
+    assert (metrics["padding_v"], metrics["padding_h"]) == (4, 6)
 
     alert = Alert(title="t")
     assert alert._root.padding == (6, 4, 6, 4)

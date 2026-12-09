@@ -712,11 +712,11 @@ class TestOverlayProxyDirtyBounds:
         bubble = popover._overlay
         assert bubble is not None
         layer = _token_of(win, bubble)
-        old_height = bubble.height
-        assert old_height > 0
+        old_width = bubble.width
+        assert old_width > 0
 
         renderer.dirty_marks.clear()
-        # 换行后气泡变高：visible 期间的内容更新只影响气泡，必须标脏浮层而非 base 组
+        # max-content：内容变长时气泡先横向增长（超过窗口宽度才换行）
         popover.content = "更新后的内容明显更长，需要换行展示更多文字信息"
 
         marks = [(token, rect) for _hwnd, token, rect in renderer.dirty_marks]
@@ -726,7 +726,7 @@ class TestOverlayProxyDirtyBounds:
             "气泡内容更新不应标脏宿主所在的 base 组"
         )
         runner.pump_frame()
-        assert bubble.height > old_height
+        assert bubble.width > old_width
         assert layer in renderer.frames[-1]
 
 

@@ -120,9 +120,9 @@ class TestMessageServiceStackMode:
         # 队列 / 上限语义未变：三条都在 active_messages，视图条目都在
         assert len(win.message.active_messages) == 3
         assert len(view.items) == 3
-        # 首条完整、非首条折叠
+        # 首条完整、非首条单层扁平占位（不缩放）
         assert view.items[-1].motion.value.scale == 1.0
-        assert view.items[-2].motion.value.scale == pytest.approx(0.95)
+        assert view.items[-2].motion.value.scale == pytest.approx(1.0)
         assert view.items[-2].motion.value.clip == pytest.approx(0.5)
 
         win.message.destroy()

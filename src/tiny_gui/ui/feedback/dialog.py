@@ -765,11 +765,11 @@ class Modal(_AnimatedOverlayBase):
         if box is not None:
             tokens = resolve_component_tokens("Modal")
             if self._close_pressed:
-                box.color = tokens["close_bg_active"]
+                setattr(box, "color", tokens["close_bg_active"])
             elif self._close_hovered:
-                box.color = tokens["close_bg"]
+                setattr(box, "color", tokens["close_bg"])
             else:
-                box.color = None
+                setattr(box, "color", None)
 
     def _handle_close_mouse_enter(self, event=None):
         if self.disabled:

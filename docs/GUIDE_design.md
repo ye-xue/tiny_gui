@@ -1078,6 +1078,36 @@ antd 的四个价值观不是口号，可以直接转成所有组件的评审问
 > 未改变组件公开 API。Switch 按下拉伸（`switchHandleActiveInset: -30%`）与 Drawer
 > 面板 opacity 0.7→1 在此前批次已落地。
 
+**第六批（P1 结构性对齐；2026-12-10）**
+
+| 组件 | 修正项 | 旧 → 新（antd 来源） |
+|:---|:---|:---|
+| Drawer | 面板主干 | header 48→**56**；close 16→**24 盒** + gap 8 + hover 圆底；body 四边 **24**；footer **8/16**；面板圆角 **0**、阴影按 placement 定向；关闭色 `text_placeholder`→**`text_tertiary`**；动画曲线→**CSS ease** |
+| Modal | 头部 / 关闭 / 间距 | `title_icon_gap` 8→**12**；状态图标 18→**22**（fontHeight）；`content_gap` 仅在有 footer 时追加；关闭 **16 glyph + 32 盒** + hover 圆底；保留居中定位（antd 默认 top 100） |
+| Popover / Popconfirm | 表面 / 宽度 / 图标 | Popover padding_h 16→**12**、标题 16→**14**、去掉默认分隔线、宽度 200→**内容驱动 max-content**；Popconfirm 图标恒 **`colorWarning`**、16→**14**，有描述时标题 **600** |
+| Message / Notification | 宽度 / 堆叠 / 关闭 | Message 最大宽 600→**无上限**，stack 改**单层扁平占位**；Notification close inset 16→**24**、`text_placeholder`→**`text_tertiary`**、补 hover 圆底 |
+| Skeleton | 占位色 / 扫光 / 间距 | 基色 `fill`→**`fill_secondary`**；扫光向 **`fill` 加深**、曲线→**ease**；头像 **40**、行距 **16**；新增有头像 title gap **28** |
+| Alert | 有描述形态 / 离场 | 有描述 padding **20/24**、图标 **24**、标题 **16**；离场 **0.3s** + opacity/高度裁剪同步 |
+| Result | 图标 / 间距 / 内容区 | 图标 64→**72**；图标→标题 **24**、标题→副标题 **8**；副标题→**`text_tertiary`**；children 容器 **`fill_quaternary` + 24/40 + marginTop 24** |
+| Cascader / TreeSelect | 面板 | Cascader 列宽 **111**、触发器 **184**、面板高 **180**、行内边距 **12**、行距 **8**、选项圆角 **4**、选中 **600**、展开图标 `text_tertiary`；TreeSelect padding 拆为 **垂直 8 / 水平 4** |
+| Picker | 触发器 / 面板 / RangePicker | Picker 圆角按档 **4/6/8**、large padding **15**；RangePicker 聚焦 **2px primary 下划条**（0.3s ease-out）；日期面板 **288** / 水平 padding **18** |
+| Menu | 缩进 / 指示条 / 过渡 | inline indent 20→**0**；水平指示条左右内缩 **16**；hover 背景 **0.3s** 过渡 |
+
+> 已知偏差：Picker 日历格子 `background-color 0.2s` 过渡尚未实现（需逐格颜色动画）；
+> Modal 仍居中而非 antd 默认 top 100px。两项留待独立批次评估。
+
+**第七批（P2 低风险项；2026-12-10）**
+
+| 组件 | 修正项 | 旧 → 新（antd 来源） |
+|:---|:---|:---|
+| Collapse | 展开动效 | 高度裁剪之外叠加 **opacity = 展开进度**，与 `collapse` motion 同步 |
+| Carousel | 指示条 / 箭头 | 圆点 10/6 → **条形 16×3 / 激活 24×3**，gap 4、offset 12、alpha 0.2/0.75，激活宽度 0.3s；箭头 24→**16**、opacity 0.63→**0.4**（hover 0.3s） |
+| Tree | 容器 / 复选框间距 | 容器补 **`bg_container` + radius 6**；`checkbox_gap` 20→**4**（(24−16)/2） |
+
+> 仍未执行（高风险 / 需先决策）：Progress 不确定态整宽擦除、Table 行密度（需先拆
+> ListView 行高 schema）、Text 二级语义色（antd `colorTextDescription` = tertiary 45%，
+> 与 §2.2 文档「二级 65%」冲突）。
+
 ---
 
 ## 8. 验收与回归

@@ -81,8 +81,8 @@ class TestModalDeclaredInPage:
         box = dialog._modal_container.get_absolute_position()
         runner.dispatch_mouse(
             EventType.MOUSE_DOWN,
-            int(box[0] + dialog._modal_container.width / 2),
-            int(box[1] + dialog._modal_container.height / 2),
+            int(box[0] + 4),
+            int(box[1] + 4),
         )
 
         assert [name for name, _x, _y in events] == ["page"]
@@ -110,8 +110,8 @@ class TestModalDeclaredInPage:
         box = dialog._modal_container.get_absolute_position()
         runner.dispatch_mouse(
             EventType.MOUSE_DOWN,
-            int(box[0] + dialog._modal_container.width / 2),
-            int(box[1] + dialog._modal_container.height / 2),
+            int(box[0] + 4),
+            int(box[1] + 4),
         )
 
         assert outer_calls == ["page"]

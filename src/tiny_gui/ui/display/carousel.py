@@ -714,10 +714,12 @@ class Carousel(FocusableMixin, Component):
         base_alpha = 102  # 0.4 × 255
         left_progress = max(0.0, min(1.0, self._arrow_left_motion.value))
         right_progress = max(0.0, min(1.0, self._arrow_right_motion.value))
-        self._arrow_left.color = tokens["arrow"].with_alpha(
+        left_base = tokens["arrow_active"] if left_active else tokens["arrow"]
+        right_base = tokens["arrow_active"] if right_active else tokens["arrow"]
+        self._arrow_left.color = left_base.with_alpha(
             int(base_alpha + (255 - base_alpha) * left_progress)
         )
-        self._arrow_right.color = tokens["arrow"].with_alpha(
+        self._arrow_right.color = right_base.with_alpha(
             int(base_alpha + (255 - base_alpha) * right_progress)
         )
         self._arrow_left.paint(context)

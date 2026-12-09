@@ -212,7 +212,7 @@ def _drawer_close_point(drawer):
     visual_x, visual_y, visual_size = drawer._close_button_rect()
     abs_x, abs_y = drawer.get_absolute_position()
     return (
-        int(abs_x + visual_x - 3),
+        int(abs_x + visual_x + visual_size / 2),
         int(abs_y + visual_y + visual_size / 2),
     )
 
