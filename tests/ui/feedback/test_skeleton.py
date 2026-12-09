@@ -85,6 +85,16 @@ class TestSkeletonDefaults:
         # 文字块从头像右侧开始
         assert sk._blocks[1][0] == pytest.approx(avatar_size + 16)
 
+    def test_title_paragraph_gap_with_avatar(self):
+        """antd 有头像时 title→paragraph = paragraphMarginTop(28)。"""
+        sk = Skeleton(avatar=True, title=True)
+        sk.layout(BoxConstraints(0, 500, 0, 500))
+        metrics = skeleton_metrics()
+        title, first_row = sk._blocks[1], sk._blocks[2]
+        title_bottom = title[1] + title[3]
+        assert first_row[1] - title_bottom == pytest.approx(metrics["avatar_title_gap"])
+        assert metrics["avatar_title_gap"] == 28
+
     def test_nothing_enabled(self):
         sk = Skeleton(title=False, paragraph=False)
         w, h = sk.layout(BoxConstraints(0, 500, 0, 500))

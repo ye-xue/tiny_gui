@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from tests.ui._layered import BASE_LAYER, make_layered_window
-from tiny_gui.core.animation import AnimationFrame
+from tiny_gui.core.animation import AnimationFrame, Curves
 from tiny_gui.platform.headless import HeadlessGraphicsContext
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
@@ -82,7 +82,9 @@ class TestSkeletonScanRendering:
         assert len(gradients) == 1
         assert [c["method"] for c in ctx.calls].count("clip_path") >= 1
         assert ctx.method_count("save_clip") == ctx.method_count("restore_clip")
-        # 高亮带颜色来自主题派生（基色向白混合），不是硬编码十六进制
+        # antd Skeleton 动画 timing-function = ease
+        assert sk._scan_curve._curve is Curves.ease
+        # 高亮带颜色来自主题派生（基色向 fill 加深），不是硬编码十六进制
         colors = gradients[0]["colors"]
         assert len(colors) == 3
         assert colors[0].a == 0 and colors[2].a == 0 and colors[1].a > 0
@@ -107,7 +109,7 @@ class TestSkeletonScanRendering:
         assert _gradients(ctx) == []
         rects = [c for c in ctx.calls if c["method"] == "draw_rectangle"]
         assert len(rects) == 1
-        assert rects[0]["fill"] == theme_manager.current_theme.fill
+        assert rects[0]["fill"] == theme_manager.current_theme.fill_secondary
 
     def test_active_off_stops_band(self):
         sk, _root = _mounted_skeleton(active=True, paragraph=False)

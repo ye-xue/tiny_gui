@@ -176,8 +176,8 @@ def resolve_block_width(spec: float, available: float) -> float:
 _SCAN_DURATION = 1.4
 #: 高亮带宽度 = 占位块宽度 × 该比例（带比块窄，平移时形成流动高光）
 _SCAN_BAND_RATIO = 0.6
-#: 高亮色 = 基色向白色混合的比例（浅色 / 深色主题统一：白色方向都是"更亮"）
-_SCAN_HIGHLIGHT_WEIGHT = 0.5
+#: 高亮色 = 基色向 gradientToColor(fill 15%) 加深的比例（antd 扫光向深色带过渡）
+_SCAN_HIGHLIGHT_WEIGHT = 1.0
 
 
 def _is_effectively_visible(owner: Any) -> bool:
@@ -235,7 +235,7 @@ class _SkeletonScan:
         if self._scan_ctrl is None:
             ctrl = _SkeletonScanController(self, _SCAN_DURATION)
             # 扫光带匀速平移（antd keyframes 的分段 ease 在循环相位上等价于匀速推进）
-            self._scan_curve = CurvedAnimation(ctrl, Curves.linear)
+            self._scan_curve = CurvedAnimation(ctrl, Curves.ease)
             ctrl.add_listener(self._on_scan_frame)
             ctrl.repeat(times=0, auto_reverse=False)
             self._scan_ctrl = ctrl

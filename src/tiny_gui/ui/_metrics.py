@@ -586,6 +586,7 @@ _SCHEMA_KEYS: Dict[str, Tuple[str, ...]] = {
         "row_height",
         "row_gap",
         "title_gap",
+        "avatar_title_gap",
         "avatar_size",
         "block_radius",
     ),
@@ -1930,6 +1931,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "row_height": theme.height_default // 2,
                 "row_gap": theme.height_default // 2,
                 "title_gap": theme.height_small,
+                # antd paragraphMarginTop = marginLG + marginXXS = 28（有头像）
+                "avatar_title_gap": theme.spacing_lg + theme.spacing_xxs,
                 "avatar_size": theme.height_large,
                 "block_radius": theme.border_radius_sm,
             }

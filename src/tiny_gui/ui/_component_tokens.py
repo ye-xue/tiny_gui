@@ -1123,10 +1123,12 @@ _STATIC_COLOR_DEFAULTS: Dict[str, Dict[str, ColorDefault]] = {
     "Icon": {"color": "text", "hover": "primary", "active": "primary_hover"},
     "Scrollbar": {"thumb": "fill_secondary", "thumb_hover": "fill", "track": "fill_tertiary"},
     "Skeleton": {
-        "bg": "fill",
+        # antd gradientFromColor = colorFillContent(= colorFillSecondary 6%)
+        "bg": "fill_secondary",
         "row_bg": "fill_secondary",
         "control_bg": "bg_container",
-        "highlight": "white",
+        # 扫光加深到 gradientToColor = colorFill(15%)，而不是向白色提亮
+        "highlight": "fill",
     },
     # ==================== Phase 3.1：navigation / feedback 域 ====================
     "Breadcrumb": {

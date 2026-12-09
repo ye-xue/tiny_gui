@@ -212,12 +212,17 @@ class Skeleton(_SkeletonScan, Component):
             )
             row_gap = float(paragraph.row_gap if paragraph.row_gap is not None else metrics["row_gap"])
             if title is not None:
-                # antd：标题与段落首行的间距是 `marginBlockStart: controlHeightSM`，
-                # 与段落内部行距（`controlHeightXS`）不同 token，可经 `title_gap` 覆盖。
+                # antd：无头像 title→paragraph = controlHeightSM(24)；
+                # 有头像 = paragraphMarginTop(marginLG + marginXXS = 28)。
+                default_title_gap = (
+                    float(metrics["avatar_title_gap"])
+                    if avatar is not None
+                    else float(metrics["title_gap"])
+                )
                 content_h += (
                     float(paragraph.title_gap)
                     if paragraph.title_gap is not None
-                    else float(metrics["title_gap"])
+                    else default_title_gap
                 )
             for row in range(paragraph.rows):
                 if row == paragraph.rows - 1:
