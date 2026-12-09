@@ -4,6 +4,7 @@
 import pytest
 
 from tiny_gui.core.events import EventType
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Container, Padding, Popconfirm, Text, Window
 from tiny_gui.ui._metrics import popconfirm_metrics
 from tiny_gui.ui.enums import ButtonColor
@@ -223,6 +224,8 @@ class TestPopconfirmActions:
         _open(pc, runner)
         runner.pump_frame()
         assert pc._bubble._icon_widget is not None
+        # antd Popconfirm 图标恒为 colorWarning，与 okType 无关
+        assert pc._bubble._icon_widget.color == theme_manager.current_theme.warning
 
     def test_custom_icon(self, headless_runner):
         icon = Text(text="!")

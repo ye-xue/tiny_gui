@@ -247,14 +247,16 @@ NOTIFICATION_EXTRA = {
     "border_radius": 8,
 }
 POPOVER_EXTRA = {
-    "width": 200,
+    # 0 = 内容驱动 max-content；显式 width 仍可固定
+    "width": 0,
     "title_gap": 8,
-    "divider_gap": 4,
+    # antd 默认无 titleBorderBottom；key 保留为可选额外间距
+    "divider_gap": 0,
     "line_spacing": 4,
     # Phase 3 ComponentToken：箭头 / 字号 / 字重 / 圆角
     # antd `sizePopupArrow = 16` → 半宽 8（与 Tooltip 同源）
     "arrow_size": 8,
-    "title_font_size": 16,
+    "title_font_size": 14,
     "content_font_size": 14,
     "title_weight": 600,
     "content_weight": 400,
@@ -694,7 +696,7 @@ class TestScalarMetrics:
             "border_radius": 6,
             "font_weight": 400,
         }
-        assert popover_metrics() == {"padding_v": 12, "padding_h": 16, **POPOVER_EXTRA}
+        assert popover_metrics() == {"padding_v": 12, "padding_h": 12, **POPOVER_EXTRA}
         assert splitter_metrics() == {
             "bar_size": 6,
             "handle_size": 20,

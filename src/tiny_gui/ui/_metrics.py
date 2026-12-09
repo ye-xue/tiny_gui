@@ -814,7 +814,7 @@ _DRAWER_LARGE_WIDTH = 736
 _NOTIFICATION_WIDTH = 384
 _MESSAGE_TOP = 8
 _TOOLTIP_PADDING = {"padding_v": 6, "padding_h": 8}
-_POPOVER_PADDING = {"padding_v": 12, "padding_h": 16}
+_POPOVER_PADDING = {"padding_v": 12, "padding_h": 12}
 _SPLITTER_METRICS = {
     "bar_size": 6,
     "handle_size": 20,
@@ -1898,14 +1898,17 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
         "popover": {
             medium: {
                 **_POPOVER_PADDING,
-                "width": 200,
+                # 0 = 内容驱动（max-content），可通过组件覆盖 / 实例 width 固定宽度
+                "width": 0,
                 "title_gap": 8,
-                "divider_gap": 4,
+                # antd 默认无分隔线（titleBorderBottom = none）；保留 key 作为可选额外间距
+                "divider_gap": 0,
                 "line_spacing": 4,
                 # Phase 3 ComponentToken：箭头 / 字号 / 字重 / 圆角
                 # antd `sizePopupArrow = 16` → 半宽 8（Popover 与 Tooltip 同源）
                 "arrow_size": 8,
-                "title_font_size": theme.font_size_lg,
+                # antd Popover title 继承 fontSize(14)
+                "title_font_size": theme.font_size_base,
                 "content_font_size": theme.font_size_base,
                 "title_weight": theme.font_weight_strong,
                 "content_weight": theme.font_weight_normal,
@@ -1988,7 +1991,8 @@ def _build(theme: Theme) -> Dict[str, _Metrics]:
                 "arrow_size": 6,
                 "icon_gap": 8,
                 "desc_gap": 4,
-                "icon_size": 16,
+                # antd Popconfirm 默认 icon = ExclamationCircleFilled（fontSize 14）
+                "icon_size": theme.font_size_base,
             }
         },
         "tree_select": {

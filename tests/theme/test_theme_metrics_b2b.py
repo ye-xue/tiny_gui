@@ -160,9 +160,10 @@ class TestMetricsDefaults:
         assert (notification["group_left"], notification["group_right"]) == (12, 24)
         assert (notification["desc_gap"], notification["close_inset"]) == (8, 16)
         popconfirm = popconfirm_metrics()
-        assert (popconfirm["icon_gap"], popconfirm["desc_gap"], popconfirm["icon_size"]) == (8, 4, 16)
+        assert (popconfirm["icon_gap"], popconfirm["desc_gap"], popconfirm["icon_size"]) == (8, 4, 14)
         popover = popover_metrics()
-        assert (popover["title_gap"], popover["divider_gap"], popover["line_spacing"]) == (8, 4, 4)
+        assert (popover["padding_h"], popover["title_gap"], popover["divider_gap"]) == (12, 8, 0)
+        assert popover["title_font_size"] == 14
         # antd：minWidth = borderRadius×2 + sizePopupArrow(16) = 28
         assert tooltip_metrics()["min_width"] == 28
         assert loading_metrics()["gap"] == 8
@@ -409,8 +410,8 @@ class TestPopconfirmMetrics:
     def test_popconfirm_default_geometry(self, headless_runner):
         bubble = _open_popconfirm(headless_runner)
         assert bubble._icon_widget.offset_x == pytest.approx(16)  # padding_h
-        assert bubble._icon_widget.size == pytest.approx(16)  # icon_size
-        assert bubble._title_widget.offset_x == pytest.approx(16 + 16 + 8)  # + icon_gap
+        assert bubble._icon_widget.size == pytest.approx(14)  # icon_size
+        assert bubble._title_widget.offset_x == pytest.approx(16 + 14 + 8)  # + icon_gap
         assert bubble._title_widget.offset_y == pytest.approx(12)  # padding_v
         assert bubble._desc_widget.offset_y == pytest.approx(
             bubble._title_widget.offset_y + bubble._title_widget.height + 4
@@ -449,23 +450,22 @@ def _open_popover(headless_runner, content):
 class TestPopoverMetrics:
     def test_popover_default_geometry(self, headless_runner):
         bubble = _open_popover(headless_runner, "abc")
-        # title_h = font_size_lg(16) + title_gap(8) + divider_gap(4)
-        # content_h = font_size_base(14) + line_spacing(4)
-        # padding_v * 2 = 24
-        assert bubble.height == pytest.approx(16 + 8 + 4 + 14 + 4 + 2 * 12)
+        # title_h = font_size(14) + title_gap(8) + divider_gap(0)
+        # content_h = font_size_base(14) + line_spacing(4)；padding_v * 2 = 24
+        assert bubble.height == pytest.approx(14 + 8 + 0 + 14 + 4 + 2 * 12)
 
         content_bubble = _open_popover(headless_runner, Text("C"))
         content = content_bubble._children[0]
-        assert content.offset_y == pytest.approx(12 + 16 + 8)  # padding_v + font_size_lg + title_gap
+        assert content.offset_y == pytest.approx(12 + 14 + 8)  # padding_v + font_size + title_gap
 
     def test_popover_component_overrides(self, headless_runner):
         components = {"Popover": {"padding_v": 20, "title_gap": 18, "divider_gap": 10, "line_spacing": 14}}
         with _seeded_theme(components):
             bubble = _open_popover(headless_runner, "abc")
             content_bubble = _open_popover(headless_runner, Text("C"))
-        assert bubble.height == pytest.approx(16 + 18 + 10 + 14 + 14 + 2 * 20)
+        assert bubble.height == pytest.approx(14 + 18 + 10 + 14 + 14 + 2 * 20)
         content = content_bubble._children[0]
-        assert content.offset_y == pytest.approx(20 + 16 + 18)
+        assert content.offset_y == pytest.approx(20 + 14 + 18)
 
 
 class TestTooltipMetrics:

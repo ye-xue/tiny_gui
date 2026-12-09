@@ -34,7 +34,7 @@ class TestPopoverAnchoredOverlay:
         assert (
             abs((bubble.offset_x + bubble.width / 2) - (host_x + popover.width / 2)) < 1e-6
         )
-        assert bubble.width == 200
+        assert bubble.width > 0  # 默认内容驱动（不再固定 200）
         assert bubble.height > 0
         # 浮层矩形 = 气泡矩形（不再铺满窗口）
         assert bubble.width < window.width
@@ -145,12 +145,13 @@ class TestPopoverAnchoredOverlay:
         popover._show_popover()
         runner.pump_frame()
         bubble = popover._overlay
-        old_height = bubble.height
+        old_width = bubble.width
 
         popover.content = "更新后的内容明显更长，需要换行展示更多文字信息"
         runner.pump_frame()
 
-        assert bubble.height > old_height
+        # max-content：内容变长时先横向增长（超过窗口宽度才换行）
+        assert bubble.width > old_width
         assert bubble.offset_y == popover.get_absolute_position()[1] + popover.height + popover.BUBBLE_GAP
 
     def test_bubble_is_not_interactive(self, headless_runner):

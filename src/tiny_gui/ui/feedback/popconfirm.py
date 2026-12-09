@@ -30,29 +30,10 @@ from ._shadow import paint_shadow_group, shadow_group_bounds
 
 _HOVER_CLOSE_MS = 150
 
-_OK_COLORS = {
-    ButtonColor.PRIMARY: "primary",
-    ButtonColor.DANGER: "error",
-    ButtonColor.SUCCESS: "success",
-    ButtonColor.WARNING: "warning",
-    ButtonColor.INFO: "info",
-    ButtonColor.DEFAULT: "default",
-}
 
-
-def _semantic_icon_color(theme, ok_type: ButtonColor):
-    key = _OK_COLORS.get(ok_type, "default")
-    if key == "primary":
-        return theme.primary
-    if key == "error":
-        return theme.error
-    if key == "success":
-        return theme.success
-    if key == "warning":
-        return theme.warning
-    if key == "info":
-        return theme.info
-    return theme.text_tertiary
+def _semantic_icon_color(theme, _ok_type: ButtonColor):
+    """antd Popconfirm 图标恒为 colorWarning（与 okType 无关）。"""
+    return theme.warning
 
 
 class _PopconfirmBubble(_AnchoredBubbleBase):
@@ -324,7 +305,13 @@ class _PopconfirmBubble(_AnchoredBubbleBase):
         text_x = pad_h + float(metrics_pad["icon_size"]) + float(metrics_pad["icon_gap"])
         y = pad_v
         if self._title_widget is None:
-            font = Font(size=font_size, weight=theme_manager.current_theme.font_weight_normal)
+            # antd：有描述时标题 fontWeightStrong(600)，无描述时 normal
+            title_weight = (
+                theme_manager.current_theme.font_weight_strong
+                if self._popconfirm.description
+                else theme_manager.current_theme.font_weight_normal
+            )
+            font = Font(size=font_size, weight=title_weight)
             for line in self._title_lines:
                 context.draw_text(line, Rect(text_x, y, self.width - pad_h - text_x, line_h), font, t.text)
                 y += line_h

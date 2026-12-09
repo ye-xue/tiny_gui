@@ -7,6 +7,7 @@ from typing import Callable, FrozenSet, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from .._metrics import popover_metrics, resolve_component_tokens
 from .._single_child import SingleChildPropertyMixin
@@ -65,23 +66,38 @@ class _PopoverBubble(_AnchoredBubbleBase):
             return (0.0, 0.0)
         tokens = resolve_component_tokens("Popover")
         padding = popover_metrics()
-        width = min(popover.popover_width, max_width)
+        padding_h = float(padding["padding_h"])
         title_font_size = int(tokens["title_font_size"])
         content_font_size = int(tokens["content_font_size"])
+        # antd Popover：默认 width: max-content + maxWidth: 100vw。
+        # metrics width = 0 表示内容驱动；组件覆盖 / 实例 width 可固定宽度。
+        fixed_width = popover.popover_width
+        if fixed_width <= 0.0:
+            fixed_width = float(padding["width"])
+        if fixed_width > 0.0:
+            width = min(fixed_width, max_width)
+        else:
+            natural = max(
+                estimate_text_width(popover.title, title_font_size) if popover.title else 0.0,
+                (
+                    popover.content.get_preferred_size()[0]
+                    if isinstance(popover.content, Component)
+                    else estimate_text_width(str(popover.content), content_font_size)
+                ),
+            )
+            width = min(max(1.0, natural + padding_h * 2), max_width)
         title_h = (
             title_font_size + padding["title_gap"] + padding["divider_gap"]
             if popover.title
             else 0
         )
+        content_width = max(10.0, width - padding_h * 2)
         if isinstance(popover.content, Component):
-            content_width = max(10.0, width - padding["padding_h"] * 2)
             _, content_h = popover.content.layout(
                 BoxConstraints(0, content_width, 0, float("inf"))
             )
         else:
-            lines = wrap_text(
-                popover.content, max(10.0, width - padding["padding_h"] * 2), content_font_size
-            )
+            lines = wrap_text(popover.content, content_width, content_font_size)
             content_h = len(lines) * (content_font_size + padding["line_spacing"])
         height = title_h + content_h + padding["padding_v"] * 2
         return (width, height)
@@ -214,7 +230,7 @@ class Popover(SingleChildPropertyMixin, Component):
 
     @property
     def popover_width(self) -> float:
-        """气泡卡片宽度（运行期赋值触发气泡重排）。"""
+        """气泡卡片固定宽度（0 = 内容驱动 max-content）。"""
         return float(self._popover_width or 0.0)
 
     @popover_width.setter
@@ -234,7 +250,7 @@ class Popover(SingleChildPropertyMixin, Component):
         child: Optional[Component] = None,
         placement: Union[PopoverPosition, str] = PopoverPosition.TOP,
         trigger: TriggerSelection = TriggerMode.HOVER,
-        width: float = 200,
+        width: Optional[float] = None,
         on_open_change: Optional[Callable[[bool], None]] = None,
         open: bool = False,
         **kwargs,
@@ -246,7 +262,7 @@ class Popover(SingleChildPropertyMixin, Component):
             child: 触发气泡的子组件
             placement: 气泡弹出位置（top/bottom/left/right，默认 top）
             trigger: 触发模式（hover/click，默认 hover）
-            width: 气泡卡片宽度
+            width: 气泡卡片固定宽度（None = 内容驱动 max-content，受窗口宽度约束）
             on_open_change: 开合变化回调，接收 open 布尔值
             open: 初始是否显示
         """
@@ -273,7 +289,8 @@ class Popover(SingleChildPropertyMixin, Component):
         self.title = title
         self.content = content
         self.placement = self.convert_enum(placement, PopoverPosition)
-        self.popover_width = width
+        if width is not None:
+            self.popover_width = width
 
         if self._child:
             self._child.parent = self
@@ -471,7 +488,6 @@ class Popover(SingleChildPropertyMixin, Component):
         tokens = resolve_component_tokens("Popover")
         bg_color = tokens["bg"]
         text_color = tokens["text"]
-        divider_color = tokens["divider"]
 
         radius = float(tokens["border_radius"])
 
@@ -497,7 +513,6 @@ class Popover(SingleChildPropertyMixin, Component):
         padding_h = padding["padding_h"]
         padding_v = padding["padding_v"]
         title_gap = padding["title_gap"]
-        divider_gap = padding["divider_gap"]
         line_spacing = padding["line_spacing"]
         title_font_size = int(tokens["title_font_size"])
         content_font_size = int(tokens["content_font_size"])
@@ -508,10 +523,7 @@ class Popover(SingleChildPropertyMixin, Component):
             title_rect = Rect(padding_h, y_cursor, pw - padding_h * 2, title_font_size)
             context.draw_text(self.title, title_rect, title_font, text_color)
             y_cursor += title_font_size + title_gap
-
-            context.draw_line(
-                padding_h, y_cursor - divider_gap, pw - padding_h, y_cursor - divider_gap, divider_color, 1
-            )
+            # antd 默认 titleBorderBottom = none：不绘制默认分隔线
 
         if isinstance(self.content, Component):
             self.content.paint(context)
