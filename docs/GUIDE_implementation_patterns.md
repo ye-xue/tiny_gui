@@ -2545,7 +2545,11 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 在运行时会抛 `ImportError`，从机制上杜绝错误导入源。
 
 **图标统一从 `display.icons` 导入**（A9）：`display` 包不再星导出图标工厂，
-避免 394 个图标名污染公共命名空间与组件名冲突。
+避免数百个图标名污染公共命名空间与组件名冲突。
+
+> 品牌图标（社交平台 / 云厂商 / 操作系统 / 编程语言 / 商业产品 logo）**不随框架分发**：
+> 第三方商标涉及许可与背书风险，`icons` 只保留通用语义图标。应用需要品牌标识时
+> 自备素材，用 `Icon(svg=...)` 内联。
 
 ```python
 from tiny_gui.ui.display.icons import Home, Close
