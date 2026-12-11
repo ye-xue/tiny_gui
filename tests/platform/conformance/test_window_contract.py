@@ -74,6 +74,26 @@ class TestHeadlessWindowBehavior:
         assert window.get_corner_radius() == 0.0
         assert any(call["method"] == "set_corner_radius" for call in window.calls)
 
+    def test_title_bar_and_frame_are_independent(self):
+        """标题栏与系统边框正交：四种组合的记录状态互不干扰"""
+        from tiny_gui.platform.headless import HeadlessWindow
+
+        for title_bar in (True, False):
+            for frame in (True, False):
+                window = HeadlessWindow("T", 120, 80)
+                window.set_title_bar_visible(title_bar)
+                window.set_frame_visible(frame)
+                assert window.is_title_bar_visible() is title_bar
+                assert window.is_frame_visible() is frame
+
+    def test_frame_visible_records_call(self):
+        window = self._window()
+        window.set_frame_visible(False)
+        assert window.is_frame_visible() is False
+        assert any(
+            call["method"] == "set_frame_visible" and call["visible"] is False for call in window.calls
+        )
+
     def test_state_save_restore(self):
         from tiny_gui.platform.window import WindowState
 

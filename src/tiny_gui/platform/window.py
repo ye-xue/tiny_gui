@@ -647,14 +647,27 @@ class IWindow(ABC):
         """当前平台/窗口是否支持任务栏闪烁"""
         pass
 
-    # === 标题栏 ===
+    # === 标题栏 / 系统边框 ===
+    #
+    # 两个维度互相正交（对齐 Electron ``frame`` + ``thickFrame``）：
+    # - 标题栏：窗口顶部由系统绘制的 caption（标题文本 / 系统菜单 / 最小化等按钮）
+    # - 系统边框：可拖拽缩放的粗边框 + 系统阴影 + Aero Snap + 最大化动画
+    #
+    # 组合语义由平台实现负责，UI 层只转发两个布尔值：
+    #   (True, True)   标准窗口
+    #   (True, False)  固定尺寸对话框（有 caption，无粗边框）
+    #   (False, True)  自绘标题栏，但保留系统缩放 / 阴影 / 贴边分屏
+    #   (False, False) 完全无装饰，客户区铺满（缩放热区需平台自绘）
 
     @abstractmethod
     def set_title_bar_visible(self, visible: bool):
-        """设置窗口标题栏是否可见
+        """设置窗口标题栏（caption）是否可见
 
-        隐藏标题栏（无边框）后窗口仍保留任务栏条目：Windows 实现会补
+        隐藏标题栏后窗口仍需保留任务栏条目：Windows 实现会补
         ``WS_EX_APPWINDOW``，恢复标题栏时只撤销平台自己补的那一份。
+
+        本方法**只控制 caption**，不影响系统边框；系统边框由
+        ``set_frame_visible`` 独立控制。
 
         Args:
             visible: True 显示标题栏，False 隐藏标题栏
@@ -663,7 +676,7 @@ class IWindow(ABC):
 
     @abstractmethod
     def is_title_bar_visible(self) -> bool:
-        """检查窗口标题栏是否可见
+        """检查窗口标题栏（caption）是否可见
 
         Returns:
             如果标题栏可见返回 True，否则返回 False
@@ -671,10 +684,34 @@ class IWindow(ABC):
         pass
 
     @abstractmethod
+    def set_frame_visible(self, visible: bool):
+        """设置系统边框（可缩放粗边框）是否可见
+
+        关闭系统边框后，平台不再提供缩放热区 / 系统阴影 / Aero Snap；
+        若同时关闭标题栏（无装饰窗口），Windows 实现会接管客户区铺满与
+        自绘缩放热区，保证窗口仍可缩放与拖动。
+
+        平台不支持时静默降级（不抛异常）。
+
+        Args:
+            visible: True 保留系统边框，False 移除系统边框
+        """
+        pass
+
+    @abstractmethod
+    def is_frame_visible(self) -> bool:
+        """检查系统边框是否可见
+
+        Returns:
+            如果系统边框可见返回 True，否则返回 False
+        """
+        pass
+
+    @abstractmethod
     def set_corner_radius(self, radius: float):
         """设置窗口圆角半径（逻辑像素，0 表示直角）
 
-        无边框窗口（``set_title_bar_visible(False)``）下按半径裁切窗口；
+        仅在**无装饰窗口**（标题栏与系统边框都关闭）下按半径裁切窗口；
         最大化 / 最小化 / 全屏时自动取消，恢复普通状态后重新裁切。
         平台不支持时静默降级为直角（不抛异常）。
 

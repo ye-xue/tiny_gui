@@ -57,6 +57,33 @@ win.corner_radius = 0      # 直角
 - 单位逻辑像素，按窗口 DPI 换算成物理像素；仅无边框窗口可见生效。
 - 最大化 / 最小化 / 全屏时自动取消裁切，恢复普通状态后重新应用。
 
+## 3.1 标题栏与系统边框正交（`title_bar` + `frame`）
+
+0.18 之后 `title_bar` 只控制**系统标题栏（caption）**，系统边框独立由
+`frame` 控制（对齐 Electron `frame` + `thickFrame`）。两个维度正交：
+
+| `title_bar` | `frame` | 结果 |
+|:---|:---|:---|
+| `True` | `True` | 标准窗口（默认） |
+| `True` | `False` | 固定尺寸对话框：有 caption，无粗边框 |
+| `False` | `True` | 自绘标题栏，但保留系统缩放 / 投影 / Aero Snap（**推荐给自定义标题栏应用**） |
+| `False` | `False` | 完全无装饰，客户区铺满且固定尺寸 |
+
+```python
+# 自绘标题栏但保留系统边框（无边框应用的常见形态）
+win = Window(title="App", title_bar=False, frame=True, corner_radius=10)
+
+win.frame = False          # 运行期移除系统边框 → 固定尺寸、无投影
+win.set_frame_visible(True)
+win.is_frame_visible()     # True
+```
+
+- **兼容性**：`frame` 默认 `True`，而 `title_bar=False` 时代码仍保留
+  `WS_THICKFRAME`，因此既有 `Window(title_bar=False)` 的观感与行为**不变**。
+- **能力位**：`get_capabilities().frame_control`（Windows `True` / headless `False`）。
+- 无 caption 时客户区铺满由平台接管，缩放热区由 `WM_NCHITTEST` 自绘补回；
+  `frame=False` 时窗口按设计变为固定尺寸，不再提供缩放。
+
 ## 4. 行为变化与注意
 
 - `set_title_bar_visible(False)` 现在保留 `WS_MINIMIZEBOX` / `WS_MAXIMIZEBOX`，

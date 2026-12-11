@@ -157,6 +157,7 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         renderer=None,
         key=None,
         title_bar: bool = True,
+        frame: bool = True,
         corner_radius: float = 0.0,
         router=None,
         app: "Optional[App]" = None,
@@ -188,8 +189,14 @@ class Window(WindowPlatformFacade, Component, IRootHost):
             on_window_destroy: 窗口销毁回调（无参，在内部清理后调用）
             renderer: 平台渲染器实例（None 使用默认渲染器）
             key: 组件标识键
-            title_bar: 是否显示窗口标题栏
-            corner_radius: 窗口圆角半径（逻辑像素，0 = 直角；仅 title_bar=False
+            title_bar: 是否显示系统标题栏（caption：标题文本 / 系统菜单 / 最小化等按钮）
+            frame: 是否保留系统边框（可拖拽缩放的粗边框，附带系统投影、Aero Snap
+                与最大化 / 最小化动画）。与 ``title_bar`` 正交，四种组合均有效：
+                ``(True, True)`` 标准窗口；``(True, False)`` 固定尺寸对话框；
+                ``(False, True)`` 自绘标题栏但保留系统缩放与阴影（推荐给自定义
+                标题栏应用，对齐 Electron ``frame:false`` + ``thickFrame:true``）；
+                ``(False, False)`` 完全无装饰、客户区铺满且固定尺寸。
+            corner_radius: 窗口圆角半径（逻辑像素，0 = 直角；仅 ``title_bar=False``
                 的无边框窗口可见生效；最大化 / 最小化时自动取消裁切）
             router: Router 实例，子组件可通过 get_router() 获取
             app: 所属 App（多窗口运行时；通常由 App.create_window 注入）
@@ -332,8 +339,9 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         # ✅ 托盘功能：绑定状态由 WindowTrayController 持有（bind_tray 后启用）
         self._system: Optional["ISystem"] = None  # 全局 system 单例的引用（bind_tray 时获取，便于内部同步状态）
 
-        # ✅ 标题栏控制
-        self._title_bar = title_bar  # 标题栏是否可见
+        # ✅ 标题栏 / 系统边框控制（两个维度正交，对齐 Electron frame + thickFrame）
+        self._title_bar = title_bar  # 系统标题栏（caption）是否可见
+        self._frame = bool(frame)  # 系统边框（缩放 / 投影 / Snap）是否可见
         # ✅ 无边框窗口圆角（逻辑像素；title_bar=True 时平台裁切不生效）
         # 构造期直接写字段（属性 setter 在平台窗口绑定后才转发）；NaN 由 max 归一为 0
         self._corner_radius = max(0.0, float(corner_radius))
@@ -459,6 +467,41 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         self._icon_path = value
         if self._platform_window is not None and value:
             self._platform_window.set_icon(value)
+
+    @property
+    def title_bar(self) -> bool:
+        """系统标题栏（caption）是否可见
+
+        运行期修改等价于调用 ``show_title_bar()`` / ``hide_title_bar()``：
+        未附加平台窗口时只记录状态，附加后立即下发给平台。
+        """
+        return self._title_bar
+
+    @title_bar.setter
+    def title_bar(self, value: bool):
+        enabled = bool(value)
+        if enabled == self._title_bar:
+            return
+        if enabled:
+            self.show_title_bar()
+        else:
+            self.hide_title_bar()
+
+    @property
+    def frame(self) -> bool:
+        """系统边框（可缩放粗边框 / 投影 / Aero Snap）是否可见
+
+        与 :attr:`title_bar` 正交。未附加平台窗口时只记录状态，附加后立即
+        下发给平台。
+        """
+        return self._frame
+
+    @frame.setter
+    def frame(self, value: bool):
+        enabled = bool(value)
+        if enabled == self._frame:
+            return
+        self.set_frame_visible(enabled)
 
     @property
     def corner_radius(self) -> float:
@@ -1176,7 +1219,8 @@ class Window(WindowPlatformFacade, Component, IRootHost):
         """附加平台窗口后的通用配置（``open()`` 自动调用；嵌入式宿主可复用）
 
         - 默认图标（未指定 ``icon_path`` 时使用内置图标）
-        - 标题栏可见性（构造 ``title_bar=False`` 时隐藏系统标题栏）
+        - 标题栏可见性 + 系统边框可见性（构造 ``title_bar`` / ``frame``；两者
+          正交，平台按组合语义应用窗口样式）
         - 圆角半径（构造 ``corner_radius``；仅无边框窗口可见生效）
         - 文件拖放自动启用（构造时已提供 ``on_drop_files`` 回调；运行期后赋值
           请显式调用 ``enable_file_drop()``）
@@ -1194,9 +1238,11 @@ class Window(WindowPlatformFacade, Component, IRootHost):
                 Window._default_icon_data, Window._default_icon_size, Window._default_icon_size
             )
 
-        # 标题栏控制：如果构造时指定 title_bar=False，隐藏标题栏
-        if not self._title_bar:
-            platform_window.set_title_bar_visible(False)
+        # 标题栏 / 系统边框：两个维度独立下发（平台按组合语义应用样式）
+        platform_window.set_title_bar_visible(self._title_bar)
+        set_frame = getattr(platform_window, "set_frame_visible", None)
+        if set_frame is not None:
+            set_frame(self._frame)
 
         # 圆角：仅无边框窗口可见生效；0 表示直角（显式下发一次，便于平台清理旧区域）
         platform_window.set_corner_radius(self._corner_radius)

@@ -257,3 +257,112 @@ def test_window_creation_ensures_taskbar_identity(monkeypatch):
         assert calls == [1]
     finally:
         window.destroy()
+
+
+# === 系统边框与标题栏正交（Electron frame + thickFrame 语义） ===
+
+WS_CAPTION = 0x00C00000
+WS_THICKFRAME = 0x00040000
+
+
+def _style(window) -> int:
+    return int(_user32().GetWindowLongW(window.handle, -16)) & 0xFFFFFFFF
+
+
+def test_frame_and_title_bar_are_independent_style_bits():
+    """两个维度各自独立改写样式位，互不干扰"""
+    window = _new_windows_window("chrome-matrix", 360, 240)
+    try:
+        window.show()
+        _pump()
+
+        # (title_bar=True, frame=True)：标准窗口
+        window.set_title_bar_visible(True)
+        window.set_frame_visible(True)
+        _pump()
+        assert _style(window) & WS_CAPTION
+        assert _style(window) & WS_THICKFRAME
+
+        # (True, False)：固定尺寸对话框——有 caption 无粗边框
+        window.set_frame_visible(False)
+        _pump()
+        assert _style(window) & WS_CAPTION
+        assert not (_style(window) & WS_THICKFRAME)
+
+        # (False, False)：完全无装饰
+        window.set_title_bar_visible(False)
+        _pump()
+        assert not (_style(window) & WS_CAPTION)
+        assert not (_style(window) & WS_THICKFRAME)
+
+        # (False, True)：自绘标题栏但保留系统缩放框（本次新增能力）
+        window.set_frame_visible(True)
+        _pump()
+        assert not (_style(window) & WS_CAPTION)
+        assert _style(window) & WS_THICKFRAME
+    finally:
+        window.destroy()
+
+
+def test_frameless_with_frame_keeps_resize_hotspots(frameless_window):
+    """无 caption + 保留系统边框：客户区仍铺满，且四边缩放热区可用"""
+    frameless_window.set_frame_visible(True)
+    _pump()
+
+    _, _, width, height = _window_rect(frameless_window)
+    # 客户区铺满（WM_NCCALCSIZE 仍接管，不因保留 THICKFRAME 而留系统边框）
+    assert _client_size(frameless_window) == (width, height)
+
+    # 缩放热区由 WM_NCHITTEST 自绘补回
+    assert _hit_test(frameless_window, 2, height // 2) == HTLEFT
+    assert _hit_test(frameless_window, width - 3, height // 2) == HTRIGHT
+    assert _hit_test(frameless_window, width // 2, 2) == HTTOP
+    assert _hit_test(frameless_window, width // 2, height // 2) == HTCLIENT
+
+
+def test_frameless_without_frame_has_no_resize_hotspots(frameless_window):
+    """无 caption + 无系统边框：按设计变为固定尺寸，不再有缩放热区"""
+    frameless_window.set_frame_visible(False)
+    _pump()
+
+    _, _, width, height = _window_rect(frameless_window)
+    assert _client_size(frameless_window) == (width, height)
+    assert _hit_test(frameless_window, 2, height // 2) == HTCLIENT
+    assert _hit_test(frameless_window, width - 3, height // 2) == HTCLIENT
+
+
+def test_frame_visible_query_round_trip():
+    """is_frame_visible 与 set_frame_visible 往返一致（默认保留系统边框）"""
+    window = _new_windows_window("frame-query", 240, 160)
+    try:
+        assert window.is_frame_visible() is True
+        window.set_frame_visible(False)
+        assert window.is_frame_visible() is False
+        window.set_frame_visible(True)
+        assert window.is_frame_visible() is True
+    finally:
+        window.destroy()
+
+
+def test_fullscreen_round_trip_preserves_frame_state():
+    """全屏退出后按当前 title_bar / frame 重算样式，不回滚全屏期间的修改"""
+    window = _new_windows_window("frame-fullscreen", 320, 200)
+    try:
+        window.show()
+        window.set_title_bar_visible(False)
+        window.set_frame_visible(False)
+        _pump()
+        assert not (_style(window) & WS_THICKFRAME)
+
+        # 全屏期间切回保留系统边框
+        window.enter_fullscreen()
+        _pump()
+        window.set_frame_visible(True)
+        window.exit_fullscreen()
+        _pump()
+
+        assert window.is_frame_visible() is True
+        assert _style(window) & WS_THICKFRAME
+        assert not (_style(window) & WS_CAPTION)
+    finally:
+        window.destroy()

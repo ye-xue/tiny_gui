@@ -258,6 +258,115 @@ class TestWindowCornerRadius:
         assert calls and calls[-1]["radius"] == 16.0
 
 
+class TestWindowFrameAndTitleBar:
+    """标题栏与系统边框正交（对齐 Electron frame + thickFrame）
+
+    四种组合均有意义，UI 层只负责把两个独立布尔值下发；组合语义归平台。
+    """
+
+    def test_defaults(self):
+        win = Window(title="T", width=200, height=150)
+        assert win.title_bar is True
+        assert win.frame is True
+        assert win.is_title_bar_visible() is True
+        assert win.is_frame_visible() is True
+
+    def test_constructor_stores_both_dimensions(self):
+        win = Window(title="T", width=200, height=150, title_bar=False, frame=False)
+        assert win._title_bar is False
+        assert win._frame is False
+
+    @pytest.mark.parametrize(
+        ("title_bar", "frame"),
+        [(True, True), (True, False), (False, True), (False, False)],
+    )
+    def test_finalize_forwards_both_dimensions(self, title_bar, frame):
+        """四种组合都必须独立下发，不能被平台合并成一个开关"""
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150, title_bar=title_bar, frame=frame)
+        win._platform_window = MagicMock()
+        win._finalize_platform_setup()
+        win._platform_window.set_title_bar_visible.assert_called_once_with(title_bar)
+        win._platform_window.set_frame_visible.assert_called_once_with(frame)
+
+    def test_title_bar_property_forwards_to_platform(self):
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150)
+        win._platform_window = MagicMock()
+        win.title_bar = False
+        win._platform_window.set_title_bar_visible.assert_called_once_with(False)
+        assert win.title_bar is False
+
+    def test_frame_property_forwards_to_platform(self):
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150)
+        win._platform_window = MagicMock()
+        win.frame = False
+        win._platform_window.set_frame_visible.assert_called_once_with(False)
+        assert win.frame is False
+
+    def test_dimensions_are_independent(self):
+        """改标题栏不得改动边框状态，反之亦然"""
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150, frame=False)
+        win._platform_window = MagicMock()
+        win.hide_title_bar()
+        assert win.frame is False
+        win._platform_window.set_frame_visible.assert_not_called()
+
+        win.show_title_bar()
+        assert win.frame is False
+
+    def test_title_bar_property_noop_when_unchanged(self):
+        from unittest.mock import MagicMock
+
+        win = Window(title="T", width=200, height=150)
+        win._platform_window = MagicMock()
+        win.title_bar = True
+        win.frame = True
+        win._platform_window.set_title_bar_visible.assert_not_called()
+        win._platform_window.set_frame_visible.assert_not_called()
+
+    def test_legacy_backend_without_frame_support(self):
+        """旧后端只实现标题栏时，frame 只记录状态、不抛异常"""
+
+        class _LegacyPlatformWindow:
+            handle = 1
+
+            def set_icon(self, *args, **kwargs):
+                return True
+
+            def set_corner_radius(self, radius):
+                pass
+
+            def set_title_bar_visible(self, visible):
+                pass
+
+            def is_title_bar_visible(self):
+                return True
+
+        win = Window(title="T", width=200, height=150)
+        win._platform_window = _LegacyPlatformWindow()  # type: ignore[assignment]
+        win.frame = False
+        assert win.frame is False
+        assert win.is_frame_visible() is False
+        win._finalize_platform_setup()  # 不得因缺少 set_frame_visible 抛异常
+
+    def test_headless_records_both_dimensions(self, headless_runner):
+        win = Window(title="T", width=200, height=150, title_bar=False, frame=True)
+        runner = headless_runner(win)
+        win._finalize_platform_setup()
+        methods = [c["method"] for c in runner.headless_window.calls]
+        assert "set_title_bar_visible" in methods
+        assert "set_frame_visible" in methods
+        frame_calls = [c for c in runner.headless_window.calls if c["method"] == "set_frame_visible"]
+        assert frame_calls[-1]["visible"] is True
+
+
 class TestIWindowUiCoverage:
     """IWindow 公开能力在 UI 层的可达性守卫（防止再现「平台有、UI 无入口」的断头链路）
 

@@ -63,6 +63,7 @@ class HeadlessWindow(IWindow):
         self._opacity: float = 1.0
         self._topmost: bool = False
         self._title_bar_visible: bool = True
+        self._frame_visible: bool = True
         self._corner_radius: float = 0.0
         self._scale_factor: float = 1.0
         self._cursor: Optional[CursorType] = None
@@ -364,7 +365,7 @@ class HeadlessWindow(IWindow):
     def supports_taskbar_flash(self) -> bool:
         return False
 
-    # ==================== 标题栏 ====================
+    # ==================== 标题栏 / 系统边框 ====================
 
     def set_title_bar_visible(self, visible: bool):
         self._title_bar_visible = visible
@@ -372,6 +373,14 @@ class HeadlessWindow(IWindow):
 
     def is_title_bar_visible(self) -> bool:
         return self._title_bar_visible
+
+    def set_frame_visible(self, visible: bool):
+        """记录系统边框状态（headless 无原生边框，仅保留状态供断言）"""
+        self._frame_visible = bool(visible)
+        self._record("set_frame_visible", visible=self._frame_visible)
+
+    def is_frame_visible(self) -> bool:
+        return self._frame_visible
 
     def set_corner_radius(self, radius: float):
         """记录圆角半径（headless 无原生裁切，仅保留状态供断言）"""

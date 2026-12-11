@@ -88,6 +88,8 @@ def get_backend_capabilities() -> BackendCapabilities:
         ime=True,
         drag_drop_files=True,
         title_bar_control=True,
+        # headless 无原生边框：只记录状态，不声明真实边框控制能力
+        frame_control=False,
         frameless_chrome=False,
         window_opacity=True,
         multi_monitor=True,

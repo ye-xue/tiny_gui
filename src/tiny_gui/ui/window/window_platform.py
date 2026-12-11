@@ -25,6 +25,8 @@ class WindowPlatformFacade:
     _close_handler: Optional[Callable[[], bool]]
     _scale_factor: float
     _corner_radius: float
+    _title_bar: bool
+    _frame: bool
 
     # ==================== 位置与尺寸 ====================
 
@@ -115,29 +117,61 @@ class WindowPlatformFacade:
             return False
         return self._platform_window.is_topmost()
 
-    # ==================== 标题栏 ====================
+    # ==================== 标题栏 / 系统边框 ====================
+    #
+    # 两个维度正交（对齐 Electron ``frame`` + ``thickFrame``）：标题栏控制
+    # 顶部 caption，系统边框控制缩放粗边框 / 投影 / Aero Snap。组合语义由
+    # 平台实现负责，窗口层只同步状态并转发。
 
     def show_title_bar(self):
-        """显示窗口标题栏"""
+        """显示系统标题栏（caption）"""
+        self._title_bar = True
         if self._platform_window is not None:
             self._platform_window.set_title_bar_visible(True)
 
     def hide_title_bar(self):
-        """隐藏窗口标题栏"""
+        """隐藏系统标题栏（caption）；系统边框状态保持不变"""
+        self._title_bar = False
         if self._platform_window is not None:
             self._platform_window.set_title_bar_visible(False)
 
     def toggle_title_bar(self):
-        """切换窗口标题栏显示/隐藏"""
-        if self._platform_window is not None:
-            visible = self._platform_window.is_title_bar_visible()
-            self._platform_window.set_title_bar_visible(not visible)
+        """切换系统标题栏（caption）显示/隐藏"""
+        if self.is_title_bar_visible():
+            self.hide_title_bar()
+        else:
+            self.show_title_bar()
 
     def is_title_bar_visible(self) -> bool:
-        """检查窗口标题栏是否可见"""
+        """检查系统标题栏（caption）是否可见"""
         if self._platform_window is None:
-            return True
+            return bool(self._title_bar)
         return self._platform_window.is_title_bar_visible()
+
+    def set_frame_visible(self, visible: bool):
+        """设置系统边框（可缩放粗边框 / 投影 / Aero Snap）是否可见
+
+        与 :meth:`show_title_bar` / :meth:`hide_title_bar` 正交。平台未实现
+        该能力时只记录状态（向后兼容旧后端）。
+
+        Args:
+            visible: True 保留系统边框，False 移除系统边框
+        """
+        self._frame = bool(visible)
+        if self._platform_window is None:
+            return
+        setter = getattr(self._platform_window, "set_frame_visible", None)
+        if setter is not None:
+            setter(self._frame)
+
+    def is_frame_visible(self) -> bool:
+        """检查系统边框是否可见"""
+        if self._platform_window is None:
+            return bool(self._frame)
+        getter = getattr(self._platform_window, "is_frame_visible", None)
+        if getter is None:
+            return bool(self._frame)
+        return bool(getter())
 
     def set_corner_radius(self, radius: float):
         """设置窗口圆角半径（逻辑像素，0 表示直角）

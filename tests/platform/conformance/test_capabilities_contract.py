@@ -28,6 +28,7 @@ _EXPECTED_FIELDS = {
     "ime",
     "drag_drop_files",
     "title_bar_control",
+    "frame_control",
     "frameless_chrome",
     "window_opacity",
     "multi_monitor",

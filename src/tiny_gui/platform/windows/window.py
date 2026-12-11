@@ -289,8 +289,10 @@ class WindowsWindow(IWindow):
         self._frame_clock_enabled = frame_clock_enabled()
         self._scale_factor = 1.0
         self._title_bar_visible: Optional[bool] = True
-        # 无边框窗口（title_bar=False）：客户区铺满 / 缩放热区 / 最大化贴工作区 / 圆角
+        # 无 caption 时由平台接管客户区铺满 / 缩放热区 / 最大化贴工作区 / 圆角
         self._frameless = False
+        # 系统粗边框（WS_THICKFRAME）：缩放 / 投影 / Aero Snap，与 caption 正交
+        self._frame_visible = True
         # 是否由本窗口补的 WS_EX_APPWINDOW（恢复标题栏时只撤销自己补的那一个）
         self._appwindow_added = False
         self._corner_radius = 0.0
@@ -1022,6 +1024,11 @@ class WindowsWindow(IWindow):
                 0x0040 | 0x0020,  # SWP_SHOWWINDOW | SWP_FRAMECHANGED
             )
 
+            # 第4.1步：按当前 title_bar / frame 状态重算样式
+            # 全屏期间若用过 set_title_bar_visible / set_frame_visible，存下的
+            # 旧样式会把那次修改回滚掉，这里以当前状态为准重新落一次。
+            self._apply_chrome_styles()
+
             # 验证窗口是否真的恢复了
             new_rect = wintypes.RECT()
             user32.GetWindowRect(self._hwnd, byref(new_rect))
@@ -1169,54 +1176,102 @@ class WindowsWindow(IWindow):
             logger.error("Error checking window topmost: %s", e)
             return False
 
-    # === 标题栏 ===
+    # === 标题栏 / 系统边框 ===
 
     def set_title_bar_visible(self, visible: bool):
-        """设置窗口标题栏是否可见
+        """设置窗口标题栏（caption）是否可见
 
         通过修改窗口样式实现：
-        - 隐藏标题栏（无边框）：移除 WS_CAPTION | WS_SYSMENU，保留 WS_THICKFRAME
-          与 WS_MINIMIZEBOX / WS_MAXIMIZEBOX（系统拖拽、双击最大化和 Win+↑ 需要）；
-          同时补 ``WS_EX_APPWINDOW`` 显式声明任务栏条目（不再依赖标题栏样式推断），
-          并启用 ``WM_NCCALCSIZE`` 客户区铺满、``WM_GETMINMAXINFO`` 最大化贴
-          工作区、``WM_NCHITTEST`` 四边缩放与 ``CS_DBLCLKS`` 双击。
-        - 显示标题栏：恢复 WS_OVERLAPPEDWINDOW 完整样式，撤销本窗口补的
-          ``WS_EX_APPWINDOW``（应用自行声明的保持不变），并关闭无边框消息处理。
+        - 隐藏标题栏（无装饰）：移除 ``WS_CAPTION | WS_SYSMENU``，保留
+          ``WS_MINIMIZEBOX`` / ``WS_MAXIMIZEBOX``；同时补 ``WS_EX_APPWINDOW``
+          显式声明任务栏条目（不再依赖标题栏样式推断），并启用
+          ``WM_NCCALCSIZE`` 客户区铺满、``WM_GETMINMAXINFO`` 最大化贴工作区、
+          ``WM_NCHITTEST`` 自绘缩放热区与 ``CS_DBLCLKS`` 双击。
+        - 显示标题栏：恢复 ``WS_CAPTION | WS_SYSMENU``，撤销本窗口补的
+          ``WS_EX_APPWINDOW``（应用自行声明的保持不变）。
+
+        本方法**只控制 caption**；系统粗边框 / 阴影 / Aero Snap 由
+        ``set_frame_visible`` 独立控制（对齐 Electron ``frame`` + ``thickFrame``）。
 
         Args:
             visible: True 显示标题栏，False 隐藏标题栏
         """
-        current_style = _GetWindowLong(self._hwnd, GWL_STYLE)
-
-        if visible:
-            # 恢复标题栏：添加 WS_OVERLAPPEDWINDOW 的所有组成部分
-            new_style = current_style | (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
-            self._frameless = False
-            self._set_appwindow_style(False)
-        else:
-            # 隐藏标题栏：去掉标题栏本身，但保留缩放框与最大化能力——
-            # 无边框窗口的「拖拽 / 双击最大化 / Win+↑」由系统非客户区语义驱动
-            new_style = (current_style & ~(WS_CAPTION | WS_SYSMENU)) | (
-                WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
-            )
-            self._frameless = True
-            self._set_appwindow_style(True)
         self._title_bar_visible = bool(visible)
+        # 无 caption 时由平台接管客户区与命中测试（``_frameless``）
+        self._frameless = not self._title_bar_visible
+        self._set_appwindow_style(self._frameless)
+        self._apply_chrome_styles()
+        logger.debug(
+            "Title bar set to %s (frameless=%s, frame=%s)",
+            "visible" if visible else "hidden",
+            self._frameless,
+            self._frame_visible,
+        )
 
-        _SetWindowLong(self._hwnd, GWL_STYLE, new_style & 0xFFFFFFFF)
+    def set_frame_visible(self, visible: bool):
+        """设置系统边框（``WS_THICKFRAME``）是否可见
+
+        - ``True``：保留可拖拽缩放的粗边框——同时带来系统投影、Aero Snap
+          与最大化 / 最小化动画。无 caption 时由 ``WM_NCHITTEST`` 返回
+          ``HTLEFT`` / ``HTTOP`` 等热区让系统接管缩放。
+        - ``False``：移除粗边框，窗口变为固定尺寸且无系统投影 / 贴边分屏；
+          无 caption 时也不再提供缩放热区。
+
+        语义对齐 Electron 的 ``thickFrame``：只在无装饰 / 自绘标题栏时
+        才改变观感，标准窗口下移除粗边框表现为固定尺寸对话框。
+
+        Args:
+            visible: True 保留系统边框，False 移除系统边框
+        """
+        self._frame_visible = bool(visible)
+        self._apply_chrome_styles()
+        logger.debug(
+            "Frame set to %s (title_bar=%s, frameless=%s)",
+            "visible" if visible else "hidden",
+            self._title_bar_visible,
+            self._frameless,
+        )
+
+    def is_frame_visible(self) -> bool:
+        """检查系统边框（``WS_THICKFRAME``）是否可见"""
+        return bool(self._frame_visible)
+
+    def _apply_chrome_styles(self) -> None:
+        """按 ``_title_bar_visible`` + ``_frame_visible`` 统一写入窗口样式
+
+        两个开关正交，样式位独立增删（只动 caption / 边框相关位，保留应用
+        自行设置的其他样式）。所有样式变更**必须**经此出口，避免多处
+        各写一套样式计算而互相覆盖。
+        """
+        if not self._hwnd:
+            return
+
+        style = _GetWindowLong(self._hwnd, GWL_STYLE)
+
+        # 标题栏：caption + 系统菜单 + 最小化 / 最大化按钮成组开关
+        if self._title_bar_visible:
+            style |= WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+        else:
+            style &= ~(WS_CAPTION | WS_SYSMENU)
+            style |= WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+
+        # 系统边框：粗边框（缩放 / 投影 / Snap）独立开关
+        if self._frame_visible:
+            style |= WS_THICKFRAME
+        else:
+            style &= ~WS_THICKFRAME
+
+        _SetWindowLong(self._hwnd, GWL_STYLE, style & 0xFFFFFFFF)
 
         # 通知 Windows 窗口框架已改变，需要重新计算非客户区
         # SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE
         user32.SetWindowPos(self._hwnd, None, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020 | 0x0010)
 
-        # 圆角区域：无边框才裁切，恢复标题栏时清空
+        # 圆角区域：仅无 caption 的窗口裁切，恢复标题栏时清空
         self._apply_window_region()
 
         # 强制重绘
         user32.InvalidateRect(self._hwnd, None, 1)
-
-        status = "visible" if visible else "hidden"
-        logger.debug("Title bar set to %s (frameless=%s)", status, self._frameless)
 
     def _set_appwindow_style(self, enabled: bool):
         """补 / 撤 ``WS_EX_APPWINDOW``：无边框窗口必须保留任务栏按钮
@@ -1284,7 +1339,12 @@ class WindowsWindow(IWindow):
         return bool(self._frameless and self._hwnd and self._fullscreen_state is None)
 
     def _apply_window_region(self) -> None:
-        """按当前状态应用/清除圆角窗口区域（SetWindowRgn 成功后区域归系统所有）。"""
+        """按当前状态应用/清除圆角窗口区域（SetWindowRgn 成功后区域归系统所有）
+
+        以「无 caption」为门槛（对齐 Electron ``roundedCorners``：无边框窗口
+        即使保留 ``WS_THICKFRAME`` 也应有圆角）。有 caption 时外观归系统
+        负责，应用再套一层 ``SetWindowRgn`` 会盖掉系统投影与圆角。
+        """
         hwnd = self._hwnd
         if not hwnd:
             return
@@ -1405,13 +1465,18 @@ class WindowsWindow(IWindow):
         return 0
 
     def _frameless_hit_test(self, lparam: int) -> int:
-        """无边框窗口的 WM_NCHITTEST：先四边/四角缩放，再拖拽区，其余客户区
+        """无 caption 窗口的 WM_NCHITTEST：先四边/四角缩放，再拖拽区，其余客户区
+
+        ``_frameless`` 让 ``WM_NCCALCSIZE`` 把客户区铺满整窗，系统原有缩放
+        热区随之消失，因此**被保留**的系统边框（``_frame_visible=True``）
+        必须由这里自绘热区补回；边框被移除时（``_frame_visible=False``）
+        窗口按设计变为固定尺寸，不再提供缩放。
 
         最大化状态不提供缩放手柄，但保留拖拽区为 HTCAPTION——系统据此处理
         标题栏双击还原与「拖拽最大化窗口还原」。
         """
         x, y = self._screen_point_from_lparam(lparam)
-        if not bool(user32.IsZoomed(self._hwnd)):
+        if self._frame_visible and not bool(user32.IsZoomed(self._hwnd)):
             width, height = self._client_size_logical()
             border = self._frame_border_logical()
             if width > 0 and height > 0:

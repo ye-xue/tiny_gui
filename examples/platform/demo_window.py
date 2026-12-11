@@ -12,7 +12,8 @@
   - 置顶：set/is_window_topmost
   - 大小约束：set/clear_window_size_constraints
   - 焦点：focus_window、has_focus
-  - 标题栏：set/is_title_bar_visible
+  - 标题栏 / 系统边框：set/is_title_bar_visible、set/is_frame_visible
+          （两个维度正交，可自由组合）
   - 关闭处理：on_close/remove_close_handler
   - 图标：set_icon
   - 鼠标：capture_mouse/release_mouse_capture（通过 focus_manager）、set_cursor、
@@ -24,8 +25,9 @@
           （构造时提供 on_drop_files 自动启用；禁用时悬停显示禁止光标；
           无边框窗口用 Window(title_bar=False) + 自绘标题栏，在标题栏
           MOUSE_DOWN 中调用 start_drag()；Input 演示组件级 DROP_FILES）
-  - 无边框/圆角：title_bar=False 的客户区铺满、最大化贴工作区、四边/四角缩放、
-          标题栏双击由平台层处理；应用声明 set_drag_region + corner_radius
+  - 无边框/圆角：title_bar（系统标题栏）与 frame（系统边框 / 缩放 / 投影 /
+          Aero Snap）正交组合；无 caption 时客户区铺满、最大化贴工作区、
+          四边/四角缩放、标题栏双击由平台层处理
   - 重绘调度：invalidate_rect/schedule_repaint/update_window（通过 request_repaint 间接触发）
 """
 
@@ -817,17 +819,27 @@ def demo_window_features():
 
     def on_enable_frameless(event=None):
         win.hide_title_bar()
+        win.frame = True  # 保留系统边框：仍有投影 / Aero Snap / 四边缩放
         win.corner_radius = _frameless_radius[0]
         win.set_drag_region(_frameless_drag_rects)
-        set_frameless_text(f"无边框：开 · 圆角 {_frameless_radius[0]:g}px")
+        set_frameless_text(f"无边框：开（保留系统边框）· 圆角 {_frameless_radius[0]:g}px")
         set_status("已切到无边框：客户区铺满 / 最大化贴工作区 / 四边可缩放")
 
     def on_disable_frameless(event=None):
         win.clear_drag_region()
         win.corner_radius = 0
+        win.frame = True
         win.show_title_bar()
         set_frameless_text("无边框：关（圆角仅在无边框模式下可见）")
         set_status("已恢复系统标题栏")
+
+    def on_toggle_frame(event=None):
+        """演示 title_bar / frame 两个维度正交：无标题栏时也能单独去掉系统边框"""
+        win.frame = not win.is_frame_visible()
+        state = "保留" if win.is_frame_visible() else "移除"
+        hint = "可缩放、有系统投影" if win.is_frame_visible() else "固定尺寸、无系统投影"
+        set_frameless_text(f"边框：{state}（{hint}）")
+        set_status(f"系统边框已{state}：缩放 / 投影 / 贴边分屏由 frame 独立控制")
 
     def on_frameless_radius(radius: int):
         _frameless_radius[0] = radius
@@ -850,11 +862,12 @@ def demo_window_features():
 
     frameless_section = Column(
         children=[
-            Text("无边框窗口与圆角（title_bar=False / corner_radius）", font_size=18, strong=True),
+            Text("无边框窗口与圆角（title_bar / frame / corner_radius）", font_size=18, strong=True),
             Text(
                 "平台层负责：WM_NCCALCSIZE 客户区铺满、WM_GETMINMAXINFO 最大化贴工作区、"
                 "WM_NCHITTEST 四边缩放 + 拖拽区、CS_DBLCLKS 双击最大化、SetWindowRgn 圆角；"
-                "应用只需声明拖拽区与圆角。",
+                "应用只需声明拖拽区与圆角。title_bar（系统标题栏）与 frame（系统边框 / 缩放 / "
+                "投影 / Aero Snap）是两个独立维度，可自由组合。",
                 font_size=12,
                 color="info",
             ),
@@ -863,6 +876,7 @@ def demo_window_features():
                 children=[
                     Button(text="无边框模式", on_click=on_enable_frameless),
                     Button(text="恢复标题栏", on_click=on_disable_frameless),
+                    Button(text="切换系统边框", on_click=on_toggle_frame),
                 ],
                 spacing=8,
             ),
