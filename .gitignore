@@ -42,6 +42,13 @@ ENV/
 .coverage
 htmlcov/
 .tox/
+# 沙箱 / 受限令牌会话下遗留的临时目录与基温目录（见 docs/MANUAL_VERIFICATION_WINDOWS.md §5）
+# 这类目录若按 0700 建成，本进程反而删不掉，清理需切「完全权限」后执行
+tmp*/
+.tmp*/
+
+# 沙箱 ACL 诊断脚本的回滚材料（.acl-backup / .acl-report），勿提交
+.acl-recovery/
 
 # Benchmarks
 benchmarks/results/
