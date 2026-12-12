@@ -1,7 +1,8 @@
 # Windows 真实后端手动验证清单
 
 > 对应 T5.3「真实后端测试」与 O7.4「发布检查」（任务编号沿用已归档的 TODO 拆解）。
-> 最后校验：2026-10-25（tiny_gui 0.8.0，浮层重构后）。
+> 最后校验：2026-12-12（tiny_gui 0.21.0；新增 §5「沙箱会话里的 pytest `[WinError 5]`」）。
+> 历史基线：2026-10-25（0.8.0，浮层重构后）。
 > 适用环境：Windows 10/11 交互式桌面（非服务会话）。CI / 远程终端默认只跑 headless。
 >
 > 注：下文保留 0.8 时期的历史观测记录与组件名（`Dialog` = 现 `Modal`）。
@@ -213,3 +214,97 @@ pytest 默认启用 `faulthandler`，它以 VEH 方式打印**所有首机会异
 
 处置：升级 / 更换输入法，或本地跑真实窗口用例时加 `-p no:faulthandler`（CI 无此 IME，
 不要把它当代码缺陷排查）。
+
+## 5. 沙箱会话里的 pytest `[WinError 5]`
+
+文件沙箱会话（DSH / Codex 等以受限令牌执行命令）跑 pytest 会成批报权限错，**属环境限制，
+不是代码缺陷**。2026-12-12 实测于 tiny_gui 0.21.0 / Python 3.8.20 / pytest 8.3.5。
+
+典型表现：收集阶段 `Interrupted: N errors during collection`（点名仓库根的 `tmp*` 残留目录）、
+`tmp_path` / `tmpdir` 夹具全部 ERROR、`.pytest_cache` 写不进。
+
+**根因**：CRT 对 `mkdir(mode=0o700)` 写 owner-only 安全描述符，目录不再继承父目录的 workspace
+授权项；受限令牌需要那条继承授权才能通过访问检查，于是连自建目录也读不了。pytest 全程用
+`0o700`（`_pytest/tmpdir.py:134/153/163`、`tempfile.mkdtemp`），故临时目录、`--basetemp`、
+`tmp_path`、`.pytest_cache` 全部命中。
+
+判据（与目录名无关）：
+
+| 创建方式 | 结果 |
+|:---|:---|
+| `os.mkdir(p, 0o700)` / `tempfile.mkdtemp()` / `Path.mkdir(mode=0o700)` | ❌ `WinError 5` |
+| 模式为 `0600` / `0500` / `0701` / `0750` / `0777` | ✅ 正常 |
+| 先普通建目录、再 `os.chmod(p, 0o700)`（chmod 不改 DACL） | ✅ 正常 |
+
+> 该目录一旦建成，本进程也读不了，故 DACL 无法直接读出（`Get-Acl` / `icacls` 均拒绝）；
+> 上表是行为对照的结论，不是读 DACL 的结果。
+
+### 5.1 处置
+
+权威基线以 **CI 或非沙箱终端**为准（`ci.yml` 在 `windows-latest` 上直接 `uv run pytest`）。
+沙箱内可先按下面绕过自查，**不要改测试或断言适配**。
+
+```powershell
+# 收窄收集面（避开根目录残留目录）+ 关掉写不进的缓存
+.venv\Scripts\python.exe -m pytest -o testpaths=tests -p no:cacheprovider
+```
+
+`tmp_path` / `tmpdir` 夹具还需把建目录模式补成非 `0700`。存成 `$env:TEMP\aclfix.py`（本机临时
+文件，不进仓库）：
+
+```python
+import pathlib
+
+_orig = pathlib.Path.mkdir
+
+
+def _mkdir(self, mode=0o777, parents=False, exist_ok=False):
+    if mode & 0o007 == 0:      # 0o700 / 0o750 等会触发 owner-only 安全描述符
+        mode |= 0o007
+    return _orig(self, mode=mode, parents=parents, exist_ok=exist_ok)
+
+
+pathlib.Path.mkdir = _mkdir
+```
+
+```powershell
+$env:PYTHONPATH = "$env:TEMP"
+$bt = Join-Path $env:TEMP ("tg_bt_" + [guid]::NewGuid().ToString('N').Substring(0,8))
+.venv\Scripts\python.exe -m pytest -o testpaths=tests -p no:cacheprovider -p aclfix --basetemp $bt
+```
+
+两个必踩的坑：
+
+- `aclfix.py` 必须真的在 `$env:TEMP` 里——受限会话常把它重定向到子目录，放错位置报
+  `ImportError: No module named 'aclfix'`。
+- 默认 basetemp `$env:TEMP\pytest-of-<user>` 若已被 `0700` 目录污染并锁定，插件救不回来，
+  必须换全新的 `--basetemp`（同一路径连跑两次没问题）。
+
+实测：`1 failed, 11818 passed, 99 skipped, 30 errors` → `11848 passed, 99 skipped, 1 failed`。
+
+### 5.2 无法消除的噪声：命名管道
+
+`test_demo_clicks[examples.core.demo_background]` 必然失败：`multiprocessing.Pipe` 需要命名管道，
+受限令牌不允许（栈顶 `_winapi.CreateFile` → `PermissionError`）。CI 下正常通过，本地跳过即可：
+
+```powershell
+.venv\Scripts\python.exe -m pytest -o testpaths=tests -p no:cacheprovider -p aclfix --basetemp $bt `
+  --deselect "tests/example_smoke/test_demo_clicks.py::test_every_button_click_is_safe[examples.core.demo_background]"
+```
+
+得 `11848 passed, 99 skipped, 1 deselected`（退出码 0）。
+
+### 5.3 残留目录清理
+
+`0700` 建出的目录在受限会话里删不掉。切「完全权限」后按**不可读**筛选清理（别按名字猜）：
+
+```powershell
+$bad = Get-ChildItem -Force -Directory | Where-Object {
+    $null = cmd /c "icacls `"$($_.FullName)`" 2>&1"
+    $LASTEXITCODE -ne 0
+}
+$bad | Select-Object -ExpandProperty Name   # 先看清楚将删除什么
+$bad | Remove-Item -Recurse -Force
+```
+
+这些目录从未被跟踪，清理后 `git status` 与 `.gitignore` 均无需变动。

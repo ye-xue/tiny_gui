@@ -21,6 +21,11 @@ pytest 全绿；真实后端需 `--windows-gui` 或 `TINY_GUI_REAL_WINDOW_TESTS=
 回归 bug **必须带用例**。新增 / 删除演示必须同步 `tests/example_smoke/demo_manifest.py`，窗口型演示
 提供 `create_demo_window()`，会拉真实对话框的登记 `CLICK_EXCLUDED_DEMOS`（见 CHECKLIST §5）。
 
+> **沙箱会话里 pytest 报 `[WinError 5]`**：先判环境，勿改断言。收集阶段被根目录 `tmp*` 残留目录
+> 打断、`tmp_path` / `tmpdir` 夹具报错、`.pytest_cache` 写不进 —— 均是受限令牌限制，改用
+> `pytest -o testpaths=tests -p no:cacheprovider` 重跑；权威基线以 CI 或非沙箱终端为准。机制与
+> 完整绕过（含 `tmp_path`）见 [MANUAL_VERIFICATION_WINDOWS §5](docs/MANUAL_VERIFICATION_WINDOWS.md)。
+
 ### 停手条款
 
 - 契约未覆盖的设计取舍、跨模块重构、删除公开 API —— **先问**，不要自行扩大改动范围。
